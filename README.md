@@ -37,8 +37,14 @@ This repo is set up for AI-assisted work with the [Matt Pocock engineering skill
 ### Before you start
 
 1. **Start Sail first.** The Laravel Boost MCP server runs inside the `laravel.test` container. If you start Claude Code while Sail is down, the server fails with `service "laravel.test" is not running`. Run `vendor/bin/sail up -d` first.
-2. **Use a branch.** `/implement` commits to the branch you have checked out. Never run it on `main`.
-3. **Check the setup.** The skills read `docs/agents/issue-tracker.md` (GitHub Issues) and `docs/agents/domain.md` (single-context, with `GLOSSARY.md` and `docs/adr/` at the root). The `## Agent skills` block in `CLAUDE.md` points to both.
+2. **Use a branch.** `/mattpocock-skills:implement` commits to the branch you have checked out. Never run it on `main`.
+3. **Install the skills plugin.** The skills are not in this repo. Each developer runs these once from the repo root, so the plugin is set for this project only:
+
+   ```bash
+   claude plugin marketplace add mattpocock/skills
+   claude plugin install mattpocock-skills@mattpocock -s project
+   ```
+4. **Check the setup.** The skills read `docs/agents/issue-tracker.md` (GitHub Issues) and `docs/agents/domain.md` (single-context, with `GLOSSARY.md` and `docs/adr/` at the root). The `## Agent skills` block in `CLAUDE.md` points to both.
 
 The project's MCP servers are declared in [`.mcp.json`](.mcp.json):
 
@@ -55,20 +61,20 @@ sequenceDiagram
     participant C as Claude
     participant G as GitHub
 
-    H->>C: /grill-with-docs with the feature idea
+    H->>C: /mattpocock-skills:grill-with-docs with the feature idea
     C-->>H: Grill questions, one round at a time
     H->>C: Answer each round
     Note over H,C: Gate 1: shared understanding reached
-    C->>G: /to-spec publishes the spec issue (ready-for-agent)
+    C->>G: /mattpocock-skills:to-spec publishes the spec issue (ready-for-agent)
     C-->>H: Ticket breakdown with blocked-by edges
     H->>C: Approve the breakdown
     Note over H,C: Gate 2: breakdown approved
-    C->>G: /to-tickets creates ticket issues (ready-for-agent)
-    H->>C: /implement issue N
+    C->>G: /mattpocock-skills:to-tickets creates ticket issues (ready-for-agent)
+    H->>C: /mattpocock-skills:implement issue N
     C-->>H: Proposed TDD seams
     H->>C: Approve the seams
     Note over H,C: Gate 3: seams approved
-    Note over C: Red-green TDD slices, then /code-review (Standards and Spec)
+    Note over C: Red-green TDD slices, then /mattpocock-skills:code-review (Standards and Spec)
     C-->>H: Review findings
     H->>C: Fix or accept each finding
     Note over H,C: Gate 4: findings decided
@@ -80,11 +86,11 @@ sequenceDiagram
 
 Steps in order:
 
-1. Run `/grill-with-docs` and describe the feature. Claude asks questions in rounds, each with a recommended answer. Accept or change each one. It also updates `GLOSSARY.md` and adds ADRs for hard-to-reverse decisions.
-2. Once you agree, Claude publishes the spec with `/to-spec`. The issue gets the `ready-for-agent` label.
-3. Run `/to-tickets` on the spec. Claude proposes small vertical slices with blocked-by edges. Check the order and the dependencies before it creates the issues.
-4. Pick a ticket and run `/implement issue N` on your feature branch. Claude agrees the test seams with you, writes failing tests first, then implements.
-5. `/implement` runs `/code-review` at the end. Read both reports and decide what to fix. Claude commits to your branch.
+1. Run `/mattpocock-skills:grill-with-docs` and describe the feature. Claude asks questions in rounds, each with a recommended answer. Accept or change each one. It also updates `GLOSSARY.md` and adds ADRs for hard-to-reverse decisions.
+2. Once you agree, Claude publishes the spec with `/mattpocock-skills:to-spec`. The issue gets the `ready-for-agent` label.
+3. Run `/mattpocock-skills:to-tickets` on the spec. Claude proposes small vertical slices with blocked-by edges. Check the order and the dependencies before it creates the issues.
+4. Pick a ticket and run `/mattpocock-skills:implement issue N` on your feature branch. Claude agrees the test seams with you, writes failing tests first, then implements.
+5. `/mattpocock-skills:implement` runs `/mattpocock-skills:code-review` at the end. Read both reports and decide what to fix. Claude commits to your branch.
 6. Open the pull request, review it, and merge it.
 
 ### Fix flow
@@ -117,10 +123,10 @@ sequenceDiagram
 
 | Gate | When | What you decide |
 | --- | --- | --- |
-| 1 | End of `/grill-with-docs` | That the design is understood and the terms are right |
-| 2 | Before `/to-tickets` publishes | The ticket size and the blocked-by edges |
+| 1 | End of `/mattpocock-skills:grill-with-docs` | That the design is understood and the terms are right |
+| 2 | Before `/mattpocock-skills:to-tickets` publishes | The ticket size and the blocked-by edges |
 | 3 | Before TDD starts | Which seams get tests |
-| 4 | After `/code-review` | Which findings to fix and which to accept |
+| 4 | After `/mattpocock-skills:code-review` | Which findings to fix and which to accept |
 | 5 | Pull request | Whether the change merges |
 
 Each skill that writes to GitHub runs only after the gate before it.
@@ -129,14 +135,14 @@ Each skill that writes to GitHub runs only after the gate before it.
 
 | Skill | Use it when | Notes |
 | --- | --- | --- |
-| `/grill-with-docs` | Stress-testing a plan or design | Calls `grilling` and `domain-modeling`. Writes to `GLOSSARY.md` and `docs/adr/` |
-| `/to-spec` | The design is agreed and needs publishing | Creates a GitHub issue with the `ready-for-agent` label |
-| `/to-tickets` | A spec needs splitting into work items | Creates one issue per tracer-bullet slice with blocked-by edges |
-| `/implement` | Building a ticket or spec | Calls `/tdd`, then `/code-review`, then commits to the current branch |
-| `/tdd` | Test-first work, usually called by `/implement` | Tests go through agreed seams only |
-| `/code-review` | Reviewing a diff against a fixed point | Two axes: Standards (repo rules and code smells) and Spec (does it match the issue) |
-| `/retro` | After a session, to improve the agent setup | Suggests changes to docs, checks, and skills. You pick which to apply |
-| `/setup-matt-pocock-skills` | Run once per repo, or to change the tracker | Already run for this repo. Writes `docs/agents/` and the `CLAUDE.md` block |
+| `/mattpocock-skills:grill-with-docs` | Stress-testing a plan or design | Calls `grilling` and `domain-modeling`. Writes to `GLOSSARY.md` and `docs/adr/` |
+| `/mattpocock-skills:to-spec` | The design is agreed and needs publishing | Creates a GitHub issue with the `ready-for-agent` label |
+| `/mattpocock-skills:to-tickets` | A spec needs splitting into work items | Creates one issue per tracer-bullet slice with blocked-by edges |
+| `/mattpocock-skills:implement` | Building a ticket or spec | Calls `/mattpocock-skills:tdd`, then `/mattpocock-skills:code-review`, then commits to the current branch |
+| `/mattpocock-skills:tdd` | Test-first work, usually called by `/mattpocock-skills:implement` | Tests go through agreed seams only |
+| `/mattpocock-skills:code-review` | Reviewing a diff against a fixed point | Two axes: Standards (repo rules and code smells) and Spec (does it match the issue) |
+| `/mattpocock-skills:retro` | After a session, to improve the agent setup | Suggests changes to docs, checks, and skills. You pick which to apply |
+| `/mattpocock-skills:setup-matt-pocock-skills` | Run once per repo, or to change the tracker | Already run for this repo. Writes `docs/agents/` and the `CLAUDE.md` block |
 
 Support skills that other skills call: `grilling`, `domain-modeling`, `codebase-design`, `writing-for-agents`.
 
@@ -146,18 +152,18 @@ GitHub's default labels (`bug`, `enhancement`, `documentation`, and so on) are u
 
 | Label | What it means | Who applies it | What happens next |
 | --- | --- | --- | --- |
-| `ready-for-agent` | Fully specified. An agent can implement it without more questions | `/to-spec` and `/to-tickets`, automatically | Run `/implement issue N` on it |
-| `ready-for-human` | Needs a person to implement, for example a design decision, access to an external system, or judgment that the agent should not make | You, when you file or triage the issue | A person does the work. `/implement` should not be used on it |
+| `ready-for-agent` | Fully specified. An agent can implement it without more questions | `/mattpocock-skills:to-spec` and `/mattpocock-skills:to-tickets`, automatically | Run `/mattpocock-skills:implement issue N` on it |
+| `ready-for-human` | Needs a person to implement, for example a design decision, access to an external system, or judgment that the agent should not make | You, when you file or triage the issue | A person does the work. `/mattpocock-skills:implement` should not be used on it |
 | `needs-triage` | New and not yet evaluated | You, when filing an issue you have not sorted yet | Decide: add `ready-for-agent`, `ready-for-human`, or `needs-info`, or close as `wontfix` |
 | `needs-info` | Waiting on the reporter for details | You | Remove it when the reporter replies, then re-triage |
 | `wontfix` | Decided not to act on it | You | Close the issue and leave a comment with the reason |
 
-The `triage` skill, which would manage this queue automatically, is not installed yet. Until it is, apply these labels by hand.
+The `triage` skill in the `mattpocock-skills` plugin can manage this queue automatically. This repo has not used it yet, so apply these labels by hand until it has.
 
 ### Checks and reviews
 
 - CI runs the checks from [Getting started](#getting-started) on every push and pull request: `lint.yml` (Pint, PHPStan, Prettier, ESLint, tsc) and `tests.yml` (PHPUnit).
-- The `/code-review` report has two sections. A finding in one does not cancel a finding in the other. Decide on each.
+- The `/mattpocock-skills:code-review` report has two sections. A finding in one does not cancel a finding in the other. Decide on each.
 - Claude does not merge pull requests. You do.
 
 ### Where knowledge lives
@@ -166,4 +172,4 @@ The `triage` skill, which would manage this queue automatically, is not installe
 - [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary. Use these terms in issues, specs, and code
 - [`docs/adr/`](docs/adr/): decisions that are hard to reverse and had real alternatives
 - [`docs/agents/`](docs/agents/): the tracker and domain configuration for the skills
-- [`.claude/skills/`](.claude/skills/): the skill instructions, copied from `mattpocock/skills`. Review changes to them like any other code
+- The skill instructions come from the `mattpocock-skills` plugin, not from this repo. Install it as described in [Before you start](#before-you-start)
