@@ -38,7 +38,12 @@ This repo is set up for AI-assisted work with the [Matt Pocock engineering skill
 
 1. **Start Sail first.** The Laravel Boost MCP server runs inside the `laravel.test` container. If you start Claude Code while Sail is down, the server fails with `service "laravel.test" is not running`. Run `vendor/bin/sail up -d` first.
 2. **Use a branch.** `/implement` commits to the branch you have checked out. Never run it on `main`.
-3. **Install the skills plugin.** The skills are not in this repo. Install them once on each machine. In Claude Code, run `/plugin marketplace add mattpocock/skills`, then `/plugin install mattpocock-skills@mattpocock`.
+3. **Install the skills plugin.** The skills are not in this repo. Each developer runs these once from the repo root, so the plugin is set for this project only:
+
+   ```bash
+   claude plugin marketplace add mattpocock/skills
+   claude plugin install mattpocock-skills@mattpocock -s project
+   ```
 4. **Check the setup.** The skills read `docs/agents/issue-tracker.md` (GitHub Issues) and `docs/agents/domain.md` (single-context, with `GLOSSARY.md` and `docs/adr/` at the root). The `## Agent skills` block in `CLAUDE.md` points to both.
 
 The project's MCP servers are declared in [`.mcp.json`](.mcp.json):
