@@ -27,7 +27,6 @@ return new class extends Migration
             $table->bigInteger('hourly_rate'); // thousandths
             $table->text('colour_formula')->nullable();
             $table->text('notes')->nullable();
-            $table->text('result')->nullable();
             $table->softDeletes();
             $table->timestamps();
 
