@@ -28,4 +28,13 @@ class DashboardTest extends TestCase
                 ->where('auth.user.name', $user->name)
             );
     }
+
+    public function test_the_dashboard_is_served_in_european_portuguese()
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('<html lang="pt-PT">', escape: false);
+    }
 }
