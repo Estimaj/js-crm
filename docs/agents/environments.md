@@ -1,0 +1,58 @@
+# Environments: git worktrees and cloud agents
+
+There are two ways to run this repo:
+
+- **Sail (Docker)** is the normal local setup, defined in `compose.yaml`.
+- **Host only** runs PHP and Node directly, with no Docker. Git worktrees and cloud agent sandboxes use this mode. Tests use in-memory SQLite, so no database server is needed.
+
+## Bootstrap a checkout
+
+From the repo root:
+
+```bash
+scripts/bootstrap.sh
+```
+
+The script creates `.env` from `.env.example` and generates `APP_KEY`. It installs Composer and npm dependencies, builds the frontend, and creates `database/database.sqlite`. Each step is skipped when its output already exists, so re-running is safe. The script never overwrites `.env`.
+
+Host prerequisites match CI: PHP 8.4 with PDO SQLite, Composer 2, Node 22 and npm.
+
+## Checks
+
+These are the same commands the CI workflows run:
+
+```bash
+./vendor/bin/phpunit
+vendor/bin/pint --test
+vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+npm run format:check
+npm run lint
+npm run typecheck
+```
+
+## Git worktrees
+
+A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, `public/build/` and `database/database.sqlite` are gitignored and are not copied, so run the bootstrap in each worktree.
+
+- **Don't copy `.env` from the main checkout.** It holds local credentials. The bootstrap generates a fresh `APP_KEY` for each worktree, which is enough for tests.
+- **Git hooks** are wired by husky. `core.hooksPath` is stored in the shared `.git/config`, so the first `npm ci` in any worktree sets it for all of them. Each worktree also needs its own `.husky/_`, which `npm ci` creates. Until then, git silently skips the hooks there.
+- **Sail port clashes.** If two worktrees run Sail at the same time, set unused `APP_PORT`, `VITE_PORT` and `FORWARD_DB_PORT` values in each `.env`. The defaults are 80, 5173 and 3306.
+
+## Cloud agent sandboxes
+
+Use `scripts/bootstrap.sh` as the sandbox setup command, with the host prerequisites above installed in the image.
+
+These work without Docker: the test, lint, typecheck and PHPStan commands above.
+
+These don't work without Docker or extra setup:
+
+- **Sail-based tools.** Anything run through `vendor/bin/sail` needs its Docker containers running. On a host-only sandbox it fails with "Sail is not running", so don't rely on it there.
+- **Running the app.** The default `.env` points at a MySQL host that only exists inside Sail. To run the app in a sandbox, switch the connection to SQLite in `.env`, then migrate:
+
+  ```bash
+  php artisan migrate --force
+  php artisan serve
+  ```
+
+  Set `DB_CONNECTION=sqlite` and `DB_DATABASE=database/database.sqlite` in `.env` first.
+- **GitHub.** Agent workflows that use `gh` for issues need GitHub access to `Estimaj/js-crm`.
