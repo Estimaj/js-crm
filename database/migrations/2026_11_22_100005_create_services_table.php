@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->unsignedSmallInteger('duration_minutes');
-            $table->decimal('price', 12, 3);
+            $table->bigInteger('price'); // thousandths: 1 € = 1000
             $table->boolean('uses_colour_formula')->default(false);
             $table->softDeletes();
             $table->timestamps();

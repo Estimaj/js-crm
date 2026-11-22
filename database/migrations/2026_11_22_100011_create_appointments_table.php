@@ -22,9 +22,9 @@ return new class extends Migration
             $table->dateTime('starts_at');
             $table->dateTime('ends_at');
             $table->enum('status', ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'])->default('pending');
-            $table->decimal('price', 12, 3);
+            $table->bigInteger('price'); // thousandths
             $table->unsignedSmallInteger('duration_minutes');
-            $table->decimal('hourly_rate', 12, 3);
+            $table->bigInteger('hourly_rate'); // thousandths
             $table->text('colour_formula')->nullable();
             $table->text('notes')->nullable();
             $table->text('result')->nullable();

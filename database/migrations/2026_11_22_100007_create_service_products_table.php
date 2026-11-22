@@ -16,7 +16,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('service_id')->constrained()->cascadeOnDelete();
             $table->foreignId('product_id')->constrained()->restrictOnDelete();
-            $table->decimal('quantity', 12, 3);
+            $table->bigInteger('quantity'); // thousandths
             $table->timestamps();
 
             $table->unique(['service_id', 'product_id']);

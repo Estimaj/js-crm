@@ -18,9 +18,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('product_id')->constrained()->restrictOnDelete();
             $table->enum('type', ['inbound', 'outbound', 'adjustment', 'reversal']);
-            $table->decimal('quantity', 12, 3);
-            $table->decimal('unit_cost', 12, 3)->nullable();
-            $table->decimal('total_cost', 12, 3)->nullable();
+            $table->bigInteger('quantity'); // thousandths, signed
+            $table->bigInteger('unit_cost')->nullable(); // thousandths
+            $table->bigInteger('total_cost')->nullable(); // thousandths
             $table->foreignId('purchase_line_id')->nullable()->constrained()->restrictOnDelete();
             $table->foreignId('appointment_id')->nullable()->constrained()->restrictOnDelete();
             $table->foreignId('reverses_movement_id')->nullable()->constrained('stock_movements')->restrictOnDelete();

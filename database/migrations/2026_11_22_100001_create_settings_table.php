@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('settings', function (Blueprint $table) {
             $table->id();
-            $table->decimal('hourly_rate', 12, 3)->default(0);
+            $table->bigInteger('hourly_rate')->default(0); // thousandths: 1 € = 1000
             $table->timestamps();
         });
     }

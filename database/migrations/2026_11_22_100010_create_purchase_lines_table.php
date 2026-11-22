@@ -8,7 +8,8 @@ return new class extends Migration
 {
     /**
      * The units and total are typed in at confirmation, so they stay null while the purchase is under review.
-     * unit_cost is total_paid / units_received, rounded to 3 decimals.
+     * All values are integers in thousandths (1 € = 1000).
+     * unit_cost = total_paid * 1000 / units_received, rounded to a whole thousandth.
      */
     public function up(): void
     {
@@ -16,9 +17,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('purchase_id')->constrained()->cascadeOnDelete();
             $table->foreignId('product_id')->constrained()->restrictOnDelete();
-            $table->decimal('units_received', 12, 3)->nullable();
-            $table->decimal('total_paid', 12, 3)->nullable();
-            $table->decimal('unit_cost', 12, 3)->nullable();
+            $table->bigInteger('units_received')->nullable();
+            $table->bigInteger('total_paid')->nullable();
+            $table->bigInteger('unit_cost')->nullable();
             $table->timestamps();
         });
     }
