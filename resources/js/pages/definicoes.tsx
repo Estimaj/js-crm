@@ -34,7 +34,7 @@ export default function Definicoes({ hourly_rate }: { hourly_rate: string }) {
             <div className="max-w-xl space-y-6 p-4">
                 <HeadingSmall
                     title="Custo por hora"
-                    description="O custo de mão de obra do salão por hora, usado no custo dos serviços e copiado para cada novo agendamento."
+                    description="O custo de mão de obra do salão por hora, usado no custo dos serviços e copiado para cada nova marcação."
                 />
 
                 <form onSubmit={submit} className="space-y-6">
