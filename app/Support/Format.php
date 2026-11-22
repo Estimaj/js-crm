@@ -32,11 +32,13 @@ final class Format
      */
     public static function quantity(int $thousandths, QuantityUnit $unit): string
     {
-        $useLarger = $unit->largerLabel() !== null && abs($thousandths) >= 1_000_000;
-        $label = $useLarger ? $unit->largerLabel() : $unit->label();
-        $value = $useLarger ? self::roundedDivide($thousandths, 1000) : $thousandths;
+        $larger = $unit->largerLabel();
 
-        return self::thousandthsToDecimal($value)."\u{00A0}".$label;
+        if ($larger !== null && abs($thousandths) >= 1_000_000) {
+            return self::thousandthsToDecimal(self::roundedDivide($thousandths, 1000))."\u{00A0}".$larger;
+        }
+
+        return self::thousandthsToDecimal($thousandths)."\u{00A0}".$unit->label();
     }
 
     /**
