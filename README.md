@@ -38,7 +38,8 @@ This repo is set up for AI-assisted work with the [Matt Pocock engineering skill
 
 1. **Start Sail first.** The Laravel Boost MCP server runs inside the `laravel.test` container. If you start Claude Code while Sail is down, the server fails with `service "laravel.test" is not running`. Run `vendor/bin/sail up -d` first.
 2. **Use a branch.** `/implement` commits to the branch you have checked out. Never run it on `main`.
-3. **Check the setup.** The skills read `docs/agents/issue-tracker.md` (GitHub Issues) and `docs/agents/domain.md` (single-context, with `GLOSSARY.md` and `docs/adr/` at the root). The `## Agent skills` block in `CLAUDE.md` points to both.
+3. **Install the skills plugin.** The skills are not in this repo. Install them once on each machine. In Claude Code, run `/plugin marketplace add mattpocock/skills`, then `/plugin install mattpocock-skills@mattpocock`.
+4. **Check the setup.** The skills read `docs/agents/issue-tracker.md` (GitHub Issues) and `docs/agents/domain.md` (single-context, with `GLOSSARY.md` and `docs/adr/` at the root). The `## Agent skills` block in `CLAUDE.md` points to both.
 
 The project's MCP servers are declared in [`.mcp.json`](.mcp.json):
 
@@ -152,7 +153,7 @@ GitHub's default labels (`bug`, `enhancement`, `documentation`, and so on) are u
 | `needs-info` | Waiting on the reporter for details | You | Remove it when the reporter replies, then re-triage |
 | `wontfix` | Decided not to act on it | You | Close the issue and leave a comment with the reason |
 
-The `triage` skill, which would manage this queue automatically, is not installed yet. Until it is, apply these labels by hand.
+The `triage` skill in the `mattpocock-skills` plugin can manage this queue automatically. This repo has not used it yet, so apply these labels by hand until it has.
 
 ### Checks and reviews
 
@@ -166,4 +167,4 @@ The `triage` skill, which would manage this queue automatically, is not installe
 - [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary. Use these terms in issues, specs, and code
 - [`docs/adr/`](docs/adr/): decisions that are hard to reverse and had real alternatives
 - [`docs/agents/`](docs/agents/): the tracker and domain configuration for the skills
-- [`.claude/skills/`](.claude/skills/): the skill instructions, copied from `mattpocock/skills`. Review changes to them like any other code
+- The skill instructions come from the `mattpocock-skills` plugin, not from this repo. Install it as described in [Before you start](#before-you-start)
