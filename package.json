@@ -5,9 +5,19 @@
         "build": "vite build",
         "build:ssr": "vite build && vite build --ssr",
         "dev": "vite",
-        "format": "prettier --write resources/",
-        "format:check": "prettier --check resources/",
-        "lint": "eslint . --fix"
+        "format": "prettier --write resources/ vite.config.js eslint.config.js",
+        "format:check": "prettier --check resources/ vite.config.js eslint.config.js",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "typecheck": "tsc --noEmit",
+        "prepare": "husky || true"
+    },
+    "lint-staged": {
+        "*.{ts,tsx,js,jsx}": [
+            "eslint --fix",
+            "prettier --write"
+        ],
+        "*.php": "vendor/bin/pint"
     },
     "devDependencies": {
         "@eslint/js": "^9.19.0",
@@ -15,6 +25,8 @@
         "eslint-config-prettier": "^10.0.1",
         "eslint-plugin-react": "^7.37.3",
         "eslint-plugin-react-hooks": "^5.1.0",
+        "husky": "^9.1.7",
+        "lint-staged": "^17.6.2",
         "prettier": "^3.4.2",
         "prettier-plugin-organize-imports": "^4.1.0",
         "prettier-plugin-tailwindcss": "^0.6.11",
