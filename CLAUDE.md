@@ -10,4 +10,4 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 ## Environments
 
-Worktrees and cloud sandboxes start without `.env`, `vendor/` or `node_modules/`. Run `scripts/bootstrap.sh` first. Docker is not needed for tests. See `docs/agents/environments.md`.
+Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, or migrations. Worktrees and cloud sandboxes start without `.env`, `vendor/` or `node_modules/`: run `scripts/bootstrap.sh` first.
