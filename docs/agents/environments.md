@@ -46,7 +46,7 @@ These work without Docker: the test, lint, typecheck and PHPStan commands above.
 
 These don't work without Docker or extra setup:
 
-- **Sail-based tools.** Anything run through `vendor/bin/sail` needs its Docker containers running. On a host-only sandbox it fails with "Sail is not running", so don't rely on it there.
+- **Boost MCP.** The `laravel-boost` server in `.mcp.json` runs through Sail, which needs its Docker containers running. On a host-only sandbox it fails with "Sail is not running". Ignore it there.
 - **Running the app.** The default `.env` points at a MySQL host that only exists inside Sail. To run the app in a sandbox, switch the connection to SQLite in `.env`, then migrate:
 
   ```bash
@@ -55,4 +55,4 @@ These don't work without Docker or extra setup:
   ```
 
   Set `DB_CONNECTION=sqlite` and `DB_DATABASE=database/database.sqlite` in `.env` first.
-- **GitHub.** Agent workflows that use `gh` for issues need GitHub access to `Estimaj/js-crm`.
+- **GitHub issues.** The issue-tracker skills in [issue-tracker.md](issue-tracker.md) use `gh`, so the sandbox needs GitHub access to `Estimaj/js-crm`.
