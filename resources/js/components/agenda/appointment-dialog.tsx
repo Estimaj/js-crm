@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
 export interface ClientOption {
@@ -175,6 +175,23 @@ export default function AppointmentDialog({
                         {appointment ? `Estado: ${STATUS_LABELS[appointment.status] ?? appointment.status}` : 'Fica pendente até ser confirmada.'}
                     </DialogDescription>
                 </DialogHeader>
+
+                {appointment && (
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Estado da marcação">
+                        {Object.entries(STATUS_LABELS).map(([status, label]) => (
+                            <Button
+                                key={status}
+                                type="button"
+                                size="sm"
+                                variant={appointment.status === status ? 'default' : 'outline'}
+                                disabled={processing || appointment.status === status}
+                                onClick={() => router.post(`/agenda/${appointment.id}/estado`, { status }, { preserveScroll: true })}
+                            >
+                                {label}
+                            </Button>
+                        ))}
+                    </div>
+                )}
 
                 <form onSubmit={submit(false)} className="space-y-4">
                     {appointment ? (
