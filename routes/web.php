@@ -4,6 +4,7 @@ use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\FornecedoresController;
 use App\Http\Controllers\ProdutosController;
+use App\Http\Controllers\ServicosController;
 use App\Http\Controllers\StockMovementsController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -30,6 +31,10 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('compras', ComprasController::class)
         ->parameters(['compras' => 'compra']);
     Route::post('compras/{compra}/confirmar', [ComprasController::class, 'confirm'])->name('compras.confirm');
+
+    Route::resource('servicos', ServicosController::class)
+        ->parameters(['servicos' => 'servico'])
+        ->except('show');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');
