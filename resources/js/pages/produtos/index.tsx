@@ -80,7 +80,11 @@ export default function ProdutosIndex({ products, search }: { products: ProductR
                             <tbody>
                                 {products.map((product) => (
                                     <tr key={product.id} className="border-b last:border-0">
-                                        <td className="px-4 py-2 font-medium">{product.name}</td>
+                                        <td className="px-4 py-2 font-medium">
+                                            <Link href={`/produtos/${product.id}`} className="hover:underline">
+                                                {product.name}
+                                            </Link>
+                                        </td>
                                         <td className="px-4 py-2">{product.cost_per_unit}</td>
                                         <td className="px-4 py-2">
                                             {product.stock} {product.low_stock && <Badge variant="destructive">Stock baixo</Badge>}

@@ -4,9 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * One row of the append-only stock ledger (ADR 0003).
+ *
+ * @property Carbon $occurred_at
  */
 class StockMovement extends Model
 {
@@ -32,6 +35,12 @@ class StockMovement extends Model
             'total_cost' => 'integer',
             'occurred_at' => 'datetime',
         ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     /** @return BelongsTo<Product, $this> */
