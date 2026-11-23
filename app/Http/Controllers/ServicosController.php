@@ -24,16 +24,21 @@ class ServicosController extends Controller
             ->with('serviceProducts.product')
             ->orderBy('name')
             ->get()
-            ->map(fn (Service $service) => [
-                'id' => $service->id,
-                'name' => $service->name,
-                'duration_minutes' => $service->duration_minutes,
-                'price' => Format::money($service->price),
-                'cost' => Format::money($service->cost($hourlyRate)),
-                'margin' => Format::money($service->estimatedMargin($hourlyRate)),
-                'negative_margin' => $service->estimatedMargin($hourlyRate) < 0,
-                'uses_colour_formula' => $service->uses_colour_formula,
-            ]);
+            ->map(function (Service $service) use ($hourlyRate): array {
+                $cost = $service->cost($hourlyRate);
+                $margin = $service->price - $cost;
+
+                return [
+                    'id' => $service->id,
+                    'name' => $service->name,
+                    'duration_minutes' => $service->duration_minutes,
+                    'price' => Format::money($service->price),
+                    'cost' => Format::money($cost),
+                    'margin' => Format::money($margin),
+                    'negative_margin' => $margin < 0,
+                    'uses_colour_formula' => $service->uses_colour_formula,
+                ];
+            });
 
         return Inertia::render('servicos/index', ['services' => $services]);
     }

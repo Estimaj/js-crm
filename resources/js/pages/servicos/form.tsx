@@ -89,7 +89,8 @@ export default function ServicosForm({
     const minutes = /^\d+$/.test(data.duration_minutes) ? Number(data.duration_minutes) : 0;
     const labourCost = Math.floor((minutes * hourly_rate + 30) / 60);
     const cost = productsCost + labourCost;
-    const price = parseThousandths(data.price);
+    // The server accepts at most seven whole digits in a price.
+    const price = /^\d{1,7}(?:[.,]\d{1,3})?$/.test(data.price.trim()) ? parseThousandths(data.price) : null;
     const margin = price === null ? null : price - cost;
 
     const setLine = (index: number, values: Partial<LineValues>) =>
