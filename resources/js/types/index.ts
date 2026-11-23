@@ -32,6 +32,8 @@ export interface NavItem {
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    /** Other paths that keep this item selected. */
+    match?: string[];
 }
 
 export interface SharedData {

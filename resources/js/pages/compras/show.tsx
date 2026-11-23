@@ -1,5 +1,7 @@
 import InputError from '@/components/input-error';
-import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/page-header';
+import { StatusPill } from '@/components/status-pill';
+import { TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
@@ -48,75 +50,67 @@ export default function ComprasShow({ purchase }: { purchase: PurchaseDetail }) 
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Compra #${purchase.id}`} />
 
-            <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-xl font-semibold">
-                            Compra #{purchase.id}{' '}
-                            {underReview ? <Badge variant="destructive">Em revisão</Badge> : <Badge variant="secondary">Confirmada</Badge>}
-                        </h1>
-                        <p className="text-sm text-neutral-600">
-                            <Link href={`/fornecedores/${purchase.supplier.id}`} className="underline">
-                                {purchase.supplier.name}
-                            </Link>{' '}
-                            · {purchase.date}
-                            {purchase.confirmed_at && ` · confirmada em ${purchase.confirmed_at}`}
-                        </p>
-                    </div>
-                    <div className="flex gap-2">
-                        {underReview && (
-                            <>
-                                <Button asChild variant="secondary">
-                                    <Link href={`/compras/${purchase.id}/edit`}>Editar</Link>
-                                </Button>
-                                <Button onClick={confirm}>Confirmar compra</Button>
-                            </>
-                        )}
-                        <Button variant="ghost" onClick={remove}>
-                            Apagar
+            <PageHeader label="Inventário e consumíveis" title={`Compra #${purchase.id}`}>
+                <StatusPill status={underReview ? 'under_review' : 'confirmed'} />
+                {underReview && (
+                    <>
+                        <Button asChild variant="outline">
+                            <Link href={`/compras/${purchase.id}/edit`}>Editar</Link>
                         </Button>
-                    </div>
-                </div>
+                        <Button onClick={confirm}>Confirmar compra</Button>
+                    </>
+                )}
+                <Button variant="ghost" onClick={remove}>
+                    Apagar
+                </Button>
+            </PageHeader>
 
-                <InputError message={errors.confirm} />
+            <p className="text-muted-foreground -mt-3 mb-4 text-sm">
+                <Link href={`/fornecedores/${purchase.supplier.id}`} className="underline">
+                    {purchase.supplier.name}
+                </Link>{' '}
+                · {purchase.date}
+                {purchase.confirmed_at && ` · confirmada em ${purchase.confirmed_at}`}
+            </p>
 
-                <div className="overflow-x-auto rounded-md border">
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b bg-neutral-50 text-neutral-600">
-                            <tr>
-                                <th className="px-4 py-2 font-medium">Produto</th>
-                                <th className="px-4 py-2 font-medium">Quantidade recebida</th>
-                                <th className="px-4 py-2 font-medium">Total pago</th>
-                                <th className="px-4 py-2 font-medium">Custo por unidade</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {purchase.lines.map((line) => (
-                                <tr key={line.id} className="border-b last:border-0">
-                                    <td className="px-4 py-2 font-medium">
-                                        <Link href={`/produtos/${line.product.id}`} className="underline">
-                                            {line.product.name}
-                                        </Link>
-                                    </td>
-                                    <td className="px-4 py-2">{line.received}</td>
-                                    <td className="px-4 py-2">{line.total_paid}</td>
-                                    <td className="px-4 py-2">{line.unit_cost ?? '—'}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                        <tfoot>
-                            <tr className="border-t font-medium">
-                                <td className="px-4 py-2" colSpan={2}>
-                                    Total
+            <InputError message={errors.confirm} />
+
+            <TableCard>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Produto</th>
+                            <th>Quantidade recebida</th>
+                            <th>Total pago</th>
+                            <th>Custo por unidade</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {purchase.lines.map((line) => (
+                            <tr key={line.id}>
+                                <td>
+                                    <Link href={`/produtos/${line.product.id}`}>
+                                        <strong>{line.product.name}</strong>
+                                    </Link>
                                 </td>
-                                <td className="px-4 py-2" colSpan={2}>
-                                    {purchase.total}
-                                </td>
+                                <td>{line.received}</td>
+                                <td>{line.total_paid}</td>
+                                <td>{line.unit_cost ?? '—'}</td>
                             </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
+                        ))}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colSpan={2}>
+                                <strong>Total</strong>
+                            </td>
+                            <td colSpan={2}>
+                                <strong>{purchase.total}</strong>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </TableCard>
         </AppLayout>
     );
 }

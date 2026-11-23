@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Models\StockMovement;
+use App\Stock\StockSummary;
 use App\Support\Format;
 use App\Support\QuantityUnit;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,8 @@ use Inertia\Response;
 
 class ProdutosController extends Controller
 {
+    private const PER_PAGE = 15;
+
     public function index(Request $request): Response
     {
         $search = trim($request->string('search')->toString());
@@ -24,25 +27,56 @@ class ProdutosController extends Controller
             ->withStock()
             ->when($search !== '', fn ($query) => $query->whereRaw("name LIKE ? ESCAPE '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%']))
             ->orderBy('name')
-            ->get()
-            ->map(function (Product $product) {
-                $unit = QuantityUnit::from($product->unit);
+            ->orderBy('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
 
-                return [
-                    'id' => $product->id,
-                    'name' => $product->name,
-                    'unit' => $product->unit,
-                    'cost_per_unit' => Format::unitCost($product->cost_per_unit, $unit),
-                    'stock' => Format::quantity((int) $product->stock, $unit),
-                    'minimum_quantity' => Format::quantity($product->minimum_quantity, $unit),
-                    'low_stock' => $product->isLowStock(),
-                ];
-            });
+        $lastPurchases = $this->lastPurchases($products->pluck('id')->all());
+
+        $products->through(function (Product $product) use ($lastPurchases) {
+            $unit = QuantityUnit::from($product->unit);
+            $line = $lastPurchases[$product->id] ?? null;
+
+            return [
+                'id' => $product->id,
+                'name' => $product->name,
+                'unit' => $product->unit,
+                'cost_per_unit' => Format::unitCost($product->cost_per_unit, $unit),
+                'stock' => Format::quantity((int) $product->stock, $unit),
+                'minimum_quantity' => Format::quantity($product->minimum_quantity, $unit),
+                'low_stock' => $product->isLowStock(),
+                'last_purchase' => $line === null ? null : implode(' · ', [
+                    Format::date($line->purchase->purchase_date),
+                    Format::quantity((int) $line->units_received, $unit),
+                    Format::money((int) $line->total_paid),
+                ]),
+            ];
+        });
 
         return Inertia::render('produtos/index', [
             'products' => $products,
             'search' => $search,
+            'summary' => StockSummary::get(),
         ]);
+    }
+
+    /**
+     * The latest line of a confirmed, undeleted Purchase for each Product.
+     *
+     * @param  list<int>  $productIds
+     * @return array<int, PurchaseLine>
+     */
+    private function lastPurchases(array $productIds): array
+    {
+        return PurchaseLine::query()
+            ->whereIn('product_id', $productIds)
+            ->whereHas('purchase', fn ($query) => $query->where('status', Purchase::CONFIRMED)->whereNull('deleted_at'))
+            ->with('purchase')
+            ->get()
+            ->sortByDesc(fn (PurchaseLine $line) => [$line->purchase->purchase_date->toDateString(), $line->purchase_id, $line->id])
+            ->unique('product_id')
+            ->keyBy('product_id')
+            ->all();
     }
 
     public function create(): Response

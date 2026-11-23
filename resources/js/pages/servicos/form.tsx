@@ -1,11 +1,12 @@
-import HeadingSmall from '@/components/heading-small';
+import { FormActions, FormCard } from '@/components/form-card';
 import InputError from '@/components/input-error';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 type LineValues = {
@@ -30,6 +31,7 @@ interface ProductOption {
 }
 
 const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
+const labelClass = 'text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase';
 
 // Typed euros or quantities (comma or dot, up to three decimals) as thousandths.
 function parseThousandths(typed: string): number | null {
@@ -113,19 +115,23 @@ export default function ServicosForm({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-3xl space-y-6">
-                <HeadingSmall title={title} description="O custo do serviço soma os produtos usados e a duração à taxa horária." />
+            <PageHeader label="Catálogo do salão" title={title} subtitle="O custo do serviço soma os produtos usados e a duração à taxa horária." />
 
+            <FormCard className="max-w-3xl">
                 <form onSubmit={submit} className="space-y-6">
                     <div className="grid gap-2">
-                        <Label htmlFor="name">Nome</Label>
+                        <Label className={labelClass} htmlFor="name">
+                            Nome
+                        </Label>
                         <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                         <InputError message={errors.name} />
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid gap-2">
-                            <Label htmlFor="duration_minutes">Duração (minutos)</Label>
+                            <Label className={labelClass} htmlFor="duration_minutes">
+                                Duração (minutos)
+                            </Label>
                             <Input
                                 id="duration_minutes"
                                 inputMode="numeric"
@@ -137,7 +143,9 @@ export default function ServicosForm({
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor="price">Preço (€)</Label>
+                            <Label className={labelClass} htmlFor="price">
+                                Preço (€)
+                            </Label>
                             <Input
                                 id="price"
                                 inputMode="decimal"
@@ -157,7 +165,9 @@ export default function ServicosForm({
                             checked={data.uses_colour_formula}
                             onChange={(e) => setData('uses_colour_formula', e.target.checked)}
                         />
-                        <Label htmlFor="uses_colour_formula">Usa fórmula de cor</Label>
+                        <Label className={labelClass} htmlFor="uses_colour_formula">
+                            Usa fórmula de cor
+                        </Label>
                         <InputError message={errors.uses_colour_formula} />
                     </div>
 
@@ -171,7 +181,9 @@ export default function ServicosForm({
                             return (
                                 <div key={index} className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[2fr_1fr_auto]">
                                     <div className="grid gap-2">
-                                        <Label htmlFor={`product-${index}`}>Produto</Label>
+                                        <Label className={labelClass} htmlFor={`product-${index}`}>
+                                            Produto
+                                        </Label>
                                         <select
                                             id={`product-${index}`}
                                             value={line.product_id}
@@ -192,7 +204,9 @@ export default function ServicosForm({
                                     </div>
 
                                     <div className="grid gap-2">
-                                        <Label htmlFor={`quantity-${index}`}>Quantidade{unit ? ` (${unit})` : ''}</Label>
+                                        <Label className={labelClass} htmlFor={`quantity-${index}`}>
+                                            Quantidade{unit ? ` (${unit})` : ''}
+                                        </Label>
                                         <Input
                                             id={`quantity-${index}`}
                                             inputMode="decimal"
@@ -225,7 +239,7 @@ export default function ServicosForm({
                         </Button>
                     </section>
 
-                    <dl className="grid gap-2 rounded-md border bg-neutral-50 p-4 text-sm sm:grid-cols-2" aria-live="polite">
+                    <dl className="bg-mocha-soft grid gap-2 rounded-md border border-[#ece7e1] p-4 text-sm sm:grid-cols-2" aria-live="polite">
                         <dt className="text-neutral-600">Custo do serviço</dt>
                         <dd className="font-medium" data-testid="service-cost">
                             {formatMoney(cost)}
@@ -236,14 +250,9 @@ export default function ServicosForm({
                         </dd>
                     </dl>
 
-                    <div className="flex items-center gap-4">
-                        <Button disabled={processing}>Guardar</Button>
-                        <Button asChild variant="ghost">
-                            <Link href="/servicos">Cancelar</Link>
-                        </Button>
-                    </div>
+                    <FormActions processing={processing} cancelHref="/servicos" />
                 </form>
-            </div>
+            </FormCard>
         </AppLayout>
     );
 }

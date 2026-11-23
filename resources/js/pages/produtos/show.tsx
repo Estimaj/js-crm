@@ -1,8 +1,11 @@
+import { FormActions, FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
-import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/page-header';
+import { StatusPill } from '@/components/status-pill';
+import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -80,82 +83,81 @@ export default function ProdutosShow({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={product.name} />
 
+            <PageHeader
+                label="Inventário e consumíveis"
+                title={product.name}
+                subtitle={`Stock atual: ${product.stock} (mínimo ${product.minimum_quantity})`}
+            >
+                <StatusPill status={product.low_stock ? 'below_minimum' : 'in_stock'} />
+                <Button asChild variant="outline">
+                    <Link href={`/produtos/${product.id}/edit`}>Editar</Link>
+                </Button>
+            </PageHeader>
+
             <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-xl font-semibold">{product.name}</h1>
-                        <p className="text-sm text-neutral-600">
-                            Stock atual: <span className="font-medium">{product.stock}</span> (mínimo {product.minimum_quantity}){' '}
-                            {product.low_stock && <Badge variant="destructive">Stock baixo</Badge>}
-                        </p>
-                    </div>
-                    <Button asChild variant="secondary">
-                        <Link href={`/produtos/${product.id}/edit`}>Editar</Link>
-                    </Button>
-                </div>
+                <FormCard className="max-w-xl">
+                    <form onSubmit={submit} className="space-y-5">
+                        <h2 className="text-sm font-semibold text-[#473a31]">Ajuste manual</h2>
 
-                <form onSubmit={submit} className="max-w-xl space-y-4 rounded-md border p-4">
-                    <h2 className="font-medium">Ajuste manual</h2>
+                        <FormField label="Tipo de ajuste" htmlFor="direction">
+                            <select
+                                id="direction"
+                                value={data.direction}
+                                onChange={(e) => setData('direction', e.target.value)}
+                                className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs"
+                            >
+                                <option value="increase">Aumentar stock</option>
+                                <option value="decrease">Diminuir stock</option>
+                            </select>
+                            <InputError message={errors.direction} />
+                        </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="direction">Tipo de ajuste</Label>
-                        <select
-                            id="direction"
-                            value={data.direction}
-                            onChange={(e) => setData('direction', e.target.value)}
-                            className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs"
-                        >
-                            <option value="increase">Aumentar stock</option>
-                            <option value="decrease">Diminuir stock</option>
-                        </select>
-                        <InputError message={errors.direction} />
-                    </div>
+                        <FormField label={`Quantidade (${product.unit_label})`} htmlFor="quantity">
+                            <Input
+                                id="quantity"
+                                inputMode="decimal"
+                                value={data.quantity}
+                                onChange={(e) => setData('quantity', e.target.value)}
+                                required
+                                placeholder="0"
+                            />
+                            <InputError message={errors.quantity} />
+                        </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="quantity">Quantidade ({product.unit_label})</Label>
-                        <Input
-                            id="quantity"
-                            inputMode="decimal"
-                            value={data.quantity}
-                            onChange={(e) => setData('quantity', e.target.value)}
-                            required
-                            placeholder="0"
-                        />
-                        <InputError message={errors.quantity} />
-                    </div>
+                        <FormField label="Motivo" htmlFor="reason">
+                            <Input id="reason" value={data.reason} onChange={(e) => setData('reason', e.target.value)} required />
+                            <InputError message={errors.reason} />
+                        </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="reason">Motivo</Label>
-                        <Input id="reason" value={data.reason} onChange={(e) => setData('reason', e.target.value)} required />
-                        <InputError message={errors.reason} />
-                    </div>
+                        <FormActions submitLabel="Registar ajuste" processing={processing} />
+                    </form>
+                </FormCard>
 
-                    <Button disabled={processing}>Registar ajuste</Button>
-                </form>
+                <section>
+                    <h2 className="mb-2 text-sm font-semibold text-[#473a31]">Histórico de custos</h2>
 
-                <section className="space-y-2">
-                    <h2 className="font-medium">Histórico de custos</h2>
-
-                    {cost_history.length === 0 ? (
-                        <p className="text-sm text-neutral-600">Ainda não há compras confirmadas.</p>
-                    ) : (
-                        <div className="overflow-x-auto rounded-md border">
-                            <table className="w-full text-left text-sm">
-                                <thead className="border-b bg-neutral-50 text-neutral-600">
+                    <TableCard>
+                        {cost_history.length === 0 ? (
+                            <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há compras confirmadas.</p>
+                        ) : (
+                            <table>
+                                <thead>
                                     <tr>
-                                        <th className="px-4 py-2 font-medium">Data</th>
-                                        <th className="px-4 py-2 font-medium">Fornecedor</th>
-                                        <th className="px-4 py-2 font-medium">Custo por unidade</th>
-                                        <th className="px-4 py-2" />
+                                        <th>Data</th>
+                                        <th>Fornecedor</th>
+                                        <th>Custo por unidade</th>
+                                        <th>
+                                            <span className="sr-only">Ações</span>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {cost_history.map((entry) => (
-                                        <tr key={entry.id} className="border-b last:border-0">
-                                            <td className="px-4 py-2">{entry.date}</td>
-                                            <td className="px-4 py-2">{entry.supplier}</td>
-                                            <td className="px-4 py-2">{entry.unit_cost}</td>
-                                            <td className="px-4 py-2 text-right">
+                                        <tr key={entry.id}>
+                                            <td>{entry.date}</td>
+                                            <td>{entry.supplier}</td>
+                                            <td>{entry.unit_cost}</td>
+                                            <td className="text-right">
                                                 <Button asChild variant="ghost" size="sm">
                                                     <Link href={`/compras/${entry.purchase_id}`}>Ver compra</Link>
                                                 </Button>
@@ -164,60 +166,62 @@ export default function ProdutosShow({
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
-                    )}
+                        )}
+                    </TableCard>
                 </section>
 
-                <section className="space-y-2">
-                    <h2 className="font-medium">Movimentos de stock</h2>
+                <section>
+                    <h2 className="mb-2 text-sm font-semibold text-[#473a31]">Movimentos de stock</h2>
                     <InputError message={pageErrors.reversal} />
 
-                    {movements.length === 0 ? (
-                        <p className="text-sm text-neutral-600">Ainda não há movimentos.</p>
-                    ) : (
-                        <div className="overflow-x-auto rounded-md border">
-                            <table className="w-full text-left text-sm">
-                                <thead className="border-b bg-neutral-50 text-neutral-600">
+                    <TableCard>
+                        {movements.length === 0 ? (
+                            <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há movimentos.</p>
+                        ) : (
+                            <table>
+                                <thead>
                                     <tr>
-                                        <th className="px-4 py-2 font-medium">Data</th>
-                                        <th className="px-4 py-2 font-medium">Tipo</th>
-                                        <th className="px-4 py-2 font-medium">Quantidade</th>
-                                        <th className="px-4 py-2 font-medium">Custo</th>
-                                        <th className="px-4 py-2 font-medium">Registado por</th>
-                                        <th className="px-4 py-2" />
+                                        <th>Data</th>
+                                        <th>Tipo</th>
+                                        <th>Quantidade</th>
+                                        <th>Custo</th>
+                                        <th>Registado por</th>
+                                        <th>
+                                            <span className="sr-only">Ações</span>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {movements.map((movement) => (
-                                        <tr key={movement.id} className="border-b last:border-0">
-                                            <td className="px-4 py-2">{movement.date}</td>
-                                            <td className="px-4 py-2">
+                                        <tr key={movement.id}>
+                                            <td>{movement.date}</td>
+                                            <td>
                                                 {typeLabels[movement.type]}
-                                                {movement.reason && <span className="block text-neutral-600">{movement.reason}</span>}
+                                                {movement.reason && <span className="text-muted-foreground block text-xs">{movement.reason}</span>}
                                                 {movement.reverses_movement_id && (
-                                                    <span className="block text-neutral-600">
+                                                    <span className="text-muted-foreground block text-xs">
                                                         Reverte o movimento #{movement.reverses_movement_id}
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-2">{movement.quantity}</td>
-                                            <td className="px-4 py-2">{movement.cost ?? '—'}</td>
-                                            <td className="px-4 py-2">{movement.recorded_by}</td>
-                                            <td className="px-4 py-2 text-right">
+                                            <td>{movement.quantity}</td>
+                                            <td>{movement.cost ?? '—'}</td>
+                                            <td>{movement.recorded_by}</td>
+                                            <td className="text-right">
                                                 {movement.reversed ? (
-                                                    <Badge variant="secondary">Revertido</Badge>
+                                                    <StatusPill status="neutral">Revertido</StatusPill>
                                                 ) : (
-                                                    <Button variant="ghost" size="sm" onClick={() => reverse(movement)}>
-                                                        Reverter
-                                                    </Button>
+                                                    <RowMenu label="Ações do movimento">
+                                                        <DropdownMenuItem onSelect={() => reverse(movement)}>Reverter</DropdownMenuItem>
+                                                    </RowMenu>
                                                 )}
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
-                    )}
+                        )}
+                    </TableCard>
                 </section>
             </div>
         </AppLayout>

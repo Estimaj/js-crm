@@ -31,11 +31,11 @@ class ServicosController extends Controller
                 return [
                     'id' => $service->id,
                     'name' => $service->name,
-                    'duration_minutes' => $service->duration_minutes,
+                    'duration' => Format::duration($service->duration_minutes),
                     'price' => Format::money($service->price),
                     'cost' => Format::money($cost),
-                    'margin' => Format::money($margin),
-                    'negative_margin' => $margin < 0,
+                    // Estimated margin as a share of the price; null for a free Service.
+                    'margin_percent' => $service->price === 0 ? null : (int) round($margin / $service->price * 100),
                     'uses_colour_formula' => $service->uses_colour_formula,
                 ];
             });

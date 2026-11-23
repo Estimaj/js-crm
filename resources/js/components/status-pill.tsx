@@ -6,6 +6,7 @@ const STATUSES = {
     completed: { label: 'Realizada', className: 'bg-sage-soft text-sage' },
     cancelled: { label: 'Cancelada', className: 'bg-stone-soft text-stone line-through' },
     no_show: { label: 'Faltou', className: 'bg-stone-soft text-stone line-through' },
+    under_review: { label: 'Em revisão', className: 'bg-amber-soft text-amber' },
     in_stock: { label: 'Em stock', className: 'bg-sage-soft text-sage' },
     below_minimum: { label: 'Abaixo do mínimo', className: 'bg-amber-soft text-amber' },
     neutral: { label: '', className: 'bg-stone-soft text-stone' },

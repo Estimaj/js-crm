@@ -1,11 +1,10 @@
-import HeadingSmall from '@/components/heading-small';
+import { FormActions, FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/page-header';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 interface ProductValues {
@@ -52,18 +51,20 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-xl space-y-6">
-                <HeadingSmall title={title} description="O custo por unidade é o custo da embalagem a dividir pelo conteúdo da embalagem." />
+            <PageHeader
+                label="Inventário e consumíveis"
+                title={title}
+                subtitle="O custo por unidade é o custo da embalagem a dividir pelo conteúdo da embalagem."
+            />
 
-                <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="name">Nome</Label>
+            <FormCard className="max-w-xl">
+                <form onSubmit={submit} className="space-y-5">
+                    <FormField label="Nome" htmlFor="name">
                         <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                         <InputError message={errors.name} />
-                    </div>
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="unit">Unidade</Label>
+                    <FormField label="Unidade" htmlFor="unit">
                         <select
                             id="unit"
                             value={data.unit}
@@ -77,10 +78,9 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
                             ))}
                         </select>
                         <InputError message={errors.unit} />
-                    </div>
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="content_quantity">Conteúdo da embalagem</Label>
+                    <FormField label="Conteúdo da embalagem" htmlFor="content_quantity">
                         <Input
                             id="content_quantity"
                             inputMode="decimal"
@@ -90,10 +90,9 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
                             placeholder="0"
                         />
                         <InputError message={errors.content_quantity} />
-                    </div>
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="total_cost">Custo da embalagem (€)</Label>
+                    <FormField label="Custo da embalagem (€)" htmlFor="total_cost">
                         <Input
                             id="total_cost"
                             inputMode="decimal"
@@ -103,10 +102,9 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
                             placeholder="0,00"
                         />
                         <InputError message={errors.total_cost} />
-                    </div>
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="minimum_quantity">Quantidade mínima</Label>
+                    <FormField label="Quantidade mínima" htmlFor="minimum_quantity">
                         <Input
                             id="minimum_quantity"
                             inputMode="decimal"
@@ -115,16 +113,11 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
                             placeholder="0"
                         />
                         <InputError message={errors.minimum_quantity} />
-                    </div>
+                    </FormField>
 
-                    <div className="flex items-center gap-4">
-                        <Button disabled={processing}>Guardar</Button>
-                        <Button asChild variant="ghost">
-                            <Link href="/produtos">Cancelar</Link>
-                        </Button>
-                    </div>
+                    <FormActions processing={processing} cancelHref="/produtos" />
                 </form>
-            </div>
+            </FormCard>
         </AppLayout>
     );
 }

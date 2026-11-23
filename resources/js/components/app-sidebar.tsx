@@ -4,7 +4,7 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import { cn } from '@/lib/utils';
 import { type NavGroup, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { CalendarDays, ChevronsUpDown, LayoutGrid, Package, Scissors, Settings, ShoppingCart, Truck, Users } from 'lucide-react';
+import { CalendarDays, ChevronsUpDown, LayoutGrid, Package, Scissors, Settings, Truck, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 // Only the modules that exist so far. Add each module here when it ships.
@@ -21,9 +21,8 @@ const navGroups: NavGroup[] = [
         title: 'Gestão',
         items: [
             { title: 'Serviços e preços', url: '/servicos', icon: Scissors },
-            { title: 'Stock e material', url: '/produtos', icon: Package },
-            // Compras moves into Stock e material in a later ticket.
-            { title: 'Compras', url: '/compras', icon: ShoppingCart },
+            // Compras is a tab of Stock e material.
+            { title: 'Stock e material', url: '/produtos', icon: Package, match: ['/compras'] },
             { title: 'Fornecedores', url: '/fornecedores', icon: Truck },
         ],
     },
@@ -48,7 +47,7 @@ export function AppSidebar() {
                     <div key={group.title} className="flex flex-col gap-1">
                         <div className="text-muted-foreground px-2.5 pb-2 text-[11px] font-bold tracking-[0.12em] uppercase">{group.title}</div>
                         {group.items.map((item) => {
-                            const selected = path === item.url || path.startsWith(`${item.url}/`);
+                            const selected = [item.url, ...(item.match ?? [])].some((url) => path === url || path.startsWith(`${url}/`));
 
                             return (
                                 <Link
