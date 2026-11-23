@@ -39,6 +39,149 @@ export interface AppointmentItem {
     uses_colour_formula: boolean;
     colour_formula: string | null;
     notes: string | null;
+    payments: PaymentItem[];
+    outstanding: string;
+    outstanding_label: string;
+    is_paid: boolean;
+}
+
+export interface PaymentItem {
+    id: number;
+    amount_label: string;
+    method: string;
+    received_on: string;
+    recorded_by: string;
+}
+
+const METHOD_LABELS: Record<string, string> = {
+    cash: 'Numerário',
+    card: 'Cartão',
+    bank_transfer: 'Transferência',
+    other: 'Outro',
+};
+
+const today = () => new Date().toLocaleDateString('en-CA');
+
+// Payments made towards an existing Appointment, what is still owed, and the form to record another.
+function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
+    const { data, setData, post, errors, processing, reset } = useForm({ amount: '', method: 'cash', received_on: today() });
+    const [open, setOpen] = useState(false);
+
+    const record: FormEventHandler = (e) => {
+        e.preventDefault();
+        post(`/agenda/${appointment.id}/pagamentos`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset();
+                setOpen(false);
+            },
+        });
+    };
+
+    return (
+        <section className="space-y-2 rounded-md border p-3" aria-label="Pagamentos">
+            <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-medium">Pagamentos</h3>
+                {appointment.is_paid ? (
+                    <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900">Paga</span>
+                ) : (
+                    <span className="text-sm">Em dívida: {appointment.outstanding_label}</span>
+                )}
+            </div>
+
+            {appointment.payments.length === 0 ? (
+                <p className="text-muted-foreground text-sm">Sem pagamentos registados.</p>
+            ) : (
+                <ul className="divide-y text-sm">
+                    {appointment.payments.map((payment) => (
+                        <li key={payment.id} className="flex items-center justify-between gap-2 py-1">
+                            <span>
+                                {payment.amount_label} · {METHOD_LABELS[payment.method] ?? payment.method} · {payment.received_on}
+                                <span className="text-muted-foreground"> ({payment.recorded_by})</span>
+                            </span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    if (window.confirm('Remover este pagamento?')) {
+                                        router.delete(`/agenda/${appointment.id}/pagamentos/${payment.id}`, { preserveScroll: true });
+                                    }
+                                }}
+                            >
+                                Remover
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {!appointment.is_paid &&
+                (open ? (
+                    <form onSubmit={record} className="grid gap-3 sm:grid-cols-3">
+                        <div className="grid gap-1">
+                            <Label htmlFor="payment_amount">Valor (€)</Label>
+                            <Input
+                                id="payment_amount"
+                                inputMode="decimal"
+                                value={data.amount}
+                                onChange={(e) => setData('amount', e.target.value)}
+                                placeholder={appointment.outstanding}
+                            />
+                            <InputError message={errors.amount} />
+                        </div>
+                        <div className="grid gap-1">
+                            <Label htmlFor="payment_method">Método</Label>
+                            <select
+                                id="payment_method"
+                                className={selectClass}
+                                value={data.method}
+                                onChange={(e) => setData('method', e.target.value)}
+                            >
+                                {Object.entries(METHOD_LABELS).map(([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={errors.method} />
+                        </div>
+                        <div className="grid gap-1">
+                            <Label htmlFor="payment_received_on">Data</Label>
+                            <Input
+                                id="payment_received_on"
+                                type="date"
+                                max={today()}
+                                value={data.received_on}
+                                onChange={(e) => setData('received_on', e.target.value)}
+                                required
+                            />
+                            <InputError message={errors.received_on} />
+                        </div>
+                        <div className="flex gap-2 sm:col-span-3">
+                            <Button size="sm" disabled={processing}>
+                                Guardar pagamento
+                            </Button>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                                Cancelar
+                            </Button>
+                        </div>
+                    </form>
+                ) : (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                            setData('amount', appointment.outstanding);
+                            setOpen(true);
+                        }}
+                    >
+                        Registar pagamento
+                    </Button>
+                ))}
+        </section>
+    );
 }
 
 type Booked = { client_id: number; date: string; start_time: string };
@@ -192,6 +335,8 @@ export default function AppointmentDialog({
                         ))}
                     </div>
                 )}
+
+                {appointment && <PaymentsSection appointment={appointment} />}
 
                 <form onSubmit={submit(false)} className="space-y-4">
                     {appointment ? (
