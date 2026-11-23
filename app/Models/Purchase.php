@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\PurchaseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+
+/**
+ * A delivery from one Supplier. It is under review until confirmed; only
+ * confirming creates stock. Deleting is a soft delete.
+ *
+ * @property Carbon $purchase_date
+ * @property Carbon|null $confirmed_at
+ * @property-read numeric-string|int|null $total Sum of the lines, from withSum('lines as total', 'total_paid')
+ */
+class Purchase extends Model
+{
+    /** @use HasFactory<PurchaseFactory> */
+    use HasFactory;
+
+    use SoftDeletes;
+
+    public const UNDER_REVIEW = 'under_review';
+
+    public const CONFIRMED = 'confirmed';
+
+    protected $fillable = ['supplier_id', 'purchase_date'];
+
+    protected function casts(): array
+    {
+        return [
+            'purchase_date' => 'date',
+            'confirmed_at' => 'datetime',
+        ];
+    }
+
+    public function isConfirmed(): bool
+    {
+        return $this->status === self::CONFIRMED;
+    }
+
+    /** @return BelongsTo<Supplier, $this> */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class)->withTrashed();
+    }
+
+    /** @return HasMany<PurchaseLine, $this> */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(PurchaseLine::class)->orderBy('id');
+    }
+}

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\PurchaseLine;
 use App\Models\StockMovement;
 use App\Support\Format;
 use App\Support\QuantityUnit;
@@ -79,7 +81,24 @@ class ProdutosController extends Controller
                 'reversed' => in_array($movement->id, $reversedIds, true),
             ]);
 
+        // Cost history: what each confirmed, undeleted Purchase paid per unit.
+        $costHistory = PurchaseLine::query()
+            ->where('product_id', $produto->id)
+            ->whereHas('purchase', fn ($query) => $query->where('status', Purchase::CONFIRMED)->whereNull('deleted_at'))
+            ->with('purchase.supplier')
+            ->get()
+            ->sortByDesc(fn (PurchaseLine $line) => [$line->purchase->purchase_date->toDateString(), $line->id])
+            ->map(fn (PurchaseLine $line) => [
+                'id' => $line->id,
+                'purchase_id' => $line->purchase_id,
+                'date' => Format::date($line->purchase->purchase_date),
+                'supplier' => $line->purchase->supplier->name,
+                'unit_cost' => Format::unitCost((int) $line->unit_cost, $unit),
+            ])
+            ->values();
+
         return Inertia::render('produtos/show', [
+            'cost_history' => $costHistory,
             'product' => [
                 'id' => $produto->id,
                 'name' => $produto->name,
