@@ -29,7 +29,7 @@ export default function FornecedoresShow({ supplier, purchases }: { supplier: Su
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={supplier.name} />
 
-            <div className="space-y-6 p-4">
+            <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="text-xl font-semibold">{supplier.name}</h1>

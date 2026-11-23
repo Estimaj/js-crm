@@ -72,7 +72,7 @@ export default function ComprasForm({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-3xl space-y-6 p-4">
+            <div className="max-w-3xl space-y-6">
                 <HeadingSmall title={title} description="A compra fica em revisão até ser confirmada; só então os produtos entram em stock." />
 
                 <form onSubmit={submit} className="space-y-6">

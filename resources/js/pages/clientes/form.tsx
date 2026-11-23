@@ -57,7 +57,7 @@ export default function ClientesForm({ client, files = [] }: { client: ClientVal
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-xl space-y-6 p-4">
+            <div className="max-w-xl space-y-6">
                 <HeadingSmall title={title} description="Só o nome é obrigatório." />
 
                 <form onSubmit={submit} className="space-y-6">

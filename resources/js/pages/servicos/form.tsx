@@ -113,7 +113,7 @@ export default function ServicosForm({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-3xl space-y-6 p-4">
+            <div className="max-w-3xl space-y-6">
                 <HeadingSmall title={title} description="O custo do serviço soma os produtos usados e a duração à taxa horária." />
 
                 <form onSubmit={submit} className="space-y-6">

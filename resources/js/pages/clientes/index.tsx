@@ -41,7 +41,7 @@ export default function ClientesIndex({ clients, search, sort }: { clients: Clie
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Clientes" />
 
-            <div className="space-y-6 p-4">
+            <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-xl font-semibold">Clientes</h1>
                     <Button asChild>

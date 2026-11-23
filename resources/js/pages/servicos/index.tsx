@@ -28,7 +28,7 @@ export default function ServicosIndex({ services }: { services: ServiceRow[] }) 
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Serviços e Preços" />
 
-            <div className="space-y-6 p-4">
+            <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-xl font-semibold">Serviços</h1>
                     <Button asChild>

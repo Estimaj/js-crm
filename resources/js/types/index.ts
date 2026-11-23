@@ -9,6 +9,19 @@ export interface BreadcrumbItem {
     href: string;
 }
 
+/** Laravel's length-aware paginator, as serialised by Inertia. */
+export interface Paginator<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+    links: { url: string | null; label: string; active: boolean }[];
+}
+
 export interface NavGroup {
     title: string;
     items: NavItem[];
@@ -25,6 +38,8 @@ export interface SharedData {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
+    /** The logged-in Staff member's Pending Appointments, of any date. */
+    pendingCount: number;
     [key: string]: unknown;
 }
 
