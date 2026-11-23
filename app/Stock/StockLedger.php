@@ -5,6 +5,7 @@ namespace App\Stock;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,17 +40,12 @@ final class StockLedger
      */
     public function reverse(StockMovement $original, User $by): ?StockMovement
     {
-        return DB::transaction(function () use ($original, $by): ?StockMovement {
-            $alreadyReversed = StockMovement::query()
-                ->where('reverses_movement_id', $original->id)
-                ->lockForUpdate()
-                ->exists();
+        if (StockMovement::query()->where('reverses_movement_id', $original->id)->exists()) {
+            return null;
+        }
 
-            if ($alreadyReversed) {
-                return null;
-            }
-
-            return StockMovement::query()->create([
+        try {
+            return DB::transaction(fn (): StockMovement => StockMovement::query()->create([
                 'product_id' => $original->product_id,
                 'type' => 'reversal',
                 'quantity' => -$original->quantity,
@@ -58,8 +54,11 @@ final class StockLedger
                 'reverses_movement_id' => $original->id,
                 'created_by' => $by->id,
                 'occurred_at' => now(),
-            ]);
-        });
+            ]));
+        } catch (UniqueConstraintViolationException) {
+            // A concurrent request reversed it first; the unique index decides.
+            return null;
+        }
     }
 
     /**

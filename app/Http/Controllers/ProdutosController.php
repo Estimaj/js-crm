@@ -58,7 +58,7 @@ class ProdutosController extends Controller
     public function show(Product $produto): Response
     {
         $unit = QuantityUnit::from($produto->unit);
-        $stock = (int) $produto->stockMovements()->sum('quantity');
+        $produto->loadSum('stockMovements as stock', 'quantity');
 
         $reversedIds = $produto->stockMovements()->whereNotNull('reverses_movement_id')->pluck('reverses_movement_id')->all();
 
@@ -83,9 +83,9 @@ class ProdutosController extends Controller
             'product' => [
                 'id' => $produto->id,
                 'name' => $produto->name,
-                'stock' => Format::quantity($stock, $unit),
+                'stock' => Format::quantity((int) $produto->stock, $unit),
                 'minimum_quantity' => Format::quantity($produto->minimum_quantity, $unit),
-                'low_stock' => $stock < $produto->minimum_quantity,
+                'low_stock' => $produto->isLowStock(),
                 'unit_label' => $unit->label(),
             ],
             'movements' => $movements,
