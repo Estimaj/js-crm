@@ -52,7 +52,7 @@ function clock(minutes: number): string {
 }
 
 type Dialog =
-    | { type: 'book'; date: string; time: string }
+    | { type: 'book'; date: string; time: string; clientId?: number }
     | { type: 'view'; id: number }
     | { type: 'block'; date: string; time: string }
     | { type: 'block-view'; id: number; date: string }
@@ -67,6 +67,7 @@ export default function Agenda({
     time_blocks,
     clients,
     services,
+    book_client,
 }: {
     view: 'day' | 'week';
     date: string;
@@ -76,9 +77,13 @@ export default function Agenda({
     time_blocks: TimeBlockItem[];
     clients: ClientOption[];
     services: ServiceOption[];
+    book_client: number | null;
 }) {
     const [slot, setSlot] = useState(readSlot);
-    const [dialog, setDialog] = useState<Dialog>(null);
+    const [dialog, setDialog] = useState<Dialog>(
+        // Coming from a Ficha's "Nova marcação": booking is already open for that Client.
+        book_client === null ? null : { type: 'book', date: view === 'day' ? date : today, time: '09:00', clientId: book_client },
+    );
 
     const go = (params: { view?: string; date?: string }) =>
         router.get('/agenda', { view, date, ...params }, { preserveScroll: true, preserveState: true, replace: true });
@@ -237,7 +242,7 @@ export default function Agenda({
                 <AppointmentDialog
                     key={`${dialog.date}-${dialog.time}`}
                     appointment={null}
-                    initial={{ date: dialog.date, time: dialog.time }}
+                    initial={{ date: dialog.date, time: dialog.time, clientId: dialog.clientId }}
                     clients={clients}
                     services={services}
                     onClose={() => setDialog(null)}

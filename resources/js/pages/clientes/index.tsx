@@ -89,7 +89,11 @@ export default function ClientesIndex({ clients, search, sort }: { clients: Clie
                             <tbody>
                                 {clients.map((client) => (
                                     <tr key={client.id} className="border-b last:border-0">
-                                        <td className="px-4 py-2 font-medium">{client.name}</td>
+                                        <td className="px-4 py-2 font-medium">
+                                            <Link href={`/clientes/${client.id}`} className="hover:underline">
+                                                {client.name}
+                                            </Link>
+                                        </td>
                                         <td className="px-4 py-2">{client.phone}</td>
                                         <td className="px-4 py-2">{client.email}</td>
                                         <td className="px-4 py-2">{client.last_visit ?? '—'}</td>

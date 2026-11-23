@@ -31,6 +31,12 @@ class Client extends Model
         return ['birth_date' => 'date'];
     }
 
+    /** @return HasMany<Appointment, $this> */
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
     /** @return HasMany<ClientFile, $this> */
     public function files(): HasMany
     {

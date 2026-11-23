@@ -219,13 +219,13 @@ export default function AppointmentDialog({
     onClose,
 }: {
     appointment: AppointmentItem | null;
-    initial: { date: string; time: string };
+    initial: { date: string; time: string; clientId?: number };
     clients: ClientOption[];
     services: ServiceOption[];
     onClose: () => void;
 }) {
     const { data, setData, post, put, errors, processing, reset, clearErrors } = useForm<FormValues>({
-        client_id: '',
+        client_id: initial.clientId ?? '',
         new_client_name: '',
         new_client_phone: '',
         service_id: appointment?.service_id ?? '',

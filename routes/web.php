@@ -37,6 +37,8 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('clientes', ClientesController::class)
         ->parameters(['clientes' => 'cliente'])
         ->except('show');
+    // An archived Client's Ficha stays reachable: their history stays.
+    Route::get('clientes/{cliente}', [ClientesController::class, 'show'])->withTrashed()->name('clientes.show');
 
     Route::post('clientes/{cliente}/ficheiros', [ClientFilesController::class, 'store'])->name('clientes.ficheiros.store');
     Route::get('clientes/{cliente}/ficheiros/{ficheiro}', [ClientFilesController::class, 'show'])->name('clientes.ficheiros.show');
