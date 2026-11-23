@@ -79,7 +79,7 @@ _Avoid_: Vendor, provider
 _Portuguese_: Fornecedor
 
 **Purchase**:
-A delivery of Products from one Supplier, recorded with the units received and the total paid for each Product. A Purchase is reviewed before its Products enter stock. Deleting a confirmed Purchase reverses the stock it added.
+A delivery of Products from one Supplier, recorded with the units received and the total paid for each Product. A Purchase is reviewed before its Products enter stock. Deleting a confirmed Purchase reverses the stock it added. The Dashboard shows confirmed Purchases, counted on their purchase date, as the salon's expenses (_Despesas_).
 _Avoid_: Order, bill
 _Portuguese_: Compra
 
@@ -119,3 +119,8 @@ _Avoid_: Service price, material cost
 **Estimated margin**:
 A Service's price minus its Service cost.
 _Avoid_: Profit, markup
+
+**Visit margin**:
+What a Visit earned after its costs: its price, minus its duration at the Hourly rate the Appointment kept, minus the cost of the stock its completion used (net of Reversals). Unlike the Estimated margin, it uses the costs that applied to that Visit.
+_Avoid_: Profit, takings
+_Portuguese_: Margem da visita
