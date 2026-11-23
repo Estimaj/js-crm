@@ -82,7 +82,7 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
         <section className="border-border space-y-2 border-t pt-4" aria-label="Pagamentos">
             <div className="flex items-center justify-between gap-2">
                 <h3 className="text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase">Pagamentos</h3>
-                <span className="text-sm">Em dívida: {appointment.outstanding_label}</span>
+                <span className="text-sm">Saldo em dívida: {appointment.outstanding_label}</span>
             </div>
 
             {appointment.payments.length === 0 ? (

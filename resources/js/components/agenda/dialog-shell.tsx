@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 
 /**
  * The window both Agenda dialogs share: uppercase label, serif title, a body that scrolls and a footer that stays in view.
- * `footer` is split in two: `start` on the left, `end` on the right.
+ * The footer has two slots: `start` on the left, `end` on the right.
  */
 export default function DialogShell({
     label,
