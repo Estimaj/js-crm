@@ -66,7 +66,12 @@ final class StatusDesk
             ->get()
             ->each(fn (StockMovement $movement) => $this->ledger->reverse($movement, $by));
 
-        $this->restoreClientFormula($appointment);
+        // Only a Visit that set the Client's formula may take it away again.
+        $service = $appointment->service()->withTrashed()->first();
+
+        if ($service?->uses_colour_formula && $appointment->colour_formula !== null) {
+            $this->restoreClientFormula($appointment);
+        }
     }
 
     /** The Client colour formula comes from the most recent Visit that set one; none leaves the Client without. */

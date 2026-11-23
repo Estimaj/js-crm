@@ -238,4 +238,21 @@ class AppointmentStatusTest extends TestCase
         $this->set($first, 'pending');
         $this->assertNull($client->fresh()->colour_formula);
     }
+
+    public function test_leaving_completed_keeps_the_client_formula_when_this_visit_did_not_set_one(): void
+    {
+        $uses = Service::factory()->create(['uses_colour_formula' => true]);
+        $plain = Service::factory()->create(['uses_colour_formula' => false]);
+        $client = Client::factory()->create();
+        $client->forceFill(['colour_formula' => 'from elsewhere'])->save();
+
+        $noFormula = $this->appointment($uses, ['client_id' => $client->id, 'colour_formula' => null]);
+        $notColour = $this->appointment($plain, ['client_id' => $client->id, 'colour_formula' => 'stray']);
+
+        foreach ([$noFormula, $notColour] as $appointment) {
+            $this->set($appointment, 'completed');
+            $this->set($appointment, 'pending');
+            $this->assertSame('from elsewhere', $client->fresh()->colour_formula);
+        }
+    }
 }
