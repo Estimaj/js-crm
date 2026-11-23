@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Models;
+
+use Carbon\Carbon;
+use Database\Factories\AppointmentFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * One Service for one Client with one Staff member at a set time. Price,
+ * duration and Hourly rate are copied when it is created (ADR 0002: thousandths),
+ * so later changes to the Service or the Hourly rate do not alter it.
+ *
+ * @property Carbon $starts_at
+ * @property Carbon $ends_at
+ */
+class Appointment extends Model
+{
+    /** @use HasFactory<AppointmentFactory> */
+    use HasFactory;
+
+    use SoftDeletes;
+
+    public const PENDING = 'pending';
+
+    protected $fillable = [
+        'client_id', 'user_id', 'service_id', 'starts_at', 'ends_at', 'status',
+        'price', 'duration_minutes', 'hourly_rate', 'colour_formula', 'notes',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
+            'price' => 'integer',
+            'duration_minutes' => 'integer',
+            'hourly_rate' => 'integer',
+        ];
+    }
+
+    /** @return BelongsTo<Client, $this> */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<Service, $this> */
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(Service::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}

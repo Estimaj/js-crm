@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Agenda\Lanes;
+use App\Http\Requests\AppointmentRequest;
+use App\Models\Appointment;
+use App\Models\Client;
+use App\Models\Service;
+use App\Models\Setting;
+use App\Support\Format;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The logged-in Staff member's own Appointments, in a day or week grid.
+ */
+class AgendaController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $view = $request->string('view')->toString() === 'day' ? 'day' : 'week';
+        $date = $this->date($request->string('date')->toString());
+        $first = $view === 'week' ? $date->startOfWeek() : $date;
+        $dayCount = $view === 'week' ? 7 : 1;
+
+        $appointments = Appointment::query()
+            ->where('user_id', $request->user()->id)
+            ->where('starts_at', '>=', $first)
+            ->where('starts_at', '<', $first->addDays($dayCount))
+            ->with(['client', 'service'])
+            ->orderBy('starts_at')
+            ->orderBy('id')
+            ->get();
+
+        $lanes = [];
+        foreach ($appointments->groupBy(fn (Appointment $appointment) => $appointment->starts_at->toDateString()) as $day) {
+            $lanes += Lanes::assign($day->mapWithKeys(fn (Appointment $appointment) => [
+                $appointment->id => [
+                    'start' => $this->minutes($appointment->starts_at),
+                    'end' => $this->minutes($appointment->starts_at) + $appointment->duration_minutes,
+                ],
+            ])->all());
+        }
+
+        return Inertia::render('agenda', [
+            'view' => $view,
+            'date' => $date->toDateString(),
+            'today' => CarbonImmutable::now()->toDateString(),
+            'days' => collect(range(0, $dayCount - 1))->map(fn (int $offset) => $first->addDays($offset)->toDateString())->all(),
+            'appointments' => $appointments->map(fn (Appointment $appointment) => [
+                'id' => $appointment->id,
+                'date' => $appointment->starts_at->toDateString(),
+                'start' => $this->minutes($appointment->starts_at),
+                'duration_minutes' => $appointment->duration_minutes,
+                'lane' => $lanes[$appointment->id]['lane'],
+                'lanes' => $lanes[$appointment->id]['lanes'],
+                'status' => $appointment->status,
+                'client_id' => $appointment->client_id,
+                'client_name' => $appointment->client->name,
+                'service_id' => $appointment->service_id,
+                'service_name' => $appointment->service->name,
+                'time' => $appointment->starts_at->format('H:i'),
+                'price' => Format::moneyInput($appointment->price),
+                'price_label' => Format::money($appointment->price),
+                'uses_colour_formula' => $appointment->service->uses_colour_formula,
+                'colour_formula' => $appointment->colour_formula,
+                'notes' => $appointment->notes,
+            ])->values(),
+            'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
+            'services' => $this->services(),
+        ]);
+    }
+
+    /**
+     * Books an Appointment for the logged-in Staff member. It starts Pending
+     * and copies the Service's price and duration and the current Hourly rate.
+     */
+    public function store(AppointmentRequest $request): RedirectResponse
+    {
+        $service = Service::query()->findOrFail($request->integer('service_id'));
+        $startsAt = $request->startsAt();
+        $duration = $request->duration() ?? $service->duration_minutes;
+
+        $appointment = DB::transaction(function () use ($request, $service, $startsAt, $duration): Appointment {
+            $client = $request->filled('client_id')
+                ? Client::query()->findOrFail($request->integer('client_id'))
+                : Client::query()->create([
+                    'name' => trim($request->string('new_client_name')->toString()),
+                    'phone' => $request->nullableText('new_client_phone'),
+                ]);
+
+            return Appointment::query()->create([
+                'client_id' => $client->id,
+                'user_id' => $request->user()->id,
+                'service_id' => $service->id,
+                'starts_at' => $startsAt,
+                'ends_at' => $startsAt->addMinutes($duration),
+                'status' => Appointment::PENDING,
+                'price' => $request->price() ?? $service->price,
+                'duration_minutes' => $duration,
+                'hourly_rate' => Setting::current()->hourly_rate,
+                // Left out, a Service that uses it starts with the Client colour formula.
+                'colour_formula' => $request->has('colour_formula')
+                    ? $request->nullableText('colour_formula')
+                    : ($service->uses_colour_formula ? $client->colour_formula : null),
+                'notes' => $request->nullableText('notes'),
+            ]);
+        });
+
+        // "+ Adicionar serviço" continues for the same Client when this one ends.
+        return back()->with('booked', [
+            'client_id' => $appointment->client_id,
+            'date' => $appointment->ends_at->toDateString(),
+            'start_time' => $appointment->ends_at->format('H:i'),
+        ]);
+    }
+
+    public function update(AppointmentRequest $request, Appointment $marcacao): RedirectResponse
+    {
+        abort_unless($marcacao->user_id === $request->user()->id, 404);
+
+        $startsAt = $request->startsAt();
+        $duration = (int) $request->duration();
+
+        // Price, duration and Hourly rate stay as copied unless edited here.
+        $marcacao->update([
+            'service_id' => $request->integer('service_id'),
+            'starts_at' => $startsAt,
+            'ends_at' => $startsAt->addMinutes($duration),
+            'duration_minutes' => $duration,
+            'price' => (int) $request->price(),
+            'colour_formula' => $request->nullableText('colour_formula'),
+            'notes' => $request->nullableText('notes'),
+        ]);
+
+        return back();
+    }
+
+    private function date(string $typed): CarbonImmutable
+    {
+        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $typed) === 1
+            ? CarbonImmutable::createFromFormat('Y-m-d', $typed, config('app.timezone'))
+            : false;
+
+        return ($date instanceof CarbonImmutable && $date->toDateString() === $typed ? $date : CarbonImmutable::now())->startOfDay();
+    }
+
+    private function minutes(CarbonInterface $time): int
+    {
+        return $time->hour * 60 + $time->minute;
+    }
+
+    /**
+     * Services open for booking, with what the form copies from them. An
+     * archived Service stays out of the list.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function services(): array
+    {
+        return Service::query()->orderBy('name')->get()->map(fn (Service $service) => [
+            'id' => $service->id,
+            'name' => $service->name,
+            'duration_minutes' => $service->duration_minutes,
+            'price' => Format::moneyInput($service->price),
+            'uses_colour_formula' => $service->uses_colour_formula,
+        ])->all();
+    }
+}
