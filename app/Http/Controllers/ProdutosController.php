@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Support\Format;
 use App\Support\QuantityUnit;
 use Illuminate\Http\RedirectResponse;
@@ -52,6 +53,43 @@ class ProdutosController extends Controller
         Product::query()->create($request->productAttributes());
 
         return to_route('produtos.index');
+    }
+
+    public function show(Product $produto): Response
+    {
+        $unit = QuantityUnit::from($produto->unit);
+        $stock = (int) $produto->stockMovements()->sum('quantity');
+
+        $reversedIds = $produto->stockMovements()->whereNotNull('reverses_movement_id')->pluck('reverses_movement_id')->all();
+
+        $movements = $produto->stockMovements()
+            ->with('creator')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (StockMovement $movement) => [
+                'id' => $movement->id,
+                'date' => Format::date($movement->occurred_at),
+                'type' => $movement->type,
+                'quantity' => ($movement->quantity > 0 ? '+' : '').Format::quantity($movement->quantity, $unit),
+                'cost' => $movement->total_cost === null ? null : Format::money($movement->total_cost),
+                'reason' => $movement->reason,
+                'recorded_by' => $movement->creator->name,
+                'reverses_movement_id' => $movement->reverses_movement_id,
+                'reversed' => in_array($movement->id, $reversedIds, true),
+            ]);
+
+        return Inertia::render('produtos/show', [
+            'product' => [
+                'id' => $produto->id,
+                'name' => $produto->name,
+                'stock' => Format::quantity($stock, $unit),
+                'minimum_quantity' => Format::quantity($produto->minimum_quantity, $unit),
+                'low_stock' => $stock < $produto->minimum_quantity,
+                'unit_label' => $unit->label(),
+            ],
+            'movements' => $movements,
+        ]);
     }
 
     public function edit(Product $produto): Response
