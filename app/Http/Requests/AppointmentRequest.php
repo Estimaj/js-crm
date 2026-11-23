@@ -10,6 +10,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Books a new Appointment (an existing Client or a new one created on the way)
@@ -19,6 +20,19 @@ use Illuminate\Validation\Validator;
 class AppointmentRequest extends FormRequest
 {
     public const DAY_START = '05:00';
+
+    /** Only the Staff member who booked an Appointment can edit it. */
+    public function authorize(): bool
+    {
+        $appointment = $this->appointment();
+
+        return $appointment === null || $appointment->user_id === $this->user()?->id;
+    }
+
+    protected function failedAuthorization(): never
+    {
+        throw new NotFoundHttpException;
+    }
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>

@@ -301,6 +301,27 @@ class AgendaTest extends TestCase
         $this->assertSame('2026-11-24 00:00:00', Appointment::query()->sole()->ends_at->toDateTimeString());
     }
 
+    public function test_an_appointment_ending_at_midnight_offers_no_chained_booking(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 60]);
+
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking($client, $service, ['start_time' => '23:00']))
+            ->assertSessionMissing('booked');
+    }
+
+    public function test_a_blank_colour_formula_in_the_booking_still_starts_with_the_client_one(): void
+    {
+        $client = Client::factory()->create();
+        $client->forceFill(['colour_formula' => '7 + 30vol'])->save();
+        $colour = Service::factory()->create(['uses_colour_formula' => true]);
+
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $colour, ['colour_formula' => '']))->assertSessionHasNoErrors();
+
+        $this->assertSame('7 + 30vol', Appointment::query()->sole()->colour_formula);
+    }
+
     public function test_the_modal_data_includes_the_details_and_a_staff_member_can_edit_them(): void
     {
         $service = Service::factory()->create();

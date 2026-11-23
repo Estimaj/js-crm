@@ -105,13 +105,17 @@ class AgendaController extends Controller
                 'price' => $request->price() ?? $service->price,
                 'duration_minutes' => $duration,
                 'hourly_rate' => Setting::current()->hourly_rate,
-                // Left out, a Service that uses it starts with the Client colour formula.
-                'colour_formula' => $request->has('colour_formula')
-                    ? $request->nullableText('colour_formula')
-                    : ($service->uses_colour_formula ? $client->colour_formula : null),
+                // Left blank, a Service that uses it starts with the Client colour formula.
+                'colour_formula' => $request->nullableText('colour_formula')
+                    ?? ($service->uses_colour_formula ? $client->colour_formula : null),
                 'notes' => $request->nullableText('notes'),
             ]);
         });
+
+        // An Appointment ending at 24:00 leaves no room on the Agenda's day to continue.
+        if (! $appointment->ends_at->isSameDay($appointment->starts_at)) {
+            return back();
+        }
 
         // "+ Adicionar serviço" continues for the same Client when this one ends.
         return back()->with('booked', [
@@ -123,8 +127,6 @@ class AgendaController extends Controller
 
     public function update(AppointmentRequest $request, Appointment $marcacao): RedirectResponse
     {
-        abort_unless($marcacao->user_id === $request->user()->id, 404);
-
         $startsAt = $request->startsAt();
         $duration = (int) $request->duration();
 
