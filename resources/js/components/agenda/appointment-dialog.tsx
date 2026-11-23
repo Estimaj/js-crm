@@ -100,7 +100,8 @@ export default function AppointmentDialog({
     const service = services.find((s) => s.id === data.service_id);
     // An Appointment keeps its Service even after it is archived.
     const archivedService = appointment && !services.some((s) => s.id === appointment.service_id);
-    const usesColourFormula = service?.uses_colour_formula ?? appointment?.uses_colour_formula ?? false;
+    // A stored formula stays visible and editable even if the Service does not use one, so saving never drops it unseen.
+    const usesColourFormula = (service?.uses_colour_formula ?? appointment?.uses_colour_formula ?? false) || data.colour_formula !== '';
 
     const startFor = (serviceId: number | '', clientId: number | '') => {
         const picked = services.find((s) => s.id === serviceId);
