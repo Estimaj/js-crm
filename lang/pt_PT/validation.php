@@ -194,6 +194,7 @@ return [
         'password' => 'palavra-passe',
         'password_confirmation' => 'confirmação da palavra-passe',
         'current_password' => 'palavra-passe atual',
+        'hourly_rate' => 'custo por hora',
     ],
 
 ];

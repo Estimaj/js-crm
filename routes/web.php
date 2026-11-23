@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DefinicoesController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -11,6 +12,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');
     })->name('dashboard');
+
+    Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
+    Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');
 });
 
 require __DIR__.'/settings.php';
