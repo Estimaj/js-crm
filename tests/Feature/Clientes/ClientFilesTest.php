@@ -70,12 +70,15 @@ class ClientFilesTest extends TestCase
         $this->upload(UploadedFile::fake()->create('shell.php', 1, 'application/x-php'))->assertSessionHasErrors('file');
     }
 
-    public function test_edit_page_lists_the_clients_files(): void
+    public function test_ficha_receives_the_clients_files_and_the_edit_page_does_not(): void
     {
         $file = ClientFile::factory()->create(['client_id' => $this->client->id, 'uploaded_by' => $this->user->id]);
         ClientFile::factory()->create();
 
         $this->actingAs($this->user)->get('/clientes/'.$this->client->id.'/edit')
+            ->assertInertia(fn (Assert $page) => $page->missing('files'));
+
+        $this->actingAs($this->user)->get('/clientes/'.$this->client->id)
             ->assertInertia(fn (Assert $page) => $page
                 ->has('files', 1)
                 ->where('files.0.id', $file->id)
@@ -148,7 +151,7 @@ class ClientFilesTest extends TestCase
         $this->assertSoftDeleted($file);
         Storage::disk('local')->assertMissing($file->storage_path);
         $this->actingAs($this->user)->get('/clientes/'.$this->client->id.'/ficheiros/'.$file->id)->assertNotFound();
-        $this->actingAs($this->user)->get('/clientes/'.$this->client->id.'/edit')
+        $this->actingAs($this->user)->get('/clientes/'.$this->client->id)
             ->assertInertia(fn (Assert $page) => $page->has('files', 0));
     }
 }

@@ -5,6 +5,7 @@ namespace Tests\Feature\Clientes;
 use App\Models\Client;
 use App\Models\Service;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -82,11 +83,11 @@ class ClientesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('clientes/index')
-                ->has('clients', 2)
-                ->where('clients.0.name', 'Alfa')
-                ->where('clients.1.name', 'Zeta')
-                ->where('clients.1.phone', '911111111')
-                ->where('clients.1.last_visit', null));
+                ->has('clients.data', 2)
+                ->where('clients.data.0.name', 'Alfa')
+                ->where('clients.data.1.name', 'Zeta')
+                ->where('clients.data.1.phone', '911111111')
+                ->where('clients.data.1.last_visit', null));
     }
 
     public function test_a_staff_member_can_create_a_client(): void
@@ -200,7 +201,7 @@ class ClientesTest extends TestCase
 
         $this->actingAs($this->user)
             ->get('/clientes')
-            ->assertInertia(fn (Assert $page) => $page->has('clients', 0));
+            ->assertInertia(fn (Assert $page) => $page->has('clients.data', 0));
 
         $this->assertSoftDeleted($client);
         $this->assertSame(1, DB::table('appointments')->where('client_id', $client->id)->count());
@@ -225,14 +226,14 @@ class ClientesTest extends TestCase
             ->get('/clientes?search=mari')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('search', 'mari')
-                ->has('clients', 1)
-                ->where('clients.0.name', 'Maria Silva'));
+                ->has('clients.data', 1)
+                ->where('clients.data.0.name', 'Maria Silva'));
 
         $this->actingAs($this->user)
             ->get('/clientes?search=2222')
             ->assertInertia(fn (Assert $page) => $page
-                ->has('clients', 1)
-                ->where('clients.0.name', 'Joana'));
+                ->has('clients.data', 1)
+                ->where('clients.data.0.name', 'Joana'));
     }
 
     public function test_search_treats_wildcards_literally(): void
@@ -243,8 +244,8 @@ class ClientesTest extends TestCase
         $this->actingAs($this->user)
             ->get('/clientes?search=%25')
             ->assertInertia(fn (Assert $page) => $page
-                ->has('clients', 1)
-                ->where('clients.0.name', '100% Cliente'));
+                ->has('clients.data', 1)
+                ->where('clients.data.0.name', '100% Cliente'));
     }
 
     public function test_search_does_not_return_archived_clients(): void
@@ -253,7 +254,7 @@ class ClientesTest extends TestCase
 
         $this->actingAs($this->user)
             ->get('/clientes?search=maria')
-            ->assertInertia(fn (Assert $page) => $page->has('clients', 0));
+            ->assertInertia(fn (Assert $page) => $page->has('clients.data', 0));
     }
 
     public function test_sorting_by_last_visit_puts_the_most_recent_first_and_clients_without_one_last(): void
@@ -274,13 +275,13 @@ class ClientesTest extends TestCase
             ->get('/clientes?sort=visit')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('sort', 'visit')
-                ->where('clients.0.name', 'Recente')
-                ->where('clients.0.last_visit', '05/02/2026')
-                ->where('clients.1.name', 'Antiga')
-                ->where('clients.1.last_visit', '10/01/2026')
-                ->where('clients.2.name', 'Aaa Sem Visitas')
-                ->where('clients.2.last_visit', null)
-                ->where('clients.3.name', 'Aab Marcada'));
+                ->where('clients.data.0.name', 'Recente')
+                ->where('clients.data.0.last_visit', '05/02/2026')
+                ->where('clients.data.1.name', 'Antiga')
+                ->where('clients.data.1.last_visit', '10/01/2026')
+                ->where('clients.data.2.name', 'Aaa Sem Visitas')
+                ->where('clients.data.2.last_visit', null)
+                ->where('clients.data.3.name', 'Aab Marcada'));
     }
 
     public function test_a_late_evening_visit_shows_on_the_day_it_happened(): void
@@ -292,7 +293,7 @@ class ClientesTest extends TestCase
 
         $this->actingAs($this->user)
             ->get('/clientes')
-            ->assertInertia(fn (Assert $page) => $page->where('clients.0.last_visit', '10/07/2026'));
+            ->assertInertia(fn (Assert $page) => $page->where('clients.data.0.last_visit', '10/07/2026'));
     }
 
     public function test_an_unknown_sort_falls_back_to_name(): void
@@ -304,7 +305,86 @@ class ClientesTest extends TestCase
             ->get('/clientes?sort=nonsense')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('sort', 'name')
-                ->where('clients.0.name', 'Alfa'));
+                ->where('clients.data.0.name', 'Alfa'));
+    }
+
+    public function test_visitas_counts_only_completed_appointments(): void
+    {
+        $client = Client::factory()->create();
+        $this->appointment($client, 'completed', '2026-01-10 10:00:00');
+        $this->appointment($client, 'completed', '2026-01-11 10:00:00');
+        $this->appointment($client, 'completed', '2026-01-12 10:00:00', archived: true);
+        $this->appointment($client, 'cancelled', '2026-01-13 10:00:00');
+        $this->appointment($client, 'no_show', '2026-01-14 10:00:00');
+        $this->appointment($client, 'pending', '2026-01-15 10:00:00');
+
+        $this->actingAs($this->user)->get('/clientes')
+            ->assertInertia(fn (Assert $page) => $page->where('clients.data.0.visits', 2));
+    }
+
+    public function test_the_list_is_split_into_pages_of_15_keeping_search_and_sort(): void
+    {
+        foreach (range(1, 17) as $n) {
+            Client::factory()->create(['name' => sprintf('Maria %02d', $n)]);
+        }
+        Client::factory()->create(['name' => 'Outra']);
+
+        $this->actingAs($this->user)->get('/clientes?search=maria&sort=visit&page=2')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('clients.data', 2)
+                ->where('clients.total', 17)
+                ->where('clients.current_page', 2)
+                ->where('clients.prev_page_url', fn ($url) => str_contains($url, 'search=maria') && str_contains($url, 'sort=visit'))
+                ->where('search', 'maria')
+                ->where('sort', 'visit'));
+    }
+
+    public function test_the_summary_counts_clients_and_those_created_this_month(): void
+    {
+        CarbonImmutable::setTestNow('2026-11-23 12:00:00');
+        Client::factory()->create(['created_at' => '2026-10-31 23:00:00']);
+        Client::factory()->create(['created_at' => '2026-11-01 08:00:00']);
+        Client::factory()->create(['created_at' => '2026-11-20 08:00:00']);
+        Client::factory()->create(['created_at' => '2026-11-21 08:00:00'])->delete();
+
+        $this->actingAs($this->user)->get('/clientes')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('summary.clients', 3)
+                ->where('summary.new_this_month', 2));
+
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_the_returning_share_is_of_clients_with_a_visit_in_the_last_90_days(): void
+    {
+        CarbonImmutable::setTestNow('2026-11-23 12:00:00');
+        $returning = Client::factory()->create();
+        $this->appointment($returning, 'completed', '2026-03-01 10:00:00');
+        $this->appointment($returning, 'completed', '2026-11-01 10:00:00');
+        $firstTimer = Client::factory()->create();
+        $this->appointment($firstTimer, 'completed', '2026-11-02 10:00:00');
+        // Only old Visits: outside the 90 days, so not counted either way.
+        $lapsed = Client::factory()->create();
+        $this->appointment($lapsed, 'completed', '2026-01-01 10:00:00');
+        $this->appointment($lapsed, 'completed', '2026-02-01 10:00:00');
+        // Not a Visit.
+        $this->appointment(Client::factory()->create(), 'cancelled', '2026-11-03 10:00:00');
+
+        $this->actingAs($this->user)->get('/clientes')
+            ->assertInertia(fn (Assert $page) => $page->where('summary.returning_share', 50));
+
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_the_returning_share_is_empty_without_recent_visits(): void
+    {
+        CarbonImmutable::setTestNow('2026-11-23 12:00:00');
+        $this->appointment(Client::factory()->create(), 'completed', '2026-01-01 10:00:00');
+
+        $this->actingAs($this->user)->get('/clientes')
+            ->assertInertia(fn (Assert $page) => $page->where('summary.returning_share', null));
+
+        CarbonImmutable::setTestNow();
     }
 
     public function test_sidebar_links_to_clientes(): void

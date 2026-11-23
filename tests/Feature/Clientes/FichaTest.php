@@ -93,12 +93,11 @@ class FichaTest extends TestCase
             ->where('visits.1.date', '01/10/2026'));
     }
 
-    public function test_lists_upcoming_soonest_first_and_cancelled_separately(): void
+    public function test_lists_upcoming_soonest_first(): void
     {
         $this->appointment('confirmed', '2026-12-10 10:00:00');
         $this->appointment('pending', '2026-11-25 10:00:00');
         $this->appointment('cancelled', '2026-11-30 10:00:00');
-        $this->appointment('cancelled', '2026-10-30 10:00:00');
         // Past and not completed, and a no-show: in neither list.
         $this->appointment('pending', '2026-11-01 10:00:00');
         $this->appointment('no_show', '2026-11-02 10:00:00');
@@ -109,10 +108,7 @@ class FichaTest extends TestCase
             ->has('upcoming', 2)
             ->where('upcoming.0.date', '25/11/2026')
             ->where('upcoming.0.status', 'pending')
-            ->where('upcoming.1.date', '10/12/2026')
-            ->has('cancelled', 2)
-            ->where('cancelled.0.date', '30/11/2026')
-            ->where('cancelled.1.date', '30/10/2026'));
+            ->where('upcoming.1.date', '10/12/2026'));
     }
 
     public function test_value_by_service_sums_completed_visits_only(): void
@@ -133,6 +129,27 @@ class FichaTest extends TestCase
             ->where('value_by_service.1.visits', 2)
             ->where('value_by_service.1.total_label', $this->euro('45,50'))
             ->where('total_label', $this->euro('105,50')));
+    }
+
+    public function test_visit_count_and_average_ticket_ignore_other_statuses(): void
+    {
+        $this->appointment('completed', '2026-10-01 10:00:00', ['price' => 20_000]);
+        $this->appointment('completed', '2026-10-02 10:00:00', ['price' => 25_000]);
+        $this->appointment('cancelled', '2026-10-03 10:00:00', ['price' => 90_000]);
+        $this->appointment('no_show', '2026-10-04 10:00:00', ['price' => 90_000]);
+
+        $this->ficha()->assertInertia(fn (Assert $page) => $page
+            ->where('visit_count', 2)
+            ->where('average_label', $this->euro('22,50')));
+    }
+
+    public function test_average_ticket_is_empty_without_visits(): void
+    {
+        $this->appointment('pending', '2026-12-01 10:00:00');
+
+        $this->ficha()->assertInertia(fn (Assert $page) => $page
+            ->where('visit_count', 0)
+            ->where('average_label', null));
     }
 
     public function test_outstanding_balance_is_what_visits_still_owe(): void

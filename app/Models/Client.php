@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property Carbon|null $birth_date
  * @property-read string|null $last_visit Latest Completed Appointment start, selected by the Clientes list
+ * @property-read int|string|null $visit_count Completed Appointments, selected by the Clientes list
  */
 class Client extends Model
 {
