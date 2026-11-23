@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Models\StockMovement;
 use App\Support\Format;
@@ -83,7 +84,7 @@ class ProdutosController extends Controller
         // Cost history: what each confirmed, undeleted Purchase paid per unit.
         $costHistory = PurchaseLine::query()
             ->where('product_id', $produto->id)
-            ->whereHas('purchase', fn ($query) => $query->where('status', 'confirmed')->whereNull('deleted_at'))
+            ->whereHas('purchase', fn ($query) => $query->where('status', Purchase::CONFIRMED)->whereNull('deleted_at'))
             ->with('purchase.supplier')
             ->get()
             ->sortByDesc(fn (PurchaseLine $line) => [$line->purchase->purchase_date->toDateString(), $line->id])

@@ -67,6 +67,10 @@ final class PurchaseDesk
     public function delete(Purchase $purchase, User $by): void
     {
         DB::transaction(function () use ($purchase, $by): void {
+            // Re-read under a lock so a concurrent confirm cannot slip stock in
+            // after this delete decided there was nothing to reverse.
+            $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+
             if ($purchase->isConfirmed()) {
                 StockMovement::query()
                     ->where('type', 'inbound')
