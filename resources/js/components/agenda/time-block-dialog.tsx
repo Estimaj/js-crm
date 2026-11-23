@@ -1,8 +1,8 @@
+import DialogShell from '@/components/agenda/dialog-shell';
+import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { router, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
@@ -56,67 +56,63 @@ export default function TimeBlockDialog({
     };
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{block ? 'Bloqueio de horário' : 'Novo bloqueio de horário'}</DialogTitle>
-                    <DialogDescription>Períodos em que não está disponível para marcações.</DialogDescription>
-                </DialogHeader>
+        <DialogShell
+            label={block ? 'Bloqueio de horário' : 'Novo bloqueio'}
+            title="Bloquear horário"
+            description="Períodos em que não está disponível para marcações."
+            onClose={onClose}
+            start={
+                block && (
+                    <Button type="button" variant="outline" onClick={remove}>
+                        Remover
+                    </Button>
+                )
+            }
+            end={
+                <>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" form="time-block-form" disabled={processing}>
+                        Guardar
+                    </Button>
+                </>
+            }
+        >
+            <form id="time-block-form" onSubmit={submit} className="grid gap-4">
+                <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={data.all_day} onChange={(e) => setData('all_day', e.target.checked)} />
+                    Dia inteiro
+                </label>
 
-                <form onSubmit={submit} className="grid gap-4">
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={data.all_day} onChange={(e) => setData('all_day', e.target.checked)} />
-                        Dia inteiro
-                    </label>
-
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="grid gap-1">
-                            <Label htmlFor="block_date">{data.all_day ? 'Do dia' : 'Data'}</Label>
-                            <Input id="block_date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} />
-                            <InputError message={errors.date} />
-                        </div>
-                        <div className="grid gap-1">
-                            <Label htmlFor="block_end_date">{data.all_day ? 'Até ao dia' : 'Data de fim'}</Label>
-                            <Input id="block_end_date" type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />
-                            <InputError message={errors.end_date} />
-                        </div>
-                    </div>
-
+                <div className="grid grid-cols-2 gap-3">
+                    <FormField label={data.all_day ? 'Do dia' : 'Data'} htmlFor="block_date">
+                        <Input id="block_date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} />
+                        <InputError message={errors.date} />
+                    </FormField>
+                    <FormField label={data.all_day ? 'Até ao dia' : 'Data de fim'} htmlFor="block_end_date">
+                        <Input id="block_end_date" type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />
+                        <InputError message={errors.end_date} />
+                    </FormField>
                     {!data.all_day && (
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="grid gap-1">
-                                <Label htmlFor="block_start">Início</Label>
+                        <>
+                            <FormField label="Início" htmlFor="block_start">
                                 <Input id="block_start" type="time" value={data.start_time} onChange={(e) => setData('start_time', e.target.value)} />
                                 <InputError message={errors.start_time} />
-                            </div>
-                            <div className="grid gap-1">
-                                <Label htmlFor="block_end">Fim</Label>
+                            </FormField>
+                            <FormField label="Fim" htmlFor="block_end">
                                 <Input id="block_end" type="time" value={data.end_time} onChange={(e) => setData('end_time', e.target.value)} />
                                 <InputError message={errors.end_time} />
-                            </div>
-                        </div>
+                            </FormField>
+                        </>
                     )}
+                </div>
 
-                    <div className="grid gap-1">
-                        <Label htmlFor="block_reason">Motivo (opcional)</Label>
-                        <Input id="block_reason" value={data.reason} onChange={(e) => setData('reason', e.target.value)} />
-                        <InputError message={errors.reason} />
-                    </div>
-
-                    <div className="flex justify-between gap-2">
-                        {block ? (
-                            <Button type="button" variant="outline" onClick={remove}>
-                                Remover
-                            </Button>
-                        ) : (
-                            <span />
-                        )}
-                        <Button type="submit" disabled={processing}>
-                            Guardar
-                        </Button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+                <FormField label="Motivo (opcional)" htmlFor="block_reason">
+                    <Input id="block_reason" value={data.reason} onChange={(e) => setData('reason', e.target.value)} />
+                    <InputError message={errors.reason} />
+                </FormField>
+            </form>
+        </DialogShell>
     );
 }

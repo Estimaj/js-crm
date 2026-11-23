@@ -1,8 +1,8 @@
+import DialogShell from '@/components/agenda/dialog-shell';
+import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
@@ -79,14 +79,10 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
     };
 
     return (
-        <section className="space-y-2 rounded-md border p-3" aria-label="Pagamentos">
+        <section className="border-border space-y-2 border-t pt-4" aria-label="Pagamentos">
             <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">Pagamentos</h3>
-                {appointment.is_paid ? (
-                    <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900">Paga</span>
-                ) : (
-                    <span className="text-sm">Em dívida: {appointment.outstanding_label}</span>
-                )}
+                <h3 className="text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase">Pagamentos</h3>
+                <span className="text-sm">Saldo em dívida: {appointment.outstanding_label}</span>
             </div>
 
             {appointment.payments.length === 0 ? (
@@ -119,8 +115,7 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
             {!appointment.is_paid &&
                 (open ? (
                     <form onSubmit={record} className="grid gap-3 sm:grid-cols-3">
-                        <div className="grid gap-1">
-                            <Label htmlFor="payment_amount">Valor (€)</Label>
+                        <FormField label="Valor (€)" htmlFor="payment_amount">
                             <Input
                                 id="payment_amount"
                                 inputMode="decimal"
@@ -129,9 +124,8 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                                 placeholder={appointment.outstanding}
                             />
                             <InputError message={errors.amount} />
-                        </div>
-                        <div className="grid gap-1">
-                            <Label htmlFor="payment_method">Método</Label>
+                        </FormField>
+                        <FormField label="Método" htmlFor="payment_method">
                             <select
                                 id="payment_method"
                                 className={selectClass}
@@ -145,9 +139,8 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                                 ))}
                             </select>
                             <InputError message={errors.method} />
-                        </div>
-                        <div className="grid gap-1">
-                            <Label htmlFor="payment_received_on">Data</Label>
+                        </FormField>
+                        <FormField label="Data" htmlFor="payment_received_on">
                             <Input
                                 id="payment_received_on"
                                 type="date"
@@ -157,7 +150,7 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                                 required
                             />
                             <InputError message={errors.received_on} />
-                        </div>
+                        </FormField>
                         <div className="flex gap-2 sm:col-span-3">
                             <Button size="sm" disabled={processing}>
                                 Guardar pagamento
@@ -171,7 +164,7 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                     <Button
                         type="button"
                         size="sm"
-                        variant="secondary"
+                        variant="outline"
                         onClick={() => {
                             setData('amount', appointment.outstanding);
                             setOpen(true);
@@ -307,186 +300,169 @@ export default function AppointmentDialog({
             });
         };
 
-    const title = appointment ? 'Marcação' : 'Nova marcação';
+    const statusLabel = appointment ? (STATUS_LABELS[appointment.status] ?? appointment.status) : '';
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>
-                        {appointment ? `Estado: ${STATUS_LABELS[appointment.status] ?? appointment.status}` : 'Fica pendente até ser confirmada.'}
-                    </DialogDescription>
-                </DialogHeader>
+        <DialogShell
+            label={appointment ? `Marcação · ${statusLabel}` : 'Nova marcação'}
+            title={appointment ? appointment.client_name : 'Marcar serviço'}
+            description={appointment ? `Estado: ${statusLabel}` : 'Fica pendente até ser confirmada.'}
+            onClose={onClose}
+            start={
+                appointment ? (
+                    <Button asChild variant="ghost">
+                        <Link href={`/clientes/${appointment.client_id}`}>Abrir ficha →</Link>
+                    </Button>
+                ) : (
+                    <Button type="button" variant="outline" disabled={processing} onClick={submit(true)}>
+                        + Adicionar serviço
+                    </Button>
+                )
+            }
+            end={
+                <>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" form="appointment-form" disabled={processing}>
+                        Guardar
+                    </Button>
+                </>
+            }
+        >
+            {appointment && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Estado da marcação">
+                    {Object.entries(STATUS_LABELS).map(([status, label]) => (
+                        <Button
+                            key={status}
+                            type="button"
+                            size="sm"
+                            className="rounded-full"
+                            variant={appointment.status === status ? 'default' : 'outline'}
+                            disabled={processing || appointment.status === status}
+                            onClick={() => router.post(`/agenda/${appointment.id}/estado`, { status }, { preserveScroll: true })}
+                        >
+                            {label}
+                        </Button>
+                    ))}
+                </div>
+            )}
 
-                {appointment && (
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Estado da marcação">
-                        {Object.entries(STATUS_LABELS).map(([status, label]) => (
-                            <Button
-                                key={status}
-                                type="button"
-                                size="sm"
-                                variant={appointment.status === status ? 'default' : 'outline'}
-                                disabled={processing || appointment.status === status}
-                                onClick={() => router.post(`/agenda/${appointment.id}/estado`, { status }, { preserveScroll: true })}
-                            >
-                                {label}
-                            </Button>
-                        ))}
-                    </div>
-                )}
-
-                {appointment && <PaymentsSection appointment={appointment} />}
-
-                <form onSubmit={submit(false)} className="space-y-4">
-                    {appointment ? (
-                        <div className="grid gap-1">
-                            <Label>Cliente</Label>
-                            <Link href={`/clientes/${appointment.client_id}/edit`} className="text-sm font-medium underline">
-                                {appointment.client_name}
-                            </Link>
-                        </div>
-                    ) : (
-                        <div className="grid gap-2">
-                            <Label htmlFor="client">Cliente</Label>
-                            <select
-                                id="client"
-                                className={selectClass}
-                                value={data.client_id === '' ? (newClient ? NEW_CLIENT : '') : data.client_id}
-                                onChange={(e) => pickClient(e.target.value)}
-                            >
-                                <option value="">Escolher cliente</option>
-                                <option value={NEW_CLIENT}>+ Novo cliente</option>
-                                {clients.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                        {c.phone ? ` · ${c.phone}` : ''}
-                                    </option>
-                                ))}
-                            </select>
-                            <InputError message={errors.client_id} />
-                        </div>
-                    )}
-
-                    {!appointment && newClient && (
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="grid gap-2">
-                                <Label htmlFor="new_client_name">Nome do novo cliente</Label>
-                                <Input
-                                    id="new_client_name"
-                                    value={data.new_client_name}
-                                    onChange={(e) => setData('new_client_name', e.target.value)}
-                                />
-                                <InputError message={errors.new_client_name} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="new_client_phone">Telefone</Label>
-                                <Input
-                                    id="new_client_phone"
-                                    value={data.new_client_phone}
-                                    onChange={(e) => setData('new_client_phone', e.target.value)}
-                                />
-                                <InputError message={errors.new_client_phone} />
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="service">Serviço</Label>
-                        <select id="service" className={selectClass} value={data.service_id} onChange={(e) => pickService(e.target.value)} required>
-                            <option value="" disabled>
-                                Escolher serviço
-                            </option>
-                            {archivedService && <option value={appointment.service_id}>{appointment.service_name} (arquivado)</option>}
-                            {services.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                    {s.name}
+            <form id="appointment-form" onSubmit={submit(false)} className="grid gap-4 sm:grid-cols-2">
+                {!appointment && (
+                    <FormField label="Cliente" htmlFor="client" className="sm:col-span-2">
+                        <select
+                            id="client"
+                            className={selectClass}
+                            value={data.client_id === '' ? (newClient ? NEW_CLIENT : '') : data.client_id}
+                            onChange={(e) => pickClient(e.target.value)}
+                        >
+                            <option value="">Escolher cliente</option>
+                            <option value={NEW_CLIENT}>+ Novo cliente</option>
+                            {clients.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name}
+                                    {c.phone ? ` · ${c.phone}` : ''}
                                 </option>
                             ))}
                         </select>
-                        <InputError message={errors.service_id} />
-                    </div>
+                        <InputError message={errors.client_id} />
+                    </FormField>
+                )}
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="date">Data</Label>
-                            <Input id="date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} required />
-                            <InputError message={errors.date} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="start_time">Hora de início</Label>
+                {!appointment && newClient && (
+                    <>
+                        <FormField label="Nome do novo cliente" htmlFor="new_client_name">
+                            <Input id="new_client_name" value={data.new_client_name} onChange={(e) => setData('new_client_name', e.target.value)} />
+                            <InputError message={errors.new_client_name} />
+                        </FormField>
+                        <FormField label="Telefone" htmlFor="new_client_phone">
                             <Input
-                                id="start_time"
-                                type="time"
-                                min="05:00"
-                                step={60}
-                                value={data.start_time}
-                                onChange={(e) => setData('start_time', e.target.value)}
-                                required
+                                id="new_client_phone"
+                                value={data.new_client_phone}
+                                onChange={(e) => setData('new_client_phone', e.target.value)}
                             />
-                            <InputError message={errors.start_time} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="duration_minutes">Duração (minutos)</Label>
-                            <Input
-                                id="duration_minutes"
-                                inputMode="numeric"
-                                value={data.duration_minutes}
-                                onChange={(e) => setData('duration_minutes', e.target.value)}
-                                placeholder={service ? String(service.duration_minutes) : ''}
-                            />
-                            <InputError message={errors.duration_minutes} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="price">Preço (€)</Label>
-                            <Input
-                                id="price"
-                                inputMode="decimal"
-                                value={data.price}
-                                onChange={(e) => setData('price', e.target.value)}
-                                placeholder={service?.price ?? '0,00'}
-                            />
-                            <InputError message={errors.price} />
-                        </div>
-                    </div>
+                            <InputError message={errors.new_client_phone} />
+                        </FormField>
+                    </>
+                )}
 
-                    {usesColourFormula && (
-                        <div className="grid gap-2">
-                            <Label htmlFor="colour_formula">Fórmula de cor</Label>
-                            <textarea
-                                id="colour_formula"
-                                className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs"
-                                value={data.colour_formula}
-                                onChange={(e) => setData('colour_formula', e.target.value)}
-                            />
-                            <InputError message={errors.colour_formula} />
-                        </div>
-                    )}
+                <FormField label="Serviço" htmlFor="service" className="sm:col-span-2">
+                    <select id="service" className={selectClass} value={data.service_id} onChange={(e) => pickService(e.target.value)} required>
+                        <option value="" disabled>
+                            Escolher serviço
+                        </option>
+                        {archivedService && <option value={appointment.service_id}>{appointment.service_name} (arquivado)</option>}
+                        {services.map((s) => (
+                            <option key={s.id} value={s.id}>
+                                {s.name}
+                            </option>
+                        ))}
+                    </select>
+                    <InputError message={errors.service_id} />
+                </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="notes">Notas</Label>
+                <FormField label="Data" htmlFor="date">
+                    <Input id="date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} required />
+                    <InputError message={errors.date} />
+                </FormField>
+                <FormField label="Hora de início" htmlFor="start_time">
+                    <Input
+                        id="start_time"
+                        type="time"
+                        min="05:00"
+                        step={60}
+                        value={data.start_time}
+                        onChange={(e) => setData('start_time', e.target.value)}
+                        required
+                    />
+                    <InputError message={errors.start_time} />
+                </FormField>
+                <FormField label="Duração (minutos)" htmlFor="duration_minutes">
+                    <Input
+                        id="duration_minutes"
+                        inputMode="numeric"
+                        value={data.duration_minutes}
+                        onChange={(e) => setData('duration_minutes', e.target.value)}
+                        placeholder={service ? String(service.duration_minutes) : ''}
+                    />
+                    <InputError message={errors.duration_minutes} />
+                </FormField>
+                <FormField label="Preço (€)" htmlFor="price">
+                    <Input
+                        id="price"
+                        inputMode="decimal"
+                        value={data.price}
+                        onChange={(e) => setData('price', e.target.value)}
+                        placeholder={service?.price ?? '0,00'}
+                    />
+                    <InputError message={errors.price} />
+                </FormField>
+
+                {usesColourFormula && (
+                    <FormField label="Fórmula de cor" htmlFor="colour_formula" className="sm:col-span-2">
                         <textarea
-                            id="notes"
+                            id="colour_formula"
                             className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs"
-                            value={data.notes}
-                            onChange={(e) => setData('notes', e.target.value)}
+                            value={data.colour_formula}
+                            onChange={(e) => setData('colour_formula', e.target.value)}
                         />
-                        <InputError message={errors.notes} />
-                    </div>
+                        <InputError message={errors.colour_formula} />
+                    </FormField>
+                )}
 
-                    <div className="flex flex-wrap items-center gap-3">
-                        <Button disabled={processing}>Guardar</Button>
-                        {!appointment && (
-                            <Button type="button" variant="secondary" disabled={processing} onClick={submit(true)}>
-                                + Adicionar serviço
-                            </Button>
-                        )}
-                        <Button type="button" variant="ghost" onClick={onClose}>
-                            Cancelar
-                        </Button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+                <FormField label="Notas" htmlFor="notes" className="sm:col-span-2">
+                    <textarea
+                        id="notes"
+                        className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs"
+                        value={data.notes}
+                        onChange={(e) => setData('notes', e.target.value)}
+                    />
+                    <InputError message={errors.notes} />
+                </FormField>
+            </form>
+
+            {appointment && <PaymentsSection appointment={appointment} />}
+        </DialogShell>
     );
 }
