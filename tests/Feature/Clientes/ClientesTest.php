@@ -283,6 +283,18 @@ class ClientesTest extends TestCase
                 ->where('clients.3.name', 'Aab Marcada'));
     }
 
+    public function test_a_late_evening_visit_shows_on_the_day_it_happened(): void
+    {
+        $client = Client::factory()->create();
+
+        // Stored in app.timezone (Europe/Lisbon, UTC+1 in July): 23:30 is still the 10th.
+        $this->appointment($client, 'completed', '2026-07-10 23:30:00');
+
+        $this->actingAs($this->user)
+            ->get('/clientes')
+            ->assertInertia(fn (Assert $page) => $page->where('clients.0.last_visit', '10/07/2026'));
+    }
+
     public function test_an_unknown_sort_falls_back_to_name(): void
     {
         Client::factory()->create(['name' => 'Zeta']);

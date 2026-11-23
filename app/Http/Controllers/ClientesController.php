@@ -53,7 +53,8 @@ class ClientesController extends Controller
                 'email' => $client->email,
                 'last_visit' => $client->last_visit === null
                     ? null
-                    : Format::date(new DateTimeImmutable($client->last_visit, new DateTimeZone('UTC'))),
+                    // starts_at is stored in app.timezone, so read it back in that zone.
+                    : Format::date(new DateTimeImmutable($client->last_visit, new DateTimeZone(config('app.timezone')))),
             ]);
 
         return Inertia::render('clientes/index', [
