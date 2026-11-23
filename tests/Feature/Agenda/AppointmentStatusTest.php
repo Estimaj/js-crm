@@ -139,6 +139,7 @@ class AppointmentStatusTest extends TestCase
         foreach ($outbound as $original) {
             $reversal = StockMovement::query()->where('reverses_movement_id', $original->id)->sole();
             $this->assertSame('reversal', $reversal->type);
+            $this->assertSame($original->product_id, $reversal->product_id);
             $this->assertSame(-$original->quantity, $reversal->quantity);
             $this->assertSame(-$original->total_cost, $reversal->total_cost);
         }
@@ -167,6 +168,19 @@ class AppointmentStatusTest extends TestCase
         $this->set($appointment, 'completed');
 
         $this->assertSame('6.1 + 7.3', $client->fresh()->colour_formula);
+    }
+
+    public function test_completing_an_older_visit_keeps_the_formula_of_a_newer_one(): void
+    {
+        $service = Service::factory()->create(['uses_colour_formula' => true]);
+        $client = Client::factory()->create();
+        $newer = $this->appointment($service, ['client_id' => $client->id, 'colour_formula' => 'newer', 'starts_at' => '2026-11-20 10:00:00', 'ends_at' => '2026-11-20 11:00:00']);
+        $older = $this->appointment($service, ['client_id' => $client->id, 'colour_formula' => 'older', 'starts_at' => '2026-11-10 10:00:00', 'ends_at' => '2026-11-10 11:00:00']);
+
+        $this->set($newer, 'completed');
+        $this->set($older, 'completed');
+
+        $this->assertSame('newer', $client->fresh()->colour_formula);
     }
 
     public function test_completing_leaves_the_client_formula_when_the_service_does_not_use_one(): void

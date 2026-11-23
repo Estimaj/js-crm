@@ -52,7 +52,8 @@ final class StatusDesk
         }
 
         if ($service->uses_colour_formula && $appointment->colour_formula !== null) {
-            $this->setClientFormula($appointment->client_id, $appointment->colour_formula);
+            // The Client keeps the formula of the most recent Visit, which may not be this one.
+            $this->restoreClientFormula($appointment);
         }
     }
 
@@ -65,7 +66,12 @@ final class StatusDesk
             ->get()
             ->each(fn (StockMovement $movement) => $this->ledger->reverse($movement, $by));
 
-        // The most recent remaining Visit that set a formula; none leaves the Client without one.
+        $this->restoreClientFormula($appointment);
+    }
+
+    /** The Client colour formula comes from the most recent Visit that set one; none leaves the Client without. */
+    private function restoreClientFormula(Appointment $appointment): void
+    {
         $latest = Appointment::query()
             ->where('client_id', $appointment->client_id)
             ->where('status', 'completed')
