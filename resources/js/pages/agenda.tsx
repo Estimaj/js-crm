@@ -202,7 +202,6 @@ export default function Agenda({
                     initial={{ date: dialog.date, time: dialog.time }}
                     clients={clients}
                     services={services}
-                    slotMinutes={slot}
                     onClose={() => setDialog(null)}
                 />
             )}
@@ -214,7 +213,6 @@ export default function Agenda({
                     initial={{ date: opened.date, time: opened.time }}
                     clients={clients}
                     services={services}
-                    slotMinutes={slot}
                     onClose={() => setDialog(null)}
                 />
             )}

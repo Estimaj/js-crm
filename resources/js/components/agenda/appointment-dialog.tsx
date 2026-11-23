@@ -73,14 +73,12 @@ export default function AppointmentDialog({
     initial,
     clients,
     services,
-    slotMinutes,
     onClose,
 }: {
     appointment: AppointmentItem | null;
     initial: { date: string; time: string };
     clients: ClientOption[];
     services: ServiceOption[];
-    slotMinutes: number;
     onClose: () => void;
 }) {
     const { data, setData, post, put, errors, processing, reset, clearErrors } = useForm<FormValues>({
@@ -259,7 +257,7 @@ export default function AppointmentDialog({
                                 id="start_time"
                                 type="time"
                                 min="05:00"
-                                step={slotMinutes * 60}
+                                step={60}
                                 value={data.start_time}
                                 onChange={(e) => setData('start_time', e.target.value)}
                                 required
