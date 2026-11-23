@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ClientesController;
 use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\FornecedoresController;
@@ -17,6 +18,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');
     })->name('dashboard');
+
+    Route::resource('clientes', ClientesController::class)
+        ->parameters(['clientes' => 'cliente'])
+        ->except('show');
 
     Route::resource('produtos', ProdutosController::class)
         ->parameters(['produtos' => 'produto'])
