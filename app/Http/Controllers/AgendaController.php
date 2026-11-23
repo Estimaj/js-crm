@@ -84,7 +84,7 @@ class AgendaController extends Controller
                     'recorded_by' => $payment->recorder->name,
                 ])->values(),
                 'outstanding' => Format::moneyInput(max(0, $appointment->outstandingBalance())),
-                'outstanding_label' => Format::money($appointment->outstandingBalance()),
+                'outstanding_label' => Format::money(max(0, $appointment->outstandingBalance())),
                 'is_paid' => $appointment->outstandingBalance() <= 0,
             ])->values(),
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
