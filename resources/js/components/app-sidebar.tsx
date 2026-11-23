@@ -57,7 +57,7 @@ export function AppSidebar() {
                                     prefetch
                                     aria-current={selected ? 'page' : undefined}
                                     className={cn(
-                                        'flex h-10 items-center gap-[11px] rounded-[7px] px-2.5 text-[13px] text-[#81766d] transition-colors hover:bg-[#f6f2ee] hover:text-[#604b3d]',
+                                        'text-muted-foreground flex h-10 items-center gap-[11px] rounded-[7px] px-2.5 text-[13px] transition-colors hover:bg-[#f6f2ee] hover:text-[#604b3d]',
                                         selected && 'bg-[#eee8e2] font-semibold text-[#5f4839] hover:bg-[#eee8e2]',
                                     )}
                                 >
