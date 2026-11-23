@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ClientRequest;
 use App\Models\Client;
+use App\Models\ClientFile;
 use App\Support\Format;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -83,6 +84,15 @@ class ClientesController extends Controller
                 ...$cliente->only(['id', 'name', 'phone', 'email', 'nif', 'notes']),
                 'birth_date' => $cliente->birth_date?->toDateString(),
             ],
+            'files' => $cliente->files()->with('uploader:id,name')->latest()->latest('id')->get()
+                ->map(fn (ClientFile $file) => [
+                    'id' => $file->id,
+                    'name' => $file->original_name,
+                    'mime_type' => $file->mime_type,
+                    'size_bytes' => $file->size_bytes,
+                    'uploaded_by' => $file->uploader->name,
+                    'uploaded_at' => Format::date($file->created_at),
+                ]),
         ]);
     }
 

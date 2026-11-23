@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 interface ClientValues {
@@ -18,7 +18,16 @@ interface ClientValues {
     notes: string | null;
 }
 
-export default function ClientesForm({ client }: { client: ClientValues | null }) {
+interface ClientFileItem {
+    id: number;
+    name: string;
+    mime_type: string;
+    size_bytes: number;
+    uploaded_by: string;
+    uploaded_at: string;
+}
+
+export default function ClientesForm({ client, files = [] }: { client: ClientValues | null; files?: ClientFileItem[] }) {
     const { data, setData, post, put, errors, processing } = useForm({
         name: client?.name ?? '',
         phone: client?.phone ?? '',
@@ -101,7 +110,80 @@ export default function ClientesForm({ client }: { client: ClientValues | null }
                         </Button>
                     </div>
                 </form>
+
+                {client && <ClientFiles clientId={client.id} files={files} />}
             </div>
         </AppLayout>
+    );
+}
+
+function formatSize(bytes: number): string {
+    if (bytes < 1024) {
+        return `${bytes} B`;
+    }
+
+    if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
+    }
+
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function ClientFiles({ clientId, files }: { clientId: number; files: ClientFileItem[] }) {
+    const { data, setData, post, errors, processing, reset } = useForm<{ file: File | null }>({ file: null });
+    const base = `/clientes/${clientId}/ficheiros`;
+
+    const upload: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        post(base, { forceFormData: true, preserveScroll: true, onSuccess: () => reset() });
+    };
+
+    const remove = (file: ClientFileItem) => {
+        if (confirm(`Remover o ficheiro "${file.name}"?`)) {
+            router.delete(`${base}/${file.id}`, { preserveScroll: true });
+        }
+    };
+
+    return (
+        <section className="space-y-4 border-t pt-6">
+            <HeadingSmall title="Ficheiros" description="Documentos e fotografias do cliente, como consentimentos e fotos antes e depois." />
+
+            <form onSubmit={upload} className="space-y-2">
+                <Label htmlFor="file">Novo ficheiro</Label>
+                <div className="flex items-center gap-2">
+                    <Input
+                        key={data.file ? 'filled' : 'empty'}
+                        id="file"
+                        type="file"
+                        onChange={(e) => setData('file', e.target.files?.[0] ?? null)}
+                    />
+                    <Button disabled={processing || data.file === null}>Carregar</Button>
+                </div>
+                <InputError message={errors.file} />
+            </form>
+
+            {files.length === 0 ? (
+                <p className="text-muted-foreground text-sm">Sem ficheiros.</p>
+            ) : (
+                <ul className="divide-y rounded-md border">
+                    {files.map((file) => (
+                        <li key={file.id} className="flex items-center justify-between gap-4 p-3 text-sm">
+                            <div className="min-w-0">
+                                <a href={`${base}/${file.id}`} className="block truncate font-medium underline">
+                                    {file.name}
+                                </a>
+                                <span className="text-muted-foreground">
+                                    {file.mime_type} · {formatSize(file.size_bytes)} · {file.uploaded_by} · {file.uploaded_at}
+                                </span>
+                            </div>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => remove(file)}>
+                                Remover
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
     );
 }

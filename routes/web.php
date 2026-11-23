@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\ClientesController;
+use App\Http\Controllers\ClientFilesController;
 use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\FornecedoresController;
@@ -36,6 +37,10 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('clientes', ClientesController::class)
         ->parameters(['clientes' => 'cliente'])
         ->except('show');
+
+    Route::post('clientes/{cliente}/ficheiros', [ClientFilesController::class, 'store'])->name('clientes.ficheiros.store');
+    Route::get('clientes/{cliente}/ficheiros/{ficheiro}', [ClientFilesController::class, 'show'])->name('clientes.ficheiros.show');
+    Route::delete('clientes/{cliente}/ficheiros/{ficheiro}', [ClientFilesController::class, 'destroy'])->name('clientes.ficheiros.destroy');
 
     Route::resource('produtos', ProdutosController::class)
         ->parameters(['produtos' => 'produto'])
