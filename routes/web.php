@@ -5,6 +5,7 @@ use App\Http\Controllers\ClientesController;
 use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\FornecedoresController;
+use App\Http\Controllers\PaymentsController;
 use App\Http\Controllers\ProdutosController;
 use App\Http\Controllers\ServicosController;
 use App\Http\Controllers\StockMovementsController;
@@ -24,6 +25,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
     Route::put('agenda/{marcacao}', [AgendaController::class, 'update'])->name('agenda.update');
     Route::post('agenda/{marcacao}/estado', [AgendaController::class, 'status'])->name('agenda.status');
+    Route::post('agenda/{marcacao}/pagamentos', [PaymentsController::class, 'store'])->name('agenda.pagamentos.store');
+    Route::delete('agenda/{marcacao}/pagamentos/{pagamento}', [PaymentsController::class, 'destroy'])->name('agenda.pagamentos.destroy');
 
     Route::resource('clientes', ClientesController::class)
         ->parameters(['clientes' => 'cliente'])

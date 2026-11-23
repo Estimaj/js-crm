@@ -8,6 +8,7 @@ use App\Http\Requests\AppointmentRequest;
 use App\Http\Requests\AppointmentStatusRequest;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\Payment;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Support\Format;
@@ -37,7 +38,7 @@ class AgendaController extends Controller
             ->where('user_id', $request->user()->id)
             ->where('starts_at', '>=', $first)
             ->where('starts_at', '<', $first->addDays($dayCount))
-            ->with(['client', 'service'])
+            ->with(['client', 'service', 'payments' => fn ($query) => $query->orderBy('received_on')->orderBy('id'), 'payments.recorder'])
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get();
@@ -75,6 +76,16 @@ class AgendaController extends Controller
                 'uses_colour_formula' => $appointment->service->uses_colour_formula,
                 'colour_formula' => $appointment->colour_formula,
                 'notes' => $appointment->notes,
+                'payments' => $appointment->payments->map(fn (Payment $payment) => [
+                    'id' => $payment->id,
+                    'amount_label' => Format::money($payment->amount),
+                    'method' => $payment->method,
+                    'received_on' => Format::date($payment->received_on),
+                    'recorded_by' => $payment->recorder->name,
+                ])->values(),
+                'outstanding' => Format::moneyInput(max(0, $appointment->outstandingBalance())),
+                'outstanding_label' => Format::money(max(0, $appointment->outstandingBalance())),
+                'is_paid' => $appointment->outstandingBalance() <= 0,
             ])->values(),
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
             'services' => $this->services(),
