@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Appointment;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -66,22 +68,6 @@ class DashboardTest extends TestCase
         );
     }
 
-    public function test_pending_lists_only_my_pending_appointments(): void
-    {
-        $this->actingAs($me = User::factory()->create());
-        $other = User::factory()->create();
-
-        $mine = Appointment::factory()->for($me)->create(['status' => 'pending', 'starts_at' => '2026-11-25 09:00:00', 'ends_at' => '2026-11-25 10:00:00']);
-        Appointment::factory()->for($me)->create(['status' => 'confirmed']);
-        Appointment::factory()->for($other)->create(['status' => 'pending']);
-
-        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
-            ->has('pending', 1)
-            ->where('pending.0.id', $mine->id)
-            ->where('pending.0.date', '25/11/2026')
-        );
-    }
-
     public function test_revenue_is_salon_wide_and_counts_completed_appointments_whether_paid_or_not(): void
     {
         $this->actingAs($me = User::factory()->create());
@@ -104,6 +90,196 @@ class DashboardTest extends TestCase
         );
     }
 
+    public function test_the_header_has_the_date_the_greeting_and_the_first_name(): void
+    {
+        $this->actingAs(User::factory()->create(['name' => 'Ana Maria Silva']));
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('date_label', 'SEGUNDA-FEIRA, 23 DE NOVEMBRO DE 2026')
+            ->where('greeting', 'Boa tarde')
+            ->where('first_name', 'Ana')
+        );
+    }
+
+    #[DataProvider('greetings')]
+    public function test_the_greeting_follows_the_time_of_day_in_lisbon(string $time, string $greeting): void
+    {
+        $this->travelTo("2026-11-23 {$time}");
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('greeting', $greeting));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function greetings(): array
+    {
+        return [
+            'before five' => ['04:59:00', 'Boa noite'],
+            'five' => ['05:00:00', 'Bom dia'],
+            'before noon' => ['11:59:00', 'Bom dia'],
+            'noon' => ['12:00:00', 'Boa tarde'],
+            'before eight' => ['19:59:00', 'Boa tarde'],
+            'eight' => ['20:00:00', 'Boa noite'],
+        ];
+    }
+
+    public function test_revenue_changes_against_yesterday_and_the_same_days_of_last_month(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 30_000, 'starts_at' => '2026-11-23 09:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 20_000, 'starts_at' => '2026-11-22 09:00:00']);
+        // Last month, days 1 to 23 count; the 24th does not.
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 40_000, 'starts_at' => '2026-10-23 09:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 99_000, 'starts_at' => '2026-10-24 09:00:00']);
+
+        // 50 € this month so far (22 and 23 November) against 40 € last month.
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('revenue.today_change', 50)
+            ->where('revenue.month_change', 25)
+        );
+    }
+
+    public function test_a_revenue_change_is_null_when_the_previous_period_is_zero(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 30_000, 'starts_at' => '2026-11-23 09:00:00']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('revenue.today_change', null)
+            ->where('revenue.month_change', null)
+            ->where('finance.change', null)
+        );
+    }
+
+    public function test_the_week_chart_has_revenue_and_confirmed_expenses_per_day(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+
+        // Monday 23 November 2026 is the first day of the week.
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 30_000, 'starts_at' => '2026-11-23 09:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 10_000, 'starts_at' => '2026-11-25 09:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'confirmed', 'price' => 99_000, 'starts_at' => '2026-11-25 10:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 20_000, 'starts_at' => '2026-11-22 09:00:00']);
+
+        $this->purchase('2026-11-23', 5_000, confirmed: true);
+        $this->purchase('2026-11-23', 2_000, confirmed: true);
+        $this->purchase('2026-11-23', 77_000, confirmed: false);
+        $this->purchase('2026-11-22', 66_000, confirmed: true);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->has('finance.days', 7)
+            ->where('finance.days.0.label', 'Seg')
+            ->where('finance.days.0.revenue', 30_000)
+            ->where('finance.days.0.expenses', 7_000)
+            ->where('finance.days.2.revenue', 10_000)
+            ->where('finance.days.2.expenses', 0)
+            ->where('finance.days.6.label', 'Dom')
+            ->where('finance.month_revenue', "50,00\u{00A0}€") // so far: the 25th has not happened yet
+        );
+    }
+
+    public function test_the_week_change_compares_with_the_same_days_of_last_week(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 30_000, 'starts_at' => '2026-11-23 09:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'price' => 20_000, 'starts_at' => '2026-11-16 09:00:00']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('finance.change', 50));
+    }
+
+    public function test_the_visit_margin_is_price_minus_labour_minus_stock_used(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+        $product = Product::factory()->create();
+
+        // 30 € - 1 h at 10 € = 20 €, with no stock used.
+        Appointment::factory()->for($me)->create(['status' => 'completed', 'starts_at' => '2026-11-02 09:00:00']);
+        // 100 € - 30 min at 20 € = 90 €, less 4 € of stock: 86 €.
+        $visit = Appointment::factory()->for($me)->create([
+            'status' => 'completed', 'price' => 100_000, 'duration_minutes' => 30, 'hourly_rate' => 20_000, 'starts_at' => '2026-11-03 09:00:00',
+        ]);
+        $this->movement($product, -10_000, ['type' => 'outbound', 'total_cost' => -4_000, 'appointment_id' => $visit->id]);
+        // Not counted: not completed.
+        Appointment::factory()->for($me)->create(['status' => 'confirmed', 'starts_at' => '2026-11-04 09:00:00']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('margin.amount', "106,00\u{00A0}€")
+            ->where('margin.percent', 82) // 106 of 130
+        );
+    }
+
+    public function test_the_visit_margin_ignores_stock_that_was_reversed_when_the_visit_was_reopened(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+        $product = Product::factory()->create();
+        $visit = Appointment::factory()->for($me)->create([
+            'status' => 'completed', 'price' => 100_000, 'duration_minutes' => 60, 'hourly_rate' => 10_000, 'starts_at' => '2026-11-03 09:00:00',
+        ]);
+
+        // Completed, reopened and completed again: two outbounds, the first one reversed.
+        $first = $this->movement($product, -10_000, ['type' => 'outbound', 'total_cost' => -4_000, 'appointment_id' => $visit->id]);
+        $this->movement($product, 10_000, ['type' => 'reversal', 'total_cost' => 4_000, 'reverses_movement_id' => $first->id]);
+        $this->movement($product, -10_000, ['type' => 'outbound', 'total_cost' => -5_000, 'appointment_id' => $visit->id]);
+
+        // 100 € - 10 € of labour - 5 € of stock.
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('margin.amount', "85,00\u{00A0}€")
+            ->where('margin.percent', 85)
+        );
+    }
+
+    public function test_the_margin_percentage_is_null_without_revenue(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('margin.amount', "0,00\u{00A0}€")
+            ->where('margin.percent', null)
+        );
+    }
+
+    public function test_marcacoes_hoje_counts_my_appointments_without_cancelled_ones_next_to_the_shared_pending_count(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+        $other = User::factory()->create();
+
+        Appointment::factory()->for($me)->create(['status' => 'pending', 'starts_at' => '2026-11-23 09:00:00', 'ends_at' => '2026-11-23 10:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'confirmed', 'starts_at' => '2026-11-23 11:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'cancelled', 'starts_at' => '2026-11-23 13:00:00']);
+        Appointment::factory()->for($other)->create(['status' => 'confirmed', 'starts_at' => '2026-11-23 14:00:00']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->has('today', 2)
+            ->where('pendingCount', 1)
+        );
+    }
+
+    public function test_salon_wide_figures_include_other_staff_members_visits(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $other = User::factory()->create();
+
+        Appointment::factory()->for($other)->create(['status' => 'completed', 'price' => 30_000, 'duration_minutes' => 60, 'hourly_rate' => 10_000, 'starts_at' => '2026-11-23 09:00:00']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('revenue.today', "30,00\u{00A0}€")
+            ->where('margin.amount', "20,00\u{00A0}€")
+            ->where('finance.days.0.revenue', 30_000)
+            ->has('today', 0)
+        );
+    }
+
+    public function test_agenda_opens_booking_when_the_url_asks_for_a_new_appointment(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/agenda?nova=1')->assertInertia(fn (Assert $page) => $page->where('book_new', true));
+        $this->get('/agenda')->assertInertia(fn (Assert $page) => $page->where('book_new', false));
+    }
+
     public function test_low_stock_lists_products_below_their_minimum_quantity(): void
     {
         $this->actingAs(User::factory()->create());
@@ -122,14 +298,23 @@ class DashboardTest extends TestCase
         );
     }
 
-    private function movement(Product $product, int $quantity): void
+    /** @param array<string, mixed> $attributes */
+    private function movement(Product $product, int $quantity, array $attributes = []): StockMovement
     {
-        StockMovement::query()->create([
+        return StockMovement::query()->create([
             'product_id' => $product->id,
             'type' => 'adjustment',
             'quantity' => $quantity,
             'created_by' => User::factory()->create()->id,
             'occurred_at' => now(),
+            ...$attributes,
         ]);
+    }
+
+    private function purchase(string $date, int $total, bool $confirmed): void
+    {
+        $purchase = Purchase::factory()->create(['purchase_date' => $date]);
+        $purchase->forceFill(['status' => $confirmed ? Purchase::CONFIRMED : Purchase::UNDER_REVIEW])->save();
+        $purchase->lines()->create(['product_id' => Product::factory()->create()->id, 'units_received' => 1_000, 'total_paid' => $total]);
     }
 }

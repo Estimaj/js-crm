@@ -93,6 +93,8 @@ class AgendaController extends Controller
             'services' => $this->services(),
             // The Ficha's "Nova marcação" opens booking for this Client.
             'book_client' => Client::query()->whereKey($request->integer('client'))->value('id'),
+            // The Dashboard's "Nova marcação" (`?nova=1`) opens booking with no Client chosen.
+            'book_new' => $request->boolean('nova'),
         ]);
     }
 
