@@ -104,6 +104,7 @@ class ClientesController extends Controller
                 'colour_formula' => $visit->colour_formula,
                 'notes' => $visit->notes,
                 'outstanding_label' => Format::money(max(0, $visit->outstandingBalance())),
+                'owes' => $visit->outstandingBalance() > 0,
             ])->all(),
             'upcoming' => $appointments
                 ->whereIn('status', ['pending', 'confirmed'])

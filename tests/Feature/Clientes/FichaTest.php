@@ -149,6 +149,8 @@ class FichaTest extends TestCase
         $this->ficha()->assertInertia(fn (Assert $page) => $page
             ->where('outstanding_label', $this->euro('25,00'))
             ->where('visits.0.outstanding_label', $this->euro('20,00'))
+            ->where('visits.0.owes', true)
+            ->where('visits.1.owes', false)
             ->where('visits.1.outstanding_label', $this->euro('0,00'))
             ->where('visits.2.outstanding_label', $this->euro('5,00')));
     }

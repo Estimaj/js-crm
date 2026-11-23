@@ -30,6 +30,7 @@ interface Visit extends AppointmentRow {
     colour_formula: string | null;
     notes: string | null;
     outstanding_label: string;
+    owes: boolean;
 }
 
 interface ServiceValue {
@@ -204,9 +205,7 @@ export default function ClientesShow({
                                         </span>
                                         <span>
                                             {visit.price_label}
-                                            {visit.outstanding_label !== '0,00 €' && (
-                                                <span className="text-muted-foreground"> · em dívida {visit.outstanding_label}</span>
-                                            )}
+                                            {visit.owes && <span className="text-muted-foreground"> · em dívida {visit.outstanding_label}</span>}
                                         </span>
                                     </div>
                                     {visit.colour_formula && <p className="whitespace-pre-wrap">Fórmula: {visit.colour_formula}</p>}
