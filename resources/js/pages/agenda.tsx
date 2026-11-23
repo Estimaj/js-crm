@@ -1,4 +1,5 @@
 import AppointmentDialog, { AppointmentItem, ClientOption, ServiceOption } from '@/components/agenda/appointment-dialog';
+import TimeBlockDialog, { TimeBlockItem } from '@/components/agenda/time-block-dialog';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
@@ -50,7 +51,12 @@ function clock(minutes: number): string {
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-type Dialog = { type: 'book'; date: string; time: string } | { type: 'view'; id: number } | null;
+type Dialog =
+    | { type: 'book'; date: string; time: string }
+    | { type: 'view'; id: number }
+    | { type: 'block'; date: string; time: string }
+    | { type: 'block-view'; id: number; date: string }
+    | null;
 
 export default function Agenda({
     view,
@@ -58,6 +64,7 @@ export default function Agenda({
     today,
     days,
     appointments,
+    time_blocks,
     clients,
     services,
 }: {
@@ -66,6 +73,7 @@ export default function Agenda({
     today: string;
     days: string[];
     appointments: AppointmentItem[];
+    time_blocks: TimeBlockItem[];
     clients: ClientOption[];
     services: ServiceOption[];
 }) {
@@ -88,6 +96,7 @@ export default function Agenda({
     const step = view === 'week' ? 7 : 1;
     const slotsPerDay = ((LAST_HOUR - FIRST_HOUR) * 60) / slot;
     const opened = dialog?.type === 'view' ? (appointments.find((a) => a.id === dialog.id) ?? null) : null;
+    const openedBlock = dialog?.type === 'block-view' ? (time_blocks.find((b) => b.id === dialog.id && b.date === dialog.date) ?? null) : null;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -96,7 +105,12 @@ export default function Agenda({
             <div className="space-y-4 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-xl font-semibold">Agenda</h1>
-                    <Button onClick={() => setDialog({ type: 'book', date: view === 'day' ? date : today, time: '09:00' })}>Nova marcação</Button>
+                    <div className="flex gap-2">
+                        <Button variant="outline" onClick={() => setDialog({ type: 'block', date: view === 'day' ? date : today, time: '09:00' })}>
+                            Novo bloqueio
+                        </Button>
+                        <Button onClick={() => setDialog({ type: 'book', date: view === 'day' ? date : today, time: '09:00' })}>Nova marcação</Button>
+                    </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -168,6 +182,30 @@ export default function Agenda({
                                     );
                                 })}
 
+                                {time_blocks
+                                    .filter((block) => block.date === day)
+                                    .map((block) => (
+                                        <button
+                                            key={`${block.id}-${block.date}`}
+                                            type="button"
+                                            aria-label={`Bloqueio de horário${block.reason ? `: ${block.reason}` : ''}`}
+                                            onClick={() => setDialog({ type: 'block-view', id: block.id, date: block.date })}
+                                            className="absolute inset-x-0 overflow-hidden border-y border-dashed border-neutral-400 bg-neutral-200/90 [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgba(0,0,0,0.07)_6px_12px)] px-1 py-0.5 text-left text-xs text-neutral-700"
+                                            style={{
+                                                top: Math.max(0, block.start - FIRST_HOUR * 60) * PX_PER_MINUTE,
+                                                height:
+                                                    Math.max(0, block.duration_minutes - Math.max(0, FIRST_HOUR * 60 - block.start)) * PX_PER_MINUTE,
+                                            }}
+                                        >
+                                            <span className="block font-medium">
+                                                {block.all_day
+                                                    ? 'Dia inteiro'
+                                                    : `${clock(block.start)}–${clock(block.start + block.duration_minutes)}`}
+                                            </span>
+                                            {block.reason && <span className="block">{block.reason}</span>}
+                                        </button>
+                                    ))}
+
                                 {appointments
                                     .filter((appointment) => appointment.date === day)
                                     .map((appointment) => (
@@ -202,6 +240,24 @@ export default function Agenda({
                     initial={{ date: dialog.date, time: dialog.time }}
                     clients={clients}
                     services={services}
+                    onClose={() => setDialog(null)}
+                />
+            )}
+
+            {dialog?.type === 'block' && (
+                <TimeBlockDialog
+                    key={`block-${dialog.date}-${dialog.time}`}
+                    block={null}
+                    initial={{ date: dialog.date, time: dialog.time }}
+                    onClose={() => setDialog(null)}
+                />
+            )}
+
+            {openedBlock && (
+                <TimeBlockDialog
+                    key={`block-${openedBlock.id}`}
+                    block={openedBlock}
+                    initial={{ date: openedBlock.start_date, time: openedBlock.start_time }}
                     onClose={() => setDialog(null)}
                 />
             )}

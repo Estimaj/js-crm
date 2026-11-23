@@ -11,6 +11,7 @@ use App\Models\Client;
 use App\Models\Payment;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\TimeBlock;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -87,6 +88,7 @@ class AgendaController extends Controller
                 'outstanding_label' => Format::money(max(0, $appointment->outstandingBalance())),
                 'is_paid' => $appointment->outstandingBalance() <= 0,
             ])->values(),
+            'time_blocks' => $this->timeBlocks($request->user()->id, $first, $dayCount),
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
             'services' => $this->services(),
         ]);
@@ -164,6 +166,59 @@ class AgendaController extends Controller
         $this->statusDesk->change($marcacao, $request->string('status')->toString(), $request->user());
 
         return back();
+    }
+
+    /**
+     * The Staff member's Time blocks, one entry per visible day they cover,
+     * clipped to that day. A block over several days appears on each.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function timeBlocks(int $userId, CarbonImmutable $first, int $dayCount): array
+    {
+        $end = $first->addDays($dayCount);
+        $blocks = TimeBlock::query()
+            ->where('user_id', $userId)
+            ->where('starts_at', '<', $end)
+            ->where('ends_at', '>', $first)
+            ->orderBy('starts_at')
+            ->orderBy('id')
+            ->get();
+
+        $segments = [];
+        foreach ($blocks as $block) {
+            $starts = CarbonImmutable::instance($block->starts_at);
+            $ends = CarbonImmutable::instance($block->ends_at);
+
+            for ($offset = 0; $offset < $dayCount; $offset++) {
+                $dayStart = $first->addDays($offset);
+                $dayEnd = $dayStart->addDay();
+
+                if ($starts >= $dayEnd || $ends <= $dayStart) {
+                    continue;
+                }
+
+                $from = $starts > $dayStart ? $starts : $dayStart;
+                $to = $ends < $dayEnd ? $ends : $dayEnd;
+                $start = $this->minutes($from);
+
+                $segments[] = [
+                    'id' => $block->id,
+                    'date' => $dayStart->toDateString(),
+                    'start' => $start,
+                    'duration_minutes' => (int) $from->diffInMinutes($to),
+                    'reason' => $block->reason,
+                    'all_day' => $block->isWholeDay(),
+                    'start_date' => $starts->toDateString(),
+                    'start_time' => $starts->format('H:i'),
+                    // A whole-day block ends at midnight: the last day is the one before.
+                    'end_date' => ($block->isWholeDay() ? $ends->subDay() : $ends)->toDateString(),
+                    'end_time' => $ends->format('H:i'),
+                ];
+            }
+        }
+
+        return $segments;
     }
 
     private function date(string $typed): CarbonImmutable
