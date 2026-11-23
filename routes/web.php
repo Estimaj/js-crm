@@ -4,6 +4,7 @@ use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\ClientesController;
 use App\Http\Controllers\ClientFilesController;
 use App\Http\Controllers\ComprasController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\FornecedoresController;
 use App\Http\Controllers\PaymentsController;
@@ -19,9 +20,7 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
     Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
