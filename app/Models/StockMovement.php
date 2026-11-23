@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -41,6 +42,12 @@ class StockMovement extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return HasOne<StockMovement, $this> The Reversal that cancels this movement, if any. */
+    public function reversal(): HasOne
+    {
+        return $this->hasOne(self::class, 'reverses_movement_id');
     }
 
     /** @return BelongsTo<Product, $this> */

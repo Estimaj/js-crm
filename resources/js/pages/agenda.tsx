@@ -68,6 +68,7 @@ export default function Agenda({
     clients,
     services,
     book_client,
+    book_new,
 }: {
     view: 'day' | 'week';
     date: string;
@@ -78,11 +79,14 @@ export default function Agenda({
     clients: ClientOption[];
     services: ServiceOption[];
     book_client: number | null;
+    book_new: boolean;
 }) {
     const [slot, setSlot] = useState(readSlot);
     const [dialog, setDialog] = useState<Dialog>(
-        // Coming from a Ficha's "Nova marcação": booking is already open for that Client.
-        book_client === null ? null : { type: 'book', date: view === 'day' ? date : today, time: '09:00', clientId: book_client },
+        // Coming from a Ficha's or the Dashboard's "Nova marcação": booking is already open (for that Client, if any).
+        book_client === null && !book_new
+            ? null
+            : { type: 'book', date: view === 'day' ? date : today, time: '09:00', clientId: book_client ?? undefined },
     );
 
     const go = (params: { view?: string; date?: string }) =>
