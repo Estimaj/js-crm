@@ -1,9 +1,13 @@
+import { PageHeader } from '@/components/page-header';
+import { SummaryCards } from '@/components/summary-cards';
+import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem } from '@/types';
+import { type BreadcrumbItem, type Paginator } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { FormEventHandler, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Clientes', href: '/clientes' }];
 
@@ -12,24 +16,51 @@ interface ClientRow {
     name: string;
     phone: string | null;
     email: string | null;
+    visits: number;
     last_visit: string | null;
 }
 
-export default function ClientesIndex({ clients, search, sort }: { clients: ClientRow[]; search: string; sort: 'name' | 'visit' }) {
+interface Summary {
+    clients: number;
+    returning_share: number | null;
+    new_this_month: number;
+}
+
+export default function ClientesIndex({
+    clients,
+    search,
+    sort,
+    summary,
+}: {
+    clients: Paginator<ClientRow>;
+    search: string;
+    sort: 'name' | 'visit';
+    summary: Summary;
+}) {
+    const getInitials = useInitials();
     const [query, setQuery] = useState(search);
+    const firstRender = useRef(true);
 
     const load = (nextSearch: string, nextSort: string) => {
         const params: Record<string, string> = {};
         if (nextSearch.trim() !== '') params.search = nextSearch;
         if (nextSort !== 'name') params.sort = nextSort;
 
-        router.get('/clientes', params, { preserveState: true, replace: true });
+        router.get('/clientes', params, { preserveState: true, preserveScroll: true, replace: true });
     };
 
-    const submitSearch: FormEventHandler = (e) => {
-        e.preventDefault();
-        load(query, sort);
-    };
+    // Search as the user types; a new search goes back to the first page.
+    useEffect(() => {
+        if (firstRender.current) {
+            firstRender.current = false;
+            return;
+        }
+
+        const timer = setTimeout(() => load(query, sort), 300);
+
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [query]);
 
     const archive = (client: ClientRow) => {
         if (window.confirm(`Arquivar "${client.name}"? Deixa de aparecer na lista, mas o histórico é mantido.`)) {
@@ -41,77 +72,90 @@ export default function ClientesIndex({ clients, search, sort }: { clients: Clie
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Clientes" />
 
-            <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h1 className="text-xl font-semibold">Clientes</h1>
-                    <Button asChild>
-                        <Link href="/clientes/create">Novo cliente</Link>
-                    </Button>
-                </div>
+            <PageHeader label="Relação e fidelização" title="Clientes" subtitle="Conheça melhor quem confia no seu trabalho.">
+                <Button asChild>
+                    <Link href="/clientes/create">Novo cliente</Link>
+                </Button>
+            </PageHeader>
 
-                <div className="flex flex-wrap items-center gap-4">
-                    <form onSubmit={submitSearch} className="flex max-w-md flex-1 gap-2" role="search">
-                        <Input
-                            type="search"
-                            aria-label="Pesquisar por nome ou telefone"
-                            placeholder="Pesquisar por nome ou telefone"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                        />
-                        <Button type="submit" variant="secondary">
-                            Pesquisar
-                        </Button>
-                    </form>
+            <SummaryCards
+                items={[
+                    { label: 'Clientes', value: String(summary.clients), note: 'registados' },
+                    {
+                        label: 'Recorrentes',
+                        value: summary.returning_share === null ? '—' : `${summary.returning_share}%`,
+                        note: 'últimos 90 dias',
+                    },
+                    { label: 'Novos este mês', value: String(summary.new_this_month) },
+                ]}
+            />
 
-                    <label className="flex items-center gap-2 text-sm">
-                        Ordenar por
-                        <select className="rounded-md border bg-transparent px-2 py-1.5" value={sort} onChange={(e) => load(query, e.target.value)}>
-                            <option value="name">Nome</option>
-                            <option value="visit">Última visita</option>
-                        </select>
-                    </label>
-                </div>
-
-                {clients.length === 0 ? (
-                    <p className="text-sm text-neutral-600">{search === '' ? 'Ainda não há clientes.' : 'Nenhum cliente encontrado.'}</p>
+            <TableCard
+                search={{ value: query, onChange: setQuery, placeholder: 'Pesquisar por nome ou telefone' }}
+                sort={{
+                    value: sort,
+                    onChange: (value) => load(query, value),
+                    options: [
+                        { value: 'name', label: 'Nome' },
+                        { value: 'visit', label: 'Última visita' },
+                    ],
+                }}
+                paginator={clients}
+            >
+                {clients.data.length === 0 ? (
+                    <p className="text-muted-foreground px-4 py-6 text-sm">
+                        {search === '' ? 'Ainda não há clientes.' : 'Nenhum cliente encontrado.'}
+                    </p>
                 ) : (
-                    <div className="overflow-x-auto rounded-md border">
-                        <table className="w-full text-left text-sm">
-                            <thead className="border-b bg-neutral-50 text-neutral-600">
-                                <tr>
-                                    <th className="px-4 py-2 font-medium">Nome</th>
-                                    <th className="px-4 py-2 font-medium">Telefone</th>
-                                    <th className="px-4 py-2 font-medium">Email</th>
-                                    <th className="px-4 py-2 font-medium">Última visita</th>
-                                    <th className="px-4 py-2" />
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {clients.map((client) => (
-                                    <tr key={client.id} className="border-b last:border-0">
-                                        <td className="px-4 py-2 font-medium">
-                                            <Link href={`/clientes/${client.id}`} className="hover:underline">
-                                                {client.name}
-                                            </Link>
-                                        </td>
-                                        <td className="px-4 py-2">{client.phone}</td>
-                                        <td className="px-4 py-2">{client.email}</td>
-                                        <td className="px-4 py-2">{client.last_visit ?? '—'}</td>
-                                        <td className="px-4 py-2 text-right">
-                                            <Button asChild variant="ghost" size="sm">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Cliente</th>
+                                <th>Telefone</th>
+                                <th>Última visita</th>
+                                <th>Visitas</th>
+                                <th>
+                                    <span className="sr-only">Ações</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {clients.data.map((client) => (
+                                <tr key={client.id}>
+                                    <td>
+                                        <Link href={`/clientes/${client.id}`} className="flex items-center gap-3">
+                                            <span
+                                                aria-hidden
+                                                className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f4eee8] text-xs font-semibold text-[#7b5f46]"
+                                            >
+                                                {getInitials(client.name)}
+                                            </span>
+                                            <span className="min-w-0">
+                                                <strong className="block">{client.name}</strong>
+                                                {client.email && <span className="text-muted-foreground block text-xs">{client.email}</span>}
+                                            </span>
+                                        </Link>
+                                    </td>
+                                    <td>{client.phone ?? '—'}</td>
+                                    <td>{client.last_visit ?? '—'}</td>
+                                    <td>{client.visits}</td>
+                                    <td className="text-right">
+                                        <RowMenu label={`Ações de ${client.name}`}>
+                                            <DropdownMenuItem asChild>
+                                                <Link href={`/clientes/${client.id}`}>Ver ficha</Link>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem asChild>
                                                 <Link href={`/clientes/${client.id}/edit`}>Editar</Link>
-                                            </Button>
-                                            <Button variant="ghost" size="sm" onClick={() => archive(client)}>
-                                                Arquivar
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => archive(client)}>Arquivar</DropdownMenuItem>
+                                        </RowMenu>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 )}
-            </div>
+            </TableCard>
         </AppLayout>
     );
 }

@@ -1,8 +1,15 @@
-import HeadingSmall from '@/components/heading-small';
+import InputError from '@/components/input-error';
+import { NumberCard } from '@/components/number-card';
+import { PageHeader } from '@/components/page-header';
+import { Panel } from '@/components/panel';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { CalendarCheck, CircleAlert, Receipt, Wallet } from 'lucide-react';
+import { FormEventHandler } from 'react';
 
 interface ClientDetails {
     id: number;
@@ -51,7 +58,6 @@ interface ClientFileItem {
 const STATUS_LABELS: Record<string, string> = {
     pending: 'Pendente',
     confirmed: 'Confirmada',
-    cancelled: 'Cancelada',
 };
 
 function formatSize(bytes: number): string {
@@ -69,33 +75,9 @@ function formatSize(bytes: number): string {
 function Detail({ label, value }: { label: string; value: string | null }) {
     return (
         <div>
-            <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="text-sm">{value || '—'}</dd>
+            <dt className="text-muted-foreground text-[11px] font-bold tracking-[0.08em] uppercase">{label}</dt>
+            <dd className="mt-0.5 text-sm whitespace-pre-wrap">{value || '—'}</dd>
         </div>
-    );
-}
-
-function AppointmentList({ title, rows, empty }: { title: string; rows: AppointmentRow[]; empty: string }) {
-    return (
-        <section className="space-y-2">
-            <HeadingSmall title={title} />
-            {rows.length === 0 ? (
-                <p className="text-muted-foreground text-sm">{empty}</p>
-            ) : (
-                <ul className="divide-y rounded-md border">
-                    {rows.map((row) => (
-                        <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                            <span>
-                                {row.date} {row.time} · {row.service}
-                            </span>
-                            <span className="text-muted-foreground">
-                                {STATUS_LABELS[row.status] ?? row.status} · {row.price_label}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </section>
     );
 }
 
@@ -103,18 +85,20 @@ export default function ClientesShow({
     client,
     visits,
     upcoming,
-    cancelled,
     value_by_service,
+    visit_count,
     total_label,
+    average_label,
     outstanding_label,
     files,
 }: {
     client: ClientDetails;
     visits: Visit[];
     upcoming: AppointmentRow[];
-    cancelled: AppointmentRow[];
     value_by_service: ServiceValue[];
+    visit_count: number;
     total_label: string;
+    average_label: string | null;
     outstanding_label: string;
     files: ClientFileItem[];
 }) {
@@ -122,132 +106,187 @@ export default function ClientesShow({
         { title: 'Clientes', href: '/clientes' },
         { title: client.name, href: `/clientes/${client.id}` },
     ];
+    const contact = [client.phone, client.email].filter(Boolean).join(' · ');
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Ficha de ${client.name}`} />
 
-            <div className="max-w-3xl space-y-8">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                        <h1 className="text-xl font-semibold">{client.name}</h1>
-                        {client.archived && <p className="text-muted-foreground text-sm">Cliente arquivado</p>}
-                    </div>
-                    {!client.archived && (
-                        <div className="flex gap-2">
-                            <Button asChild>
-                                <Link href={`/agenda?client=${client.id}`}>Nova marcação</Link>
-                            </Button>
-                            <Button asChild variant="outline">
-                                <Link href={`/clientes/${client.id}/edit`}>Editar</Link>
-                            </Button>
-                        </div>
-                    )}
+            <PageHeader
+                label="Ficha de cliente"
+                title={client.name}
+                subtitle={[contact, client.archived ? 'Cliente arquivado' : ''].filter(Boolean).join(' · ') || undefined}
+            >
+                <Button asChild variant="outline">
+                    <Link href="/clientes">Voltar aos clientes</Link>
+                </Button>
+                {!client.archived && (
+                    <>
+                        <Button asChild variant="outline">
+                            <Link href={`/clientes/${client.id}/edit`}>Editar</Link>
+                        </Button>
+                        <Button asChild>
+                            <Link href={`/agenda?client=${client.id}`}>Nova marcação</Link>
+                        </Button>
+                    </>
+                )}
+            </PageHeader>
+
+            <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <NumberCard icon={CalendarCheck} label="Visitas" value={String(visit_count)} />
+                <NumberCard icon={Wallet} label="Valor das visitas" value={total_label} />
+                <NumberCard icon={Receipt} label="Ticket médio" value={average_label ?? '—'} />
+                <NumberCard icon={CircleAlert} label="Em dívida" value={outstanding_label} />
+            </div>
+
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <div className="space-y-4">
+                    <Panel title="Próximas marcações">
+                        {upcoming.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">Sem marcações futuras.</p>
+                        ) : (
+                            <ul className="divide-y divide-[#f1eeea]">
+                                {upcoming.map((row) => (
+                                    <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                                        <span>
+                                            <strong className="font-semibold text-[#51453c]">{row.service}</strong>
+                                            <span className="text-muted-foreground">
+                                                {' '}
+                                                · {row.date} {row.time}
+                                            </span>
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                            {STATUS_LABELS[row.status] ?? row.status} · {row.price_label}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Panel>
+
+                    <Panel title="Histórico de visitas">
+                        {visits.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">Sem visitas.</p>
+                        ) : (
+                            <ul className="space-y-3">
+                                {visits.map((visit) => (
+                                    <li key={visit.id} className="space-y-1 rounded-lg border border-[#f1eeea] p-3 text-sm">
+                                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                            <strong className="font-semibold text-[#51453c]">{visit.service}</strong>
+                                            <span className="font-semibold text-[#51453c]">{visit.price_label}</span>
+                                        </div>
+                                        <div className="text-muted-foreground flex flex-wrap justify-between gap-2 text-xs">
+                                            <span>
+                                                {visit.date} · {visit.staff}
+                                            </span>
+                                            {visit.owes && <span>Em dívida {visit.outstanding_label}</span>}
+                                        </div>
+                                        {visit.colour_formula && <p className="whitespace-pre-wrap">Fórmula: {visit.colour_formula}</p>}
+                                        {visit.notes && <p className="text-muted-foreground whitespace-pre-wrap">{visit.notes}</p>}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Panel>
                 </div>
 
-                <section className="space-y-3">
-                    <dl className="grid gap-3 sm:grid-cols-3">
-                        <Detail label="Telefone" value={client.phone} />
-                        <Detail label="Email" value={client.email} />
-                        <Detail label="NIF" value={client.nif} />
-                        <Detail label="Data de nascimento" value={client.birth_date} />
-                    </dl>
-                    <div>
-                        <h2 className="text-muted-foreground text-xs">Notas</h2>
-                        <p className="text-sm whitespace-pre-wrap">{client.notes || '—'}</p>
-                    </div>
-                    <div>
-                        <h2 className="text-muted-foreground text-xs">Fórmula de cor atual</h2>
-                        <p className="text-sm whitespace-pre-wrap">{client.colour_formula || '—'}</p>
-                    </div>
-                </section>
+                <div className="space-y-4">
+                    <Panel title="Dados">
+                        <dl className="space-y-3">
+                            <Detail label="NIF" value={client.nif} />
+                            <Detail label="Data de nascimento" value={client.birth_date} />
+                            <Detail label="Fórmula de cor atual" value={client.colour_formula} />
+                            <Detail label="Notas" value={client.notes} />
+                        </dl>
+                    </Panel>
 
-                <section className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-md border p-3">
-                        <div className="text-muted-foreground text-xs">Valor das visitas</div>
-                        <div className="text-lg font-semibold">{total_label}</div>
-                    </div>
-                    <div className="rounded-md border p-3">
-                        <div className="text-muted-foreground text-xs">Em dívida</div>
-                        <div className="text-lg font-semibold">{outstanding_label}</div>
-                    </div>
-                </section>
-
-                <section className="space-y-2">
-                    <HeadingSmall title="Valor por serviço" />
-                    {value_by_service.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">Sem visitas.</p>
-                    ) : (
-                        <ul className="divide-y rounded-md border">
-                            {value_by_service.map((row) => (
-                                <li key={row.service} className="flex justify-between gap-2 p-3 text-sm">
-                                    <span>
-                                        {row.service} <span className="text-muted-foreground">({row.visits})</span>
-                                    </span>
-                                    <span>{row.total_label}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-
-                <section className="space-y-2">
-                    <HeadingSmall title="Visitas" />
-                    {visits.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">Sem visitas.</p>
-                    ) : (
-                        <ul className="divide-y rounded-md border">
-                            {visits.map((visit) => (
-                                <li key={visit.id} className="space-y-1 p-3 text-sm">
-                                    <div className="flex flex-wrap justify-between gap-2">
-                                        <span className="font-medium">
-                                            {visit.date} · {visit.service} · {visit.staff}
-                                        </span>
+                    <Panel title="Valor por serviço">
+                        {value_by_service.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">Sem visitas.</p>
+                        ) : (
+                            <ul className="divide-y divide-[#f1eeea]">
+                                {value_by_service.map((row) => (
+                                    <li key={row.service} className="flex justify-between gap-2 py-2 text-sm">
                                         <span>
-                                            {visit.price_label}
-                                            {visit.owes && <span className="text-muted-foreground"> · em dívida {visit.outstanding_label}</span>}
+                                            {row.service} <span className="text-muted-foreground">({row.visits})</span>
                                         </span>
-                                    </div>
-                                    {visit.colour_formula && <p className="whitespace-pre-wrap">Fórmula: {visit.colour_formula}</p>}
-                                    {visit.notes && <p className="text-muted-foreground whitespace-pre-wrap">{visit.notes}</p>}
+                                        <span>{row.total_label}</span>
+                                    </li>
+                                ))}
+                                <li className="flex justify-between gap-2 pt-2 text-sm font-semibold text-[#51453c]">
+                                    <span>Total</span>
+                                    <span>{total_label}</span>
                                 </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
+                            </ul>
+                        )}
+                    </Panel>
 
-                <AppointmentList title="Próximas marcações" rows={upcoming} empty="Sem marcações futuras." />
-                <AppointmentList title="Marcações canceladas" rows={cancelled} empty="Sem marcações canceladas." />
-
-                <section className="space-y-2">
-                    <HeadingSmall title="Ficheiros" />
-                    {files.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">Sem ficheiros.</p>
-                    ) : (
-                        <ul className="divide-y rounded-md border">
-                            {files.map((file) => (
-                                <li key={file.id} className="p-3 text-sm">
-                                    <a href={`/clientes/${client.id}/ficheiros/${file.id}`} className="block truncate font-medium underline">
-                                        {file.name}
-                                    </a>
-                                    <span className="text-muted-foreground">
-                                        {file.mime_type} · {formatSize(file.size_bytes)} · {file.uploaded_by} · {file.uploaded_at}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {!client.archived && (
-                        <p className="text-muted-foreground text-xs">
-                            Para carregar ou remover ficheiros, use{' '}
-                            <Link href={`/clientes/${client.id}/edit`} className="underline">
-                                Editar
-                            </Link>
-                            .
-                        </p>
-                    )}
-                </section>
+                    <ClientFiles clientId={client.id} files={files} readOnly={client.archived} />
+                </div>
             </div>
         </AppLayout>
+    );
+}
+
+function ClientFiles({ clientId, files, readOnly }: { clientId: number; files: ClientFileItem[]; readOnly: boolean }) {
+    const { data, setData, post, errors, processing, reset } = useForm<{ file: File | null }>({ file: null });
+    const base = `/clientes/${clientId}/ficheiros`;
+
+    const upload: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        post(base, { forceFormData: true, preserveScroll: true, onSuccess: () => reset() });
+    };
+
+    const remove = (file: ClientFileItem) => {
+        if (confirm(`Remover o ficheiro "${file.name}"?`)) {
+            router.delete(`${base}/${file.id}`, { preserveScroll: true });
+        }
+    };
+
+    return (
+        <Panel title="Ficheiros" subtitle="Consentimentos e fotos antes e depois.">
+            {!readOnly && (
+                <form onSubmit={upload} className="mb-3 space-y-2">
+                    <Label htmlFor="file" className="sr-only">
+                        Novo ficheiro
+                    </Label>
+                    <div className="flex items-center gap-2">
+                        <Input
+                            key={data.file ? 'filled' : 'empty'}
+                            id="file"
+                            type="file"
+                            onChange={(e) => setData('file', e.target.files?.[0] ?? null)}
+                        />
+                        <Button disabled={processing || data.file === null}>Carregar</Button>
+                    </div>
+                    <InputError message={errors.file} />
+                </form>
+            )}
+
+            {files.length === 0 ? (
+                <p className="text-muted-foreground text-sm">Sem ficheiros.</p>
+            ) : (
+                <ul className="divide-y divide-[#f1eeea]">
+                    {files.map((file) => (
+                        <li key={file.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                            <div className="min-w-0">
+                                <a href={`${base}/${file.id}`} className="block truncate font-medium underline">
+                                    {file.name}
+                                </a>
+                                <span className="text-muted-foreground text-xs">
+                                    {formatSize(file.size_bytes)} · {file.uploaded_by} · {file.uploaded_at}
+                                </span>
+                            </div>
+                            {!readOnly && (
+                                <Button type="button" variant="ghost" size="sm" onClick={() => remove(file)}>
+                                    Remover
+                                </Button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Panel>
     );
 }

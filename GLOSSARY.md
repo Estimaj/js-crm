@@ -37,6 +37,11 @@ A Completed Appointment. A Client's visit history is the list of their Completed
 _Avoid_: Attendance, session
 _Portuguese_: Visita
 
+**Returning client**:
+Of the Clients with a Visit in the last 90 days, one who also had an earlier Visit.
+_Avoid_: Loyal client, repeat customer
+_Portuguese_: Cliente recorrente
+
 **Time block**:
 A period when a Staff member is unavailable for Appointments, for reasons such as training, medical appointments or personal matters. It is internal to the salon and is not an Appointment.
 _Avoid_: Blocked appointment, lock, unavailability

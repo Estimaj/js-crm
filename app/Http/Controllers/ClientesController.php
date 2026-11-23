@@ -22,6 +22,11 @@ class ClientesController extends Controller
 
     private const SORT_VISIT = 'visit';
 
+    private const PER_PAGE = 15;
+
+    /** The window that decides who counts as a Returning client. */
+    private const RETURNING_DAYS = 90;
+
     public function index(Request $request): Response
     {
         $search = trim($request->string('search')->toString());
@@ -34,9 +39,16 @@ class ClientesController extends Controller
             ->where('status', 'completed')
             ->whereNull('deleted_at');
 
+        $visitCount = DB::table('appointments')
+            ->selectRaw('COUNT(*)')
+            ->whereColumn('appointments.client_id', 'clients.id')
+            ->where('status', 'completed')
+            ->whereNull('deleted_at');
+
         $clients = Client::query()
             ->select(['id', 'name', 'phone', 'email'])
             ->selectSub($lastVisit, 'last_visit')
+            ->selectSub($visitCount, 'visit_count')
             ->when($search !== '', function ($query) use ($search) {
                 $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
 
@@ -48,12 +60,14 @@ class ClientesController extends Controller
             ->when($sort === self::SORT_VISIT, fn ($query) => $query->orderByRaw('last_visit IS NULL')->orderByDesc('last_visit'))
             ->orderBy('name')
             ->orderBy('id')
-            ->get()
-            ->map(fn (Client $client) => [
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(fn (Client $client) => [
                 'id' => $client->id,
                 'name' => $client->name,
                 'phone' => $client->phone,
                 'email' => $client->email,
+                'visits' => (int) $client->visit_count,
                 'last_visit' => $client->last_visit === null
                     ? null
                     // starts_at is stored in app.timezone, so read it back in that zone.
@@ -64,7 +78,34 @@ class ClientesController extends Controller
             'clients' => $clients,
             'search' => $search,
             'sort' => $sort,
+            'summary' => $this->summary(),
         ]);
+    }
+
+    /**
+     * The three cards above the list. The Returning client share is of the Clients
+     * with a Visit in the last 90 days, and is null when there are none.
+     *
+     * @return array{clients: int, returning_share: int|null, new_this_month: int}
+     */
+    private function summary(): array
+    {
+        $now = CarbonImmutable::now();
+
+        $recent = Client::query()
+            ->whereHas('appointments', fn ($query) => $query
+                ->where('status', 'completed')
+                ->whereBetween('starts_at', [$now->subDays(self::RETURNING_DAYS), $now]))
+            ->withCount(['appointments as visit_count' => fn ($query) => $query->where('status', 'completed')])
+            ->get();
+
+        return [
+            'clients' => Client::query()->count(),
+            'returning_share' => $recent->isEmpty()
+                ? null
+                : (int) round($recent->where('visit_count', '>', 1)->count() / $recent->count() * 100),
+            'new_this_month' => Client::query()->where('created_at', '>=', $now->startOfMonth())->count(),
+        ];
     }
 
     public function create(): Response
@@ -112,9 +153,6 @@ class ClientesController extends Controller
                 ->sortBy([['starts_at', 'asc'], ['id', 'asc']])
                 ->map(fn (Appointment $appointment) => $this->appointmentRow($appointment))
                 ->values()->all(),
-            'cancelled' => $appointments->where('status', 'cancelled')
-                ->map(fn (Appointment $appointment) => $this->appointmentRow($appointment))
-                ->values()->all(),
             'value_by_service' => $visits->groupBy('service_id')
                 ->map(fn ($group) => [
                     'service' => $group->first()->service->name,
@@ -128,7 +166,9 @@ class ClientesController extends Controller
                     'total_label' => Format::money($row['total']),
                 ])
                 ->values()->all(),
+            'visit_count' => $visits->count(),
             'total_label' => Format::money($visits->sum('price')),
+            'average_label' => $visits->isEmpty() ? null : Format::money((int) round($visits->sum('price') / $visits->count())),
             // An overpaid Visit never offsets what another one owes.
             'outstanding_label' => Format::money($visits->sum(fn (Appointment $visit) => max(0, $visit->outstandingBalance()))),
             'files' => $this->files($cliente),
@@ -142,7 +182,6 @@ class ClientesController extends Controller
                 ...$cliente->only(['id', 'name', 'phone', 'email', 'nif', 'notes']),
                 'birth_date' => $cliente->birth_date?->toDateString(),
             ],
-            'files' => $this->files($cliente),
         ]);
     }
 
