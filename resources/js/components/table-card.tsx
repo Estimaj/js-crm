@@ -1,0 +1,121 @@
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+import { type Paginator } from '@/types';
+import { Link } from '@inertiajs/react';
+import { MoreHorizontal, Search } from 'lucide-react';
+import { type ReactNode } from 'react';
+
+interface TableCardProps {
+    search?: { value: string; onChange: (value: string) => void; placeholder?: string };
+    sort?: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[] };
+    paginator?: Paginator<unknown>;
+    children: ReactNode;
+}
+
+/** A white card around a table: toolbar (search and sort), uppercase headers, rows, and page numbers. */
+export function TableCard({ search, sort, paginator, children }: TableCardProps) {
+    return (
+        <div className="bg-card overflow-hidden rounded-[10px] border border-[#ece7e1] shadow-[0_2px_6px_rgba(55,35,21,0.02)]">
+            {(search || sort) && (
+                <div className="flex flex-wrap items-center gap-2 p-3">
+                    {search && (
+                        <div className="relative w-full md:w-[300px]">
+                            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+                            <Input
+                                type="search"
+                                aria-label={search.placeholder ?? 'Pesquisar'}
+                                placeholder={search.placeholder ?? 'Pesquisar…'}
+                                value={search.value}
+                                onChange={(event) => search.onChange(event.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
+                    )}
+                    {sort && (
+                        <Select value={sort.value} onValueChange={sort.onChange}>
+                            <SelectTrigger aria-label="Ordenar" className="w-[180px] md:ml-auto">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {sort.options.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                </div>
+            )}
+            <div
+                className={cn(
+                    'overflow-x-auto',
+                    '[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:whitespace-nowrap',
+                    '[&_th]:text-muted-foreground [&_th]:h-10 [&_th]:px-4 [&_th]:text-[11px] [&_th]:font-bold [&_th]:tracking-[0.08em] [&_th]:uppercase',
+                    '[&_td]:h-14 [&_td]:border-t [&_td]:border-[#f1eeea] [&_td]:px-4 [&_td]:text-sm [&_td]:text-[#6f655d]',
+                    '[&_td_strong]:font-semibold [&_td_strong]:text-[#51453c]',
+                )}
+            >
+                {children}
+            </div>
+            {paginator && <Pagination paginator={paginator} />}
+        </div>
+    );
+}
+
+/** "A mostrar 1–15 de 42" and page numbers, from Laravel's paginator. */
+export function Pagination({ paginator }: { paginator: Paginator<unknown> }) {
+    const pages = paginator.links.filter((link) => /^\d+$/.test(link.label));
+
+    return (
+        <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t border-[#eeeae5] px-4 py-3 text-xs">
+            <span>{paginator.total === 0 ? 'Sem resultados' : `A mostrar ${paginator.from}–${paginator.to} de ${paginator.total}`}</span>
+            {paginator.last_page > 1 && (
+                <nav aria-label="Páginas" className="flex items-center gap-1">
+                    <PageLink href={paginator.prev_page_url}>Anterior</PageLink>
+                    {pages.map((link) => (
+                        <PageLink key={link.label} href={link.url} active={link.active}>
+                            {link.label}
+                        </PageLink>
+                    ))}
+                    <PageLink href={paginator.next_page_url}>Seguinte</PageLink>
+                </nav>
+            )}
+        </div>
+    );
+}
+
+function PageLink({ href, active, children }: { href: string | null; active?: boolean; children: ReactNode }) {
+    if (!href) {
+        return (
+            <Button variant="outline" size="sm" disabled>
+                {children}
+            </Button>
+        );
+    }
+
+    return (
+        <Button asChild variant={active ? 'default' : 'outline'} size="sm">
+            <Link href={href} preserveScroll aria-current={active ? 'page' : undefined}>
+                {children}
+            </Link>
+        </Button>
+    );
+}
+
+/** The "…" menu at the end of a table row. Put `DropdownMenuItem`s inside. */
+export function RowMenu({ label = 'Ações', children }: { label?: string; children: ReactNode }) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={label} className="size-7">
+                    <MoreHorizontal />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+        </DropdownMenu>
+    );
+}

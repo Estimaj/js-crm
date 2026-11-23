@@ -107,7 +107,7 @@ export default function Agenda({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Agenda" />
 
-            <div className="space-y-4 p-4">
+            <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-xl font-semibold">Agenda</h1>
                     <div className="flex gap-2">

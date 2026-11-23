@@ -1,77 +1,93 @@
-import { NavMain } from '@/components/nav-main';
-import { NavUser } from '@/components/nav-user';
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
-import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/react';
-import { CalendarDays, LayoutGrid, Package, Scissors, Settings, ShoppingCart, Truck, Users } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { UserInfo } from '@/components/user-info';
+import { UserMenuContent } from '@/components/user-menu-content';
+import { cn } from '@/lib/utils';
+import { type NavGroup, type SharedData } from '@/types';
+import { Link, usePage } from '@inertiajs/react';
+import { CalendarDays, ChevronsUpDown, LayoutGrid, Package, Scissors, Settings, ShoppingCart, Truck, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 // Only the modules that exist so far. Add each module here when it ships.
-const mainNavItems: NavItem[] = [
+const navGroups: NavGroup[] = [
     {
-        title: 'Painel',
-        url: '/dashboard',
-        icon: LayoutGrid,
+        title: 'Visão geral',
+        items: [
+            { title: 'Painel', url: '/dashboard', icon: LayoutGrid },
+            { title: 'Agenda', url: '/agenda', icon: CalendarDays },
+            { title: 'Clientes', url: '/clientes', icon: Users },
+        ],
     },
     {
-        title: 'Agenda',
-        url: '/agenda',
-        icon: CalendarDays,
+        title: 'Gestão',
+        items: [
+            { title: 'Serviços e preços', url: '/servicos', icon: Scissors },
+            { title: 'Stock e material', url: '/produtos', icon: Package },
+            // Compras moves into Stock e material in a later ticket.
+            { title: 'Compras', url: '/compras', icon: ShoppingCart },
+            { title: 'Fornecedores', url: '/fornecedores', icon: Truck },
+        ],
     },
     {
-        title: 'Stock e Material',
-        url: '/produtos',
-        icon: Package,
-    },
-    {
-        title: 'Clientes',
-        url: '/clientes',
-        icon: Users,
-    },
-    {
-        title: 'Serviços e Preços',
-        url: '/servicos',
-        icon: Scissors,
-    },
-    {
-        title: 'Compras',
-        url: '/compras',
-        icon: ShoppingCart,
-    },
-    {
-        title: 'Fornecedores',
-        url: '/fornecedores',
-        icon: Truck,
-    },
-    {
-        title: 'Definições',
-        url: '/definicoes',
-        icon: Settings,
+        title: 'Negócio',
+        items: [{ title: 'Definições', url: '/definicoes', icon: Settings }],
     },
 ];
 
 export function AppSidebar() {
+    const { auth, pendingCount } = usePage<SharedData>().props;
+    const path = usePage().url.split('?')[0];
+
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
-                            <Link href="/dashboard" prefetch>
-                                <AppLogo />
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-            </SidebarHeader>
+        <nav aria-label="Principal" className="bg-sidebar text-sidebar-foreground flex h-full flex-col overflow-y-auto px-[17px] pt-[25px] pb-4">
+            <Link href="/dashboard" prefetch className="flex items-center gap-[11px] px-2 pb-6">
+                <AppLogo />
+            </Link>
 
-            <SidebarContent>
-                <NavMain items={mainNavItems} />
-            </SidebarContent>
+            <div className="flex flex-col gap-7 py-6">
+                {navGroups.map((group) => (
+                    <div key={group.title} className="flex flex-col gap-1">
+                        <div className="text-muted-foreground px-2.5 pb-2 text-[11px] font-bold tracking-[0.12em] uppercase">{group.title}</div>
+                        {group.items.map((item) => {
+                            const selected = path === item.url || path.startsWith(`${item.url}/`);
 
-            <SidebarFooter>
-                <NavUser />
-            </SidebarFooter>
-        </Sidebar>
+                            return (
+                                <Link
+                                    key={item.url}
+                                    href={item.url}
+                                    prefetch
+                                    aria-current={selected ? 'page' : undefined}
+                                    className={cn(
+                                        'text-muted-foreground flex h-10 items-center gap-[11px] rounded-[7px] px-2.5 text-[13px] transition-colors hover:bg-[#f6f2ee] hover:text-[#604b3d]',
+                                        selected && 'bg-[#eee8e2] font-semibold text-[#5f4839] hover:bg-[#eee8e2]',
+                                    )}
+                                >
+                                    {item.icon && <item.icon className="size-4 shrink-0" />}
+                                    <span>{item.title}</span>
+                                    {item.url === '/agenda' && pendingCount > 0 && (
+                                        <span
+                                            role="img"
+                                            aria-label={`${pendingCount} pendentes por confirmar`}
+                                            className="ml-auto size-1.5 rounded-full bg-[#b18063]"
+                                        />
+                                    )}
+                                </Link>
+                            );
+                        })}
+                    </div>
+                ))}
+            </div>
+
+            <div className="border-sidebar-border mt-auto border-t pt-4">
+                <DropdownMenu>
+                    <DropdownMenuTrigger className="hover:bg-sidebar-accent flex w-full items-center gap-2.5 rounded-lg p-1.5 outline-none">
+                        <UserInfo user={auth.user} />
+                        <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg" align="end" side="top">
+                        <UserMenuContent user={auth.user} />
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </nav>
     );
 }

@@ -83,7 +83,7 @@ export default function Dashboard({ today, pending, revenue, low_stock }: Props)
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Painel" />
-            <div className="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
+            <div className="flex h-full flex-1 flex-col gap-4 rounded-xl">
                 <div className="flex flex-wrap gap-2">
                     <Button asChild>
                         <Link href="/agenda">Nova marcação</Link>

@@ -52,7 +52,7 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-xl space-y-6 p-4">
+            <div className="max-w-xl space-y-6">
                 <HeadingSmall title={title} description="O custo por unidade é o custo da embalagem a dividir pelo conteúdo da embalagem." />
 
                 <form onSubmit={submit} className="space-y-6">
