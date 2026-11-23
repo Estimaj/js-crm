@@ -42,6 +42,29 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_wrong_credentials_are_reported_in_portuguese()
+    {
+        $user = User::factory()->create();
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'wrong-password',
+        ])->assertSessionHasErrors([
+            'email' => 'Estas credenciais não correspondem aos nossos registos.',
+        ]);
+    }
+
+    public function test_missing_login_fields_are_reported_in_portuguese()
+    {
+        $this->post('/login', [
+            'email' => '',
+            'password' => '',
+        ])->assertSessionHasErrors([
+            'email' => 'O campo email é obrigatório.',
+            'password' => 'O campo palavra-passe é obrigatório.',
+        ]);
+    }
+
     public function test_users_can_logout()
     {
         $user = User::factory()->create();
