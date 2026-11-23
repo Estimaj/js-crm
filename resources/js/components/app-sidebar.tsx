@@ -3,7 +3,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { LayoutGrid, Settings } from 'lucide-react';
+import { LayoutGrid, Package, Settings } from 'lucide-react';
 import AppLogo from './app-logo';
 
 // Only the modules that exist so far. Add each module here when it ships.
@@ -12,6 +12,11 @@ const mainNavItems: NavItem[] = [
         title: 'Painel',
         url: '/dashboard',
         icon: LayoutGrid,
+    },
+    {
+        title: 'Stock e Material',
+        url: '/produtos',
+        icon: Package,
     },
     {
         title: 'Definições',

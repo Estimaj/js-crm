@@ -42,6 +42,40 @@ final class Format
     }
 
     /**
+     * Money per unit of a Product, shown to the thousandth only when needed:
+     * 0,10 €/ml and 0,333 €/g.
+     */
+    public static function unitCost(int $thousandths, QuantityUnit $unit): string
+    {
+        return self::moneyInput($thousandths)."\u{00A0}€/".$unit->label();
+    }
+
+    /**
+     * Money as typed in a form: two decimals, a third only when needed.
+     */
+    public static function moneyInput(int $thousandths): string
+    {
+        $fraction = rtrim(sprintf('%03d', $thousandths % 1000), '0');
+
+        return intdiv($thousandths, 1000).','.str_pad($fraction, 2, '0');
+    }
+
+    /**
+     * A euro or quantity typed by Staff (whole or up to three decimals, comma
+     * or dot) as thousandths, or null when it is not in that form.
+     */
+    public static function parseThousandths(string $typed): ?int
+    {
+        $typed = str_replace(',', '.', trim($typed));
+
+        if (! preg_match('/^(\d{1,9})(?:\.(\d{1,3}))?$/', $typed, $matches)) {
+            return null;
+        }
+
+        return (int) $matches[1] * 1000 + (int) str_pad($matches[2] ?? '', 3, '0');
+    }
+
+    /**
      * A date as DD/MM/YYYY in the application's timezone (Europe/Lisbon).
      */
     public static function date(DateTimeInterface $date): string
@@ -63,7 +97,7 @@ final class Format
      * Thousandths as a decimal with a comma, dots between thousands and no
      * trailing zeros.
      */
-    private static function thousandthsToDecimal(int $value): string
+    public static function thousandthsToDecimal(int $value): string
     {
         $abs = abs($value);
         $whole = number_format(intdiv($abs, 1000), 0, ',', '.');
