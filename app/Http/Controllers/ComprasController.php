@@ -131,9 +131,12 @@ class ComprasController extends Controller
      */
     public function update(PurchaseRequest $request, Purchase $compra): RedirectResponse
     {
-        abort_if($compra->isConfirmed(), 403, 'Uma compra confirmada já não pode ser alterada.');
-
         DB::transaction(function () use ($request, $compra): void {
+            // Re-read under a lock so a concurrent confirm cannot slip in
+            // between the check and the replacement of the lines.
+            $compra = Purchase::query()->lockForUpdate()->findOrFail($compra->id);
+            abort_if($compra->isConfirmed(), 403, 'Uma compra confirmada já não pode ser alterada.');
+
             $compra->update($request->safe()->only(['supplier_id', 'purchase_date']));
             $compra->lines()->delete();
             $compra->lines()->createMany($request->lineAttributes());

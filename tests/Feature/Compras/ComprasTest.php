@@ -147,6 +147,20 @@ class ComprasTest extends TestCase
         $this->assertSame(7_500, $line->total_paid);
     }
 
+    public function test_an_under_review_purchase_can_be_saved_after_its_supplier_and_product_are_archived(): void
+    {
+        $purchase = $this->underReview();
+        $this->supplier->delete();
+        $this->product->delete();
+
+        $this->actingAs($this->user)->put("/compras/{$purchase->id}", $this->payload([
+            'lines' => [['product_id' => $this->product->id, 'packages' => '2', 'total_paid' => '12']],
+        ]))->assertRedirect("/compras/{$purchase->id}")->assertSessionHasNoErrors();
+
+        $this->assertSame(120_000, $purchase->lines()->sole()->units_received);
+        $this->actingAs($this->user)->post('/compras', $this->payload())->assertSessionHasErrors(['supplier_id', 'lines.0.product_id']);
+    }
+
     public function test_a_confirmed_purchase_cannot_be_edited(): void
     {
         $purchase = $this->confirmed();

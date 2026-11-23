@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Support\Format;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,13 +17,28 @@ class PurchaseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->whereNull('deleted_at')],
+            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->where(
+                fn ($query) => $query->whereNull('deleted_at')->orWhere('id', $this->purchase()?->supplier_id),
+            )],
             'purchase_date' => ['required', 'date_format:Y-m-d'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->whereNull('deleted_at')],
+            'lines.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->where(
+                fn ($query) => $query->whereNull('deleted_at')
+                    ->orWhereIn('id', $this->purchase()?->lines()->pluck('product_id')->all() ?? []),
+            )],
             'lines.*.packages' => ['required', 'string', 'regex:/^(?!0+$)\d{1,6}$/'],
             'lines.*.total_paid' => ['required', 'string', 'regex:/^(?!0+([.,]0+)?$)\d{1,9}([.,]\d{1,3})?$/'],
         ];
+    }
+
+    /**
+     * The Purchase being edited, whose archived Supplier and Products stay valid.
+     */
+    private function purchase(): ?Purchase
+    {
+        $purchase = $this->route('compra');
+
+        return $purchase instanceof Purchase ? $purchase : null;
     }
 
     /**
@@ -61,7 +77,7 @@ class PurchaseRequest extends FormRequest
     {
         /** @var array<int, array<string, string>> $lines */
         $lines = $this->validated('lines');
-        $products = Product::query()->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
+        $products = Product::withTrashed()->whereIn('id', array_column($lines, 'product_id'))->get()->keyBy('id');
 
         return array_map(fn (array $line): array => [
             'product_id' => (int) $line['product_id'],
