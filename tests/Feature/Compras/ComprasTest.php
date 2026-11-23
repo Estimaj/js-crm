@@ -268,6 +268,8 @@ class ComprasTest extends TestCase
         $this->underReview(); // not confirmed
         $lastMonth = $this->confirmed();
         $lastMonth->update(['purchase_date' => '2026-10-31']);
+        $nextMonth = $this->confirmed();
+        $nextMonth->update(['purchase_date' => '2026-12-01']);
         $deleted = $this->confirmed();
         $this->actingAs($this->user)->delete("/compras/{$deleted->id}");
 

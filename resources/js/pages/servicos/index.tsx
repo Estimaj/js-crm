@@ -45,7 +45,7 @@ export default function ServicosIndex({ services }: { services: ServiceRow[] }) 
                     Ainda não há serviços.
                 </div>
             ) : (
-                <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {services.map((service, index) => (
                         <li
                             key={service.id}
