@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AppointmentStatus;
+use App\Enums\PurchaseStatus;
+use App\Enums\QuantityUnit;
+use App\Enums\StockMovementType;
+use App\Enums\Weekday;
 use App\Models\Appointment;
 use App\Models\Product;
 use App\Models\PurchaseLine;
 use App\Models\Service;
 use App\Models\StockMovement;
 use App\Support\Format;
-use App\Support\QuantityUnit;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,13 +25,8 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    private const STATUS_LABELS = [
-        'pending' => 'Pendente',
-        'confirmed' => 'Confirmada',
-        'completed' => 'Realizada',
-    ];
-
-    private const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    /** The statuses the Today list shows; Cancelled and No-show are left out. */
+    private const TODAY_STATUSES = [AppointmentStatus::Pending, AppointmentStatus::Confirmed, AppointmentStatus::Completed];
 
     public function __invoke(Request $request): Response
     {
@@ -47,7 +46,7 @@ class DashboardController extends Controller
             $day = $weekStart->addDays($offset);
 
             return [
-                'label' => self::WEEKDAYS[$offset],
+                'label' => Weekday::from($day->dayOfWeekIso)->label(),
                 'revenue' => $this->revenue($day, $day->addDay()),
                 'expenses' => $this->expenses($day),
             ];
@@ -65,7 +64,7 @@ class DashboardController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->where('starts_at', '>=', $today)
                 ->where('starts_at', '<', $tomorrow)
-                ->whereIn('status', array_keys(self::STATUS_LABELS))
+                ->whereIn('status', array_map(fn (AppointmentStatus $status) => $status->value, self::TODAY_STATUSES))
                 ->with(['client', 'service'])
                 ->orderBy('starts_at')
                 ->orderBy('id')
@@ -120,7 +119,7 @@ class DashboardController extends Controller
     private function revenue(CarbonImmutable $from, CarbonImmutable $to): int
     {
         return (int) Appointment::query()
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed->value)
             ->where('starts_at', '>=', $from)
             ->where('starts_at', '<', $to)
             ->sum('price');
@@ -130,14 +129,14 @@ class DashboardController extends Controller
     private function margin(CarbonImmutable $from, CarbonImmutable $to): int
     {
         $visits = Appointment::query()
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed->value)
             ->where('starts_at', '>=', $from)
             ->where('starts_at', '<', $to)
             ->get(['id', 'price', 'duration_minutes', 'hourly_rate']);
 
         // Outbound movements that were not reversed: a reopened and completed-again Visit counts its stock once.
         $stockCost = StockMovement::query()
-            ->where('type', 'outbound')
+            ->where('type', StockMovementType::Outbound->value)
             ->whereIn('appointment_id', $visits->modelKeys())
             ->whereDoesntHave('reversal')
             ->selectRaw('appointment_id, SUM(total_cost) as cost')
@@ -154,7 +153,7 @@ class DashboardController extends Controller
     {
         return (int) PurchaseLine::query()
             ->whereHas('purchase', fn ($query) => $query
-                ->where('status', 'confirmed')
+                ->where('status', PurchaseStatus::Confirmed->value)
                 ->whereDate('purchase_date', $day->toDateString()))
             ->sum('total_paid');
     }
@@ -169,7 +168,7 @@ class DashboardController extends Controller
             'client_name' => $appointment->client->name,
             'service_name' => $appointment->service->name,
             'status' => $appointment->status,
-            'status_label' => self::STATUS_LABELS[$appointment->status] ?? $appointment->status,
+            'status_label' => AppointmentStatus::from($appointment->status)->label(),
         ];
     }
 }

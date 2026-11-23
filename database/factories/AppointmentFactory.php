@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
@@ -24,7 +25,7 @@ class AppointmentFactory extends Factory
             'service_id' => Service::factory(),
             'starts_at' => '2026-11-23 10:00:00',
             'ends_at' => '2026-11-23 11:00:00',
-            'status' => Appointment::PENDING,
+            'status' => AppointmentStatus::Pending->value,
             'price' => 30_000,
             'duration_minutes' => 60,
             'hourly_rate' => 10_000,

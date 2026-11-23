@@ -2,6 +2,7 @@
 
 namespace App\Stock;
 
+use App\Enums\StockMovementType;
 use App\Models\Appointment;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -25,7 +26,7 @@ final class StockLedger
 
         return StockMovement::query()->create([
             'product_id' => $product->id,
-            'type' => 'adjustment',
+            'type' => StockMovementType::Adjustment->value,
             'quantity' => $quantity,
             'unit_cost' => $unitCost,
             'total_cost' => self::signedTotal($quantity, $unitCost),
@@ -45,7 +46,7 @@ final class StockLedger
 
         return StockMovement::query()->create([
             'product_id' => $product->id,
-            'type' => 'outbound',
+            'type' => StockMovementType::Outbound->value,
             'quantity' => -$quantity,
             'unit_cost' => $unitCost,
             'total_cost' => self::signedTotal(-$quantity, $unitCost),
@@ -68,7 +69,7 @@ final class StockLedger
         try {
             return DB::transaction(fn (): StockMovement => StockMovement::query()->create([
                 'product_id' => $original->product_id,
-                'type' => 'reversal',
+                'type' => StockMovementType::Reversal->value,
                 'quantity' => -$original->quantity,
                 'unit_cost' => $original->unit_cost,
                 'total_cost' => $original->total_cost === null ? null : -$original->total_cost,

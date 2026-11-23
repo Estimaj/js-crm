@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\StockAdjustmentDirection;
 use App\Support\Format;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StockAdjustmentRequest extends FormRequest
 {
@@ -14,7 +16,7 @@ class StockAdjustmentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'direction' => ['required', 'in:increase,decrease'],
+            'direction' => ['required', Rule::enum(StockAdjustmentDirection::class)],
             // Above zero: the direction carries the sign.
             'quantity' => ['required', 'string', 'regex:/^(?!0+([.,]0+)?$)\d{1,9}([.,]\d{1,3})?$/'],
             'reason' => ['required', 'string', 'max:255'],
@@ -45,6 +47,6 @@ class StockAdjustmentRequest extends FormRequest
     {
         $quantity = (int) Format::parseThousandths($this->string('quantity')->toString());
 
-        return $this->string('direction')->toString() === 'decrease' ? -$quantity : $quantity;
+        return $this->string('direction')->toString() === StockAdjustmentDirection::Decrease->value ? -$quantity : $quantity;
     }
 }

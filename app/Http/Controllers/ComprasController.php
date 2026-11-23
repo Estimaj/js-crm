@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PurchaseStatus;
+use App\Enums\QuantityUnit;
 use App\Http\Requests\PurchaseRequest;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -10,7 +12,6 @@ use App\Models\Supplier;
 use App\Stock\PurchaseDesk;
 use App\Stock\StockSummary;
 use App\Support\Format;
-use App\Support\QuantityUnit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,14 +31,14 @@ class ComprasController extends Controller
     public function index(Request $request): Response
     {
         $status = $request->string('estado')->toString();
-        $status = in_array($status, [Purchase::UNDER_REVIEW, Purchase::CONFIRMED], true) ? $status : '';
+        $status = PurchaseStatus::tryFrom($status)->value ?? '';
 
         $purchases = Purchase::query()
             ->with('supplier')
             ->withSum('lines as total', 'total_paid')
             ->withCount('lines')
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->orderByRaw("status = 'under_review' desc")
+            ->orderByRaw("status = '".PurchaseStatus::UnderReview->value."' desc")
             ->orderByDesc('purchase_date')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -54,7 +55,7 @@ class ComprasController extends Controller
         return Inertia::render('compras/index', [
             'purchases' => $purchases,
             'status' => $status,
-            'under_review_count' => Purchase::query()->where('status', Purchase::UNDER_REVIEW)->count(),
+            'under_review_count' => Purchase::query()->where('status', PurchaseStatus::UnderReview->value)->count(),
             'summary' => StockSummary::get(),
         ]);
     }
