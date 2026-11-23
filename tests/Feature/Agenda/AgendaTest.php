@@ -1,0 +1,403 @@
+<?php
+
+namespace Tests\Feature\Agenda;
+
+use App\Models\Appointment;
+use App\Models\Client;
+use App\Models\Service;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class AgendaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create();
+        Setting::current()->update(['hourly_rate' => 12_000]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function booking(Client $client, Service $service, array $overrides = []): array
+    {
+        return array_merge([
+            'client_id' => $client->id,
+            'service_id' => $service->id,
+            'date' => '2026-11-23',
+            'start_time' => '10:00',
+        ], $overrides);
+    }
+
+    public function test_guests_are_redirected_to_the_login_page(): void
+    {
+        $appointment = Appointment::factory()->create();
+
+        $this->get('/agenda')->assertRedirect('/login');
+        $this->post('/agenda', [])->assertRedirect('/login');
+        $this->put('/agenda/'.$appointment->id, [])->assertRedirect('/login');
+    }
+
+    public function test_the_week_shows_only_the_logged_in_staff_members_appointments(): void
+    {
+        $other = User::factory()->create();
+        $mine = Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-25 09:30:00', 'ends_at' => '2026-11-25 10:00:00', 'duration_minutes' => 30]);
+        Appointment::factory()->create(['user_id' => $other->id, 'starts_at' => '2026-11-25 09:30:00']);
+        Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-12-02 09:30:00']);
+
+        $this->actingAs($this->user)
+            ->get('/agenda?date=2026-11-26')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('agenda')
+                ->where('view', 'week')
+                ->where('days.0', '2026-11-23')
+                ->where('days.6', '2026-11-29')
+                ->has('appointments', 1)
+                ->where('appointments.0.id', $mine->id)
+                ->where('appointments.0.date', '2026-11-25')
+                ->where('appointments.0.start', 9 * 60 + 30)
+                ->where('appointments.0.duration_minutes', 30)
+                ->where('appointments.0.status', 'pending'));
+    }
+
+    public function test_the_day_view_shows_one_day(): void
+    {
+        Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-24 09:00:00']);
+        Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-25 09:00:00']);
+
+        $this->actingAs($this->user)
+            ->get('/agenda?view=day&date=2026-11-24')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('view', 'day')
+                ->where('days', ['2026-11-24'])
+                ->has('appointments', 1));
+    }
+
+    public function test_an_invalid_date_falls_back_to_today(): void
+    {
+        $this->actingAs($this->user)
+            ->get('/agenda?date=2026-02-31')
+            ->assertInertia(fn (Assert $page) => $page->where('date', now()->toDateString()));
+    }
+
+    public function test_overlapping_appointments_get_separate_lanes(): void
+    {
+        $first = Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-23 10:00:00', 'duration_minutes' => 60]);
+        $second = Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-23 10:30:00', 'duration_minutes' => 60]);
+        $later = Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-23 14:00:00', 'duration_minutes' => 60]);
+
+        $this->actingAs($this->user)
+            ->get('/agenda?date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('appointments.0.id', $first->id)
+                ->where('appointments.0.lane', 0)
+                ->where('appointments.0.lanes', 2)
+                ->where('appointments.1.id', $second->id)
+                ->where('appointments.1.lane', 1)
+                ->where('appointments.1.lanes', 2)
+                ->where('appointments.2.id', $later->id)
+                ->where('appointments.2.lanes', 1));
+    }
+
+    public function test_booking_belongs_to_the_logged_in_staff_member_and_starts_pending(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
+
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking($client, $service))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $appointment = Appointment::query()->sole();
+        $this->assertSame($this->user->id, $appointment->user_id);
+        $this->assertSame($client->id, $appointment->client_id);
+        $this->assertSame($service->id, $appointment->service_id);
+        $this->assertSame('pending', $appointment->status);
+        $this->assertSame('2026-11-23 10:00:00', $appointment->starts_at->toDateTimeString());
+        $this->assertSame('2026-11-23 10:45:00', $appointment->ends_at->toDateTimeString());
+    }
+
+    public function test_a_new_appointment_copies_the_service_price_and_duration_and_the_hourly_rate(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
+
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service))->assertSessionHasNoErrors();
+
+        $appointment = Appointment::query()->sole();
+        $this->assertSame(45, $appointment->duration_minutes);
+        $this->assertSame(25_500, $appointment->price);
+        $this->assertSame(12_000, $appointment->hourly_rate);
+    }
+
+    public function test_duration_and_price_can_be_changed_when_booking(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
+
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking($client, $service, ['duration_minutes' => '90', 'price' => '40,5']))
+            ->assertSessionHasNoErrors();
+
+        $appointment = Appointment::query()->sole();
+        $this->assertSame(90, $appointment->duration_minutes);
+        $this->assertSame(40_500, $appointment->price);
+        $this->assertSame('2026-11-23 11:30:00', $appointment->ends_at->toDateTimeString());
+    }
+
+    public function test_later_service_or_hourly_rate_changes_do_not_alter_an_appointment(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service))->assertSessionHasNoErrors();
+
+        $service->update(['duration_minutes' => 120, 'price' => 99_000]);
+        Setting::current()->update(['hourly_rate' => 50_000]);
+
+        $appointment = Appointment::query()->sole();
+        $this->assertSame(45, $appointment->duration_minutes);
+        $this->assertSame(25_500, $appointment->price);
+        $this->assertSame(12_000, $appointment->hourly_rate);
+    }
+
+    public function test_a_service_that_uses_a_colour_formula_starts_with_the_client_colour_formula(): void
+    {
+        $client = Client::factory()->create();
+        $client->forceFill(['colour_formula' => '6.1 + 20vol'])->save();
+        $colour = Service::factory()->create(['uses_colour_formula' => true]);
+        $cut = Service::factory()->create(['uses_colour_formula' => false]);
+
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $colour))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $cut, ['start_time' => '12:00']))->assertSessionHasNoErrors();
+
+        $this->assertSame('6.1 + 20vol', Appointment::query()->where('service_id', $colour->id)->sole()->colour_formula);
+        $this->assertNull(Appointment::query()->where('service_id', $cut->id)->sole()->colour_formula);
+    }
+
+    public function test_a_new_client_can_be_created_in_the_booking(): void
+    {
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)
+            ->post('/agenda', [
+                'new_client_name' => '  Ana Nova ',
+                'new_client_phone' => '911222333',
+                'service_id' => $service->id,
+                'date' => '2026-11-23',
+                'start_time' => '10:00',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $client = Client::query()->sole();
+        $this->assertSame('Ana Nova', $client->name);
+        $this->assertSame('911222333', $client->phone);
+        $this->assertSame($client->id, Appointment::query()->sole()->client_id);
+    }
+
+    public function test_a_booking_needs_a_client(): void
+    {
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)
+            ->post('/agenda', ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00'])
+            ->assertSessionHasErrors(['client_id', 'new_client_name']);
+
+        $this->assertSame(0, Appointment::query()->count());
+    }
+
+    public function test_a_failed_booking_does_not_leave_a_new_client_behind(): void
+    {
+        $this->actingAs($this->user)
+            ->post('/agenda', ['new_client_name' => 'Ana', 'service_id' => 999, 'date' => '2026-11-23', 'start_time' => '10:00'])
+            ->assertSessionHasErrors('service_id');
+
+        $this->assertSame(0, Client::query()->count());
+    }
+
+    public function test_the_chained_booking_starts_when_the_previous_one_ends(): void
+    {
+        $service = Service::factory()->create(['duration_minutes' => 45]);
+        $next = Service::factory()->create(['duration_minutes' => 30]);
+
+        $response = $this->actingAs($this->user)->post('/agenda', [
+            'new_client_name' => 'Ana',
+            'service_id' => $service->id,
+            'date' => '2026-11-23',
+            'start_time' => '10:00',
+        ]);
+
+        $response->assertSessionHas('booked', [
+            'client_id' => Client::query()->sole()->id,
+            'date' => '2026-11-23',
+            'start_time' => '10:45',
+        ]);
+
+        $booked = session('booked');
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking(Client::query()->sole(), $next, ['date' => $booked['date'], 'start_time' => $booked['start_time']]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Client::query()->count());
+        $second = Appointment::query()->where('service_id', $next->id)->sole();
+        $this->assertSame('2026-11-23 10:45:00', $second->starts_at->toDateTimeString());
+        $this->assertSame('2026-11-23 11:15:00', $second->ends_at->toDateTimeString());
+    }
+
+    public function test_overlapping_appointments_are_allowed(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service, ['start_time' => '10:30']))->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Appointment::query()->count());
+    }
+
+    public function test_validation_rejects_bad_bookings(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 60]);
+        $archived = Service::factory()->create();
+        $archived->delete();
+        $gone = Client::factory()->create();
+        $gone->delete();
+
+        $post = fn (array $overrides) => $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service, $overrides));
+
+        $post(['service_id' => $archived->id])->assertSessionHasErrors('service_id');
+        $post(['client_id' => $gone->id])->assertSessionHasErrors('client_id');
+        $post(['date' => 'amanhã'])->assertSessionHasErrors('date');
+        $post(['start_time' => '4:59'])->assertSessionHasErrors('start_time');
+        $post(['start_time' => '04:45'])->assertSessionHasErrors('start_time');
+        $post(['start_time' => '23:30'])->assertSessionHasErrors('duration_minutes');
+        $post(['duration_minutes' => '0'])->assertSessionHasErrors('duration_minutes');
+        $post(['price' => 'barato'])->assertSessionHasErrors('price');
+
+        $this->assertSame(0, Appointment::query()->count());
+    }
+
+    public function test_an_appointment_may_end_exactly_at_midnight(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 60]);
+
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking($client, $service, ['start_time' => '23:00']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('2026-11-24 00:00:00', Appointment::query()->sole()->ends_at->toDateTimeString());
+    }
+
+    public function test_an_appointment_ending_at_midnight_offers_no_chained_booking(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 60]);
+
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking($client, $service, ['start_time' => '23:00']))
+            ->assertSessionMissing('booked');
+    }
+
+    public function test_a_blank_colour_formula_in_the_booking_still_starts_with_the_client_one(): void
+    {
+        $client = Client::factory()->create();
+        $client->forceFill(['colour_formula' => '7 + 30vol'])->save();
+        $colour = Service::factory()->create(['uses_colour_formula' => true]);
+
+        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $colour, ['colour_formula' => '']))->assertSessionHasNoErrors();
+
+        $this->assertSame('7 + 30vol', Appointment::query()->sole()->colour_formula);
+    }
+
+    public function test_the_modal_data_includes_the_details_and_a_staff_member_can_edit_them(): void
+    {
+        $service = Service::factory()->create();
+        $other = Service::factory()->create();
+        $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $service->id, 'price' => 30_000, 'hourly_rate' => 10_000]);
+
+        $this->actingAs($this->user)
+            ->get('/agenda?date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('appointments.0.client_id', $appointment->client_id)
+                ->where('appointments.0.client_name', $appointment->client->name)
+                ->where('appointments.0.service_name', $service->name)
+                ->where('appointments.0.time', '10:00')
+                ->where('appointments.0.price', '30,00'));
+
+        $this->actingAs($this->user)
+            ->put('/agenda/'.$appointment->id, [
+                'service_id' => $other->id,
+                'date' => '2026-11-24',
+                'start_time' => '14:15',
+                'duration_minutes' => '30',
+                'price' => '45',
+                'colour_formula' => 'Fórmula nova',
+                'notes' => 'Trazer toalha',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $appointment->refresh();
+        $this->assertSame($other->id, $appointment->service_id);
+        $this->assertSame('2026-11-24 14:15:00', $appointment->starts_at->toDateTimeString());
+        $this->assertSame('2026-11-24 14:45:00', $appointment->ends_at->toDateTimeString());
+        $this->assertSame(30, $appointment->duration_minutes);
+        $this->assertSame(45_000, $appointment->price);
+        $this->assertSame(10_000, $appointment->hourly_rate);
+        $this->assertSame('Fórmula nova', $appointment->colour_formula);
+        $this->assertSame('Trazer toalha', $appointment->notes);
+        $this->assertSame('pending', $appointment->status);
+    }
+
+    public function test_editing_validates_and_cannot_change_the_client(): void
+    {
+        $service = Service::factory()->create();
+        $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $service->id]);
+        $input = ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30'];
+
+        $this->actingAs($this->user)->put('/agenda/'.$appointment->id, [...$input, 'duration_minutes' => ''])->assertSessionHasErrors('duration_minutes');
+        $this->actingAs($this->user)->put('/agenda/'.$appointment->id, [...$input, 'price' => ''])->assertSessionHasErrors('price');
+        $this->actingAs($this->user)->put('/agenda/'.$appointment->id, [...$input, 'client_id' => Client::factory()->create()->id])->assertSessionHasErrors('client_id');
+    }
+
+    public function test_an_appointment_keeps_its_archived_service_when_edited(): void
+    {
+        $service = Service::factory()->create();
+        $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $service->id]);
+        $service->delete();
+
+        $this->actingAs($this->user)
+            ->put('/agenda/'.$appointment->id, ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30', 'notes' => 'ok'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('ok', $appointment->fresh()->notes);
+    }
+
+    public function test_another_staff_members_appointment_cannot_be_edited(): void
+    {
+        $appointment = Appointment::factory()->create(['user_id' => User::factory()->create()->id, 'notes' => 'original']);
+
+        $this->actingAs($this->user)
+            ->put('/agenda/'.$appointment->id, ['service_id' => $appointment->service_id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30', 'notes' => 'alterado'])
+            ->assertNotFound();
+
+        $this->assertSame('original', $appointment->fresh()->notes);
+    }
+
+    public function test_sidebar_links_to_the_agenda(): void
+    {
+        $this->assertStringContainsString("url: '/agenda'", file_get_contents(resource_path('js/components/app-sidebar.tsx')));
+    }
+}

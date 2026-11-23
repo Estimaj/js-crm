@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\ClientesController;
 use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DefinicoesController;
@@ -18,6 +19,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');
     })->name('dashboard');
+
+    Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
+    Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
+    Route::put('agenda/{marcacao}', [AgendaController::class, 'update'])->name('agenda.update');
 
     Route::resource('clientes', ClientesController::class)
         ->parameters(['clientes' => 'cliente'])

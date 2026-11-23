@@ -3,7 +3,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { LayoutGrid, Package, Scissors, Settings, ShoppingCart, Truck, Users } from 'lucide-react';
+import { CalendarDays, LayoutGrid, Package, Scissors, Settings, ShoppingCart, Truck, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 // Only the modules that exist so far. Add each module here when it ships.
@@ -12,6 +12,11 @@ const mainNavItems: NavItem[] = [
         title: 'Painel',
         url: '/dashboard',
         icon: LayoutGrid,
+    },
+    {
+        title: 'Agenda',
+        url: '/agenda',
+        icon: CalendarDays,
     },
     {
         title: 'Stock e Material',

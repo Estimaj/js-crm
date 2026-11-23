@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'flash' => ['booked' => $request->session()->get('booked')],
         ]);
     }
 }
