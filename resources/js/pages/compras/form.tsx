@@ -1,0 +1,197 @@
+import HeadingSmall from '@/components/heading-small';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import AppLayout from '@/layouts/app-layout';
+import { type BreadcrumbItem } from '@/types';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { FormEventHandler } from 'react';
+
+type LineValues = {
+    product_id: number | '';
+    packages: string;
+    total_paid: string;
+};
+
+interface PurchaseValues {
+    id: number;
+    supplier_id: number;
+    purchase_date: string;
+    lines: LineValues[];
+}
+
+const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
+
+export default function ComprasForm({
+    purchase,
+    supplier_id,
+    suppliers,
+    products,
+}: {
+    purchase: PurchaseValues | null;
+    supplier_id: number | null;
+    suppliers: { id: number; name: string }[];
+    products: { id: number; name: string; package: string }[];
+}) {
+    const emptyLine: LineValues = { product_id: '', packages: '', total_paid: '' };
+    const { data, setData, post, put, errors, processing } = useForm<{
+        supplier_id: number | '';
+        purchase_date: string;
+        lines: LineValues[];
+    }>({
+        supplier_id: purchase?.supplier_id ?? supplier_id ?? '',
+        purchase_date: purchase?.purchase_date ?? new Date().toISOString().slice(0, 10),
+        lines: purchase?.lines ?? [emptyLine],
+    });
+    const lineErrors = errors as Record<string, string | undefined>;
+
+    const title = purchase ? `Editar compra #${purchase.id}` : 'Nova compra';
+    const breadcrumbs: BreadcrumbItem[] = [
+        { title: 'Compras', href: '/compras' },
+        { title, href: purchase ? `/compras/${purchase.id}/edit` : '/compras/create' },
+    ];
+
+    const setLine = (index: number, values: Partial<LineValues>) =>
+        setData(
+            'lines',
+            data.lines.map((line, i) => (i === index ? { ...line, ...values } : line)),
+        );
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        if (purchase) {
+            put(`/compras/${purchase.id}`);
+        } else {
+            post('/compras');
+        }
+    };
+
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title={title} />
+
+            <div className="max-w-3xl space-y-6 p-4">
+                <HeadingSmall title={title} description="A compra fica em revisão até ser confirmada; só então os produtos entram em stock." />
+
+                <form onSubmit={submit} className="space-y-6">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="supplier_id">Fornecedor</Label>
+                            <select
+                                id="supplier_id"
+                                value={data.supplier_id}
+                                onChange={(e) => setData('supplier_id', Number(e.target.value))}
+                                className={selectClass}
+                                required
+                            >
+                                <option value="" disabled>
+                                    Escolher fornecedor
+                                </option>
+                                {suppliers.map((supplier) => (
+                                    <option key={supplier.id} value={supplier.id}>
+                                        {supplier.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={errors.supplier_id} />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="purchase_date">Data</Label>
+                            <Input
+                                id="purchase_date"
+                                type="date"
+                                value={data.purchase_date}
+                                onChange={(e) => setData('purchase_date', e.target.value)}
+                                required
+                            />
+                            <InputError message={errors.purchase_date} />
+                        </div>
+                    </div>
+
+                    <section className="space-y-3">
+                        <h2 className="font-medium">Linhas</h2>
+                        <InputError message={errors.lines} />
+
+                        {data.lines.map((line, index) => (
+                            <div key={index} className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`product-${index}`}>Produto</Label>
+                                    <select
+                                        id={`product-${index}`}
+                                        value={line.product_id}
+                                        onChange={(e) => setLine(index, { product_id: Number(e.target.value) })}
+                                        className={selectClass}
+                                        required
+                                    >
+                                        <option value="" disabled>
+                                            Escolher produto
+                                        </option>
+                                        {products.map((product) => (
+                                            <option key={product.id} value={product.id}>
+                                                {product.name} (embalagem de {product.package})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError message={lineErrors[`lines.${index}.product_id`]} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`packages-${index}`}>Embalagens recebidas</Label>
+                                    <Input
+                                        id={`packages-${index}`}
+                                        inputMode="numeric"
+                                        value={line.packages}
+                                        onChange={(e) => setLine(index, { packages: e.target.value })}
+                                        required
+                                    />
+                                    <InputError message={lineErrors[`lines.${index}.packages`]} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`total-${index}`}>Total pago (€)</Label>
+                                    <Input
+                                        id={`total-${index}`}
+                                        inputMode="decimal"
+                                        value={line.total_paid}
+                                        onChange={(e) => setLine(index, { total_paid: e.target.value })}
+                                        required
+                                    />
+                                    <InputError message={lineErrors[`lines.${index}.total_paid`]} />
+                                </div>
+
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={data.lines.length === 1}
+                                    onClick={() =>
+                                        setData(
+                                            'lines',
+                                            data.lines.filter((_, i) => i !== index),
+                                        )
+                                    }
+                                >
+                                    Remover
+                                </Button>
+                            </div>
+                        ))}
+
+                        <Button type="button" variant="secondary" onClick={() => setData('lines', [...data.lines, emptyLine])}>
+                            Adicionar linha
+                        </Button>
+                    </section>
+
+                    <div className="flex items-center gap-4">
+                        <Button disabled={processing}>Guardar</Button>
+                        <Button asChild variant="ghost">
+                            <Link href={purchase ? `/compras/${purchase.id}` : '/compras'}>Cancelar</Link>
+                        </Button>
+                    </div>
+                </form>
+            </div>
+        </AppLayout>
+    );
+}

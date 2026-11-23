@@ -49,7 +49,11 @@ export default function FornecedoresIndex({ suppliers }: { suppliers: SupplierRo
                             <tbody>
                                 {suppliers.map((supplier) => (
                                     <tr key={supplier.id} className="border-b last:border-0">
-                                        <td className="px-4 py-2 font-medium">{supplier.name}</td>
+                                        <td className="px-4 py-2 font-medium">
+                                            <Link href={`/fornecedores/${supplier.id}`} className="underline">
+                                                {supplier.name}
+                                            </Link>
+                                        </td>
                                         <td className="px-4 py-2">{supplier.phone}</td>
                                         <td className="px-4 py-2">{supplier.email}</td>
                                         <td className="px-4 py-2">{supplier.nif}</td>

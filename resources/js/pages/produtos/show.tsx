@@ -36,7 +36,23 @@ const typeLabels: Record<MovementRow['type'], string> = {
     reversal: 'Reversão',
 };
 
-export default function ProdutosShow({ product, movements }: { product: ProductSummary; movements: MovementRow[] }) {
+interface CostHistoryRow {
+    id: number;
+    purchase_id: number;
+    date: string;
+    supplier: string;
+    unit_cost: string;
+}
+
+export default function ProdutosShow({
+    product,
+    movements,
+    cost_history,
+}: {
+    product: ProductSummary;
+    movements: MovementRow[];
+    cost_history: CostHistoryRow[];
+}) {
     const { errors: pageErrors } = usePage().props;
     const { data, setData, post, errors, processing, reset } = useForm({
         direction: 'increase',
@@ -116,6 +132,41 @@ export default function ProdutosShow({ product, movements }: { product: ProductS
 
                     <Button disabled={processing}>Registar ajuste</Button>
                 </form>
+
+                <section className="space-y-2">
+                    <h2 className="font-medium">Histórico de custos</h2>
+
+                    {cost_history.length === 0 ? (
+                        <p className="text-sm text-neutral-600">Ainda não há compras confirmadas.</p>
+                    ) : (
+                        <div className="overflow-x-auto rounded-md border">
+                            <table className="w-full text-left text-sm">
+                                <thead className="border-b bg-neutral-50 text-neutral-600">
+                                    <tr>
+                                        <th className="px-4 py-2 font-medium">Data</th>
+                                        <th className="px-4 py-2 font-medium">Fornecedor</th>
+                                        <th className="px-4 py-2 font-medium">Custo por unidade</th>
+                                        <th className="px-4 py-2" />
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {cost_history.map((entry) => (
+                                        <tr key={entry.id} className="border-b last:border-0">
+                                            <td className="px-4 py-2">{entry.date}</td>
+                                            <td className="px-4 py-2">{entry.supplier}</td>
+                                            <td className="px-4 py-2">{entry.unit_cost}</td>
+                                            <td className="px-4 py-2 text-right">
+                                                <Button asChild variant="ghost" size="sm">
+                                                    <Link href={`/compras/${entry.purchase_id}`}>Ver compra</Link>
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
 
                 <section className="space-y-2">
                     <h2 className="font-medium">Movimentos de stock</h2>

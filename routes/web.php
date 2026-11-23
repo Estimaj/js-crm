@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\FornecedoresController;
 use App\Http\Controllers\ProdutosController;
@@ -24,8 +25,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('produtos/{produto}/movimentos/{movimento}/reverter', [StockMovementsController::class, 'reverse'])->name('produtos.movimentos.reverse');
 
     Route::resource('fornecedores', FornecedoresController::class)
-        ->parameters(['fornecedores' => 'fornecedor'])
-        ->except('show');
+        ->parameters(['fornecedores' => 'fornecedor']);
+
+    Route::resource('compras', ComprasController::class)
+        ->parameters(['compras' => 'compra']);
+    Route::post('compras/{compra}/confirmar', [ComprasController::class, 'confirm'])->name('compras.confirm');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');
