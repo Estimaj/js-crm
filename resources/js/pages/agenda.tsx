@@ -1,9 +1,11 @@
 import AppointmentDialog, { AppointmentItem, ClientOption, ServiceOption } from '@/components/agenda/appointment-dialog';
 import TimeBlockDialog, { TimeBlockItem } from '@/components/agenda/time-block-dialog';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Agenda', href: '/agenda' }];
@@ -16,14 +18,71 @@ const SLOT_KEY = 'agenda.slot-minutes';
 
 const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
 
-// Pending has the stronger colour; Confirmed and Completed are lighter; closed ones are muted.
+// v0's calendar-event colours: cream cards with a coloured left edge. Text is darkened where v0's own falls below AA contrast.
 const STATUS_CLASSES: Record<string, string> = {
-    pending: 'border-pink-700 bg-pink-500 text-white',
-    confirmed: 'border-pink-300 bg-pink-100 text-pink-950',
-    completed: 'border-emerald-300 bg-emerald-100 text-emerald-950',
-    cancelled: 'border-neutral-300 bg-neutral-100 text-neutral-500 line-through',
-    no_show: 'border-neutral-300 bg-neutral-100 text-neutral-500 line-through',
+    pending: 'border-[#b7842a] bg-[#f3dfb0] text-[#5c3f12] shadow-[inset_0_0_0_1px_#dcae5e]',
+    confirmed: 'border-[#a08268] bg-[#f4eee8] text-[#72573f]',
+    completed: 'border-[#899b7f] bg-[#eff3eb] text-[#4f6b4e]',
+    cancelled: 'border-[#b3aaa2] bg-[#f5f3f1] text-[#5f564f] line-through',
+    no_show: 'border-[#b3aaa2] bg-[#f5f3f1] text-[#5f564f] line-through',
 };
+
+const STATUS_LABELS: Record<string, string> = {
+    pending: 'Pendente',
+    confirmed: 'Confirmada',
+    completed: 'Realizada',
+    cancelled: 'Cancelada',
+    no_show: 'Faltou',
+};
+
+const LEGEND = [
+    { label: 'Pendente', dot: 'bg-[#b7842a]' },
+    { label: 'Confirmada', dot: 'bg-[#a08268]' },
+    { label: 'Realizada', dot: 'bg-[#899b7f]' },
+    { label: 'Cancelada / Faltou', dot: 'bg-[#b3aaa2]' },
+];
+
+const STRIPES = '[background-image:repeating-linear-gradient(135deg,#f6f3f0_0_6px,#ebe6e0_6px_12px)]';
+
+function duration(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+
+    if (hours === 0) {
+        return `${rest}min`;
+    }
+
+    return rest === 0 ? `${hours}h` : `${hours}h ${rest}min`;
+}
+
+function longDate(date: string): string {
+    const text = new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(`${date}T00:00:00Z`),
+    );
+
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// "16 — 22 nov. 2026", or with both months (and years) when the week spans them.
+function weekRange(first: string, last: string): string {
+    const part = (date: string, options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat('pt-PT', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+    const [firstYear, firstMonth] = first.split('-');
+    const [lastYear, lastMonth] = last.split('-');
+
+    if (firstYear !== lastYear) {
+        return `${part(first, { day: 'numeric', month: 'short', year: 'numeric' })} — ${part(last, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    }
+
+    if (firstMonth !== lastMonth) {
+        return `${part(first, { day: 'numeric', month: 'short' })} — ${part(last, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    }
+
+    return `${part(first, { day: 'numeric' })} — ${part(last, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+const segment = (active: boolean) =>
+    `rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'bg-[#eee8e2] text-[#644d3d]' : 'text-muted-foreground hover:bg-[#f7f4f0]'}`;
 
 function readSlot(): number {
     try {
@@ -111,52 +170,67 @@ export default function Agenda({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Agenda" />
 
-            <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h1 className="text-xl font-semibold">Agenda</h1>
-                    <div className="flex gap-2">
-                        <Button variant="outline" onClick={() => setDialog({ type: 'block', date: view === 'day' ? date : today, time: '09:00' })}>
-                            Novo bloqueio
+            <div>
+                <PageHeader label="Marcações e disponibilidade" title="Agenda" subtitle={longDate(date)}>
+                    <Button onClick={() => setDialog({ type: 'book', date: view === 'day' ? date : today, time: '09:00' })}>
+                        <Plus /> Nova marcação
+                    </Button>
+                </PageHeader>
+
+                <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="icon" onClick={() => go({ date: shiftDate(date, -step) })} aria-label="Anterior">
+                            <ChevronLeft />
                         </Button>
-                        <Button onClick={() => setDialog({ type: 'book', date: view === 'day' ? date : today, time: '09:00' })}>Nova marcação</Button>
+                        <Button variant="outline" onClick={() => go({ date: today })}>
+                            Hoje
+                        </Button>
+                        <Button variant="outline" size="icon" onClick={() => go({ date: shiftDate(date, step) })} aria-label="Seguinte">
+                            <ChevronRight />
+                        </Button>
+                        <span className="ml-2 text-sm font-semibold">
+                            {view === 'week' ? weekRange(days[0], days[days.length - 1]) : longDate(date)}
+                        </span>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2">
+                        <div className="bg-card flex gap-1 rounded-lg border p-1" role="group" aria-label="Vista">
+                            {(['day', 'week'] as const).map((option) => (
+                                <button
+                                    key={option}
+                                    type="button"
+                                    aria-pressed={view === option}
+                                    className={segment(view === option)}
+                                    onClick={() => go({ view: option })}
+                                >
+                                    {option === 'day' ? 'Dia' : 'Semana'}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="flex gap-1" role="group" aria-label="Intervalo">
+                            {SLOT_SIZES.map((minutes) => (
+                                <button
+                                    key={minutes}
+                                    type="button"
+                                    aria-pressed={slot === minutes}
+                                    className={segment(slot === minutes)}
+                                    onClick={() => chooseSlot(minutes)}
+                                >
+                                    {minutes === 60 ? '1 h' : `${minutes} min`}
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    <Button variant="outline" size="sm" onClick={() => go({ date: shiftDate(date, -step) })} aria-label="Anterior">
-                        ←
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => go({ date: today })}>
-                        Hoje
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => go({ date: shiftDate(date, step) })} aria-label="Seguinte">
-                        →
-                    </Button>
-
-                    <div className="flex gap-1" role="group" aria-label="Vista">
-                        {(['day', 'week'] as const).map((option) => (
-                            <Button key={option} size="sm" variant={view === option ? 'default' : 'outline'} onClick={() => go({ view: option })}>
-                                {option === 'day' ? 'Dia' : 'Semana'}
-                            </Button>
-                        ))}
-                    </div>
-
-                    <div className="flex gap-1" role="group" aria-label="Intervalo">
-                        {SLOT_SIZES.map((minutes) => (
-                            <Button key={minutes} size="sm" variant={slot === minutes ? 'default' : 'outline'} onClick={() => chooseSlot(minutes)}>
-                                {minutes} min
-                            </Button>
-                        ))}
-                    </div>
-                </div>
-
-                <div className="overflow-x-auto rounded-md border">
+                <div className="bg-card overflow-x-auto rounded-xl border border-[#ece7e1] shadow-[0_2px_6px_rgba(55,35,21,0.02)]">
                     <div className="grid min-w-[640px]" style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` }}>
-                        <div className="bg-background sticky top-0 border-b" />
+                        <div className="border-b" />
                         {days.map((day) => (
                             <div
                                 key={day}
-                                className={`border-b border-l p-2 text-center text-sm font-medium capitalize ${day === today ? 'bg-pink-50' : ''}`}
+                                className={`border-b border-l p-2 text-center text-sm font-medium capitalize ${day === today ? 'border-b-primary bg-mocha-soft text-primary border-b-2 font-bold' : ''}`}
                             >
                                 {dayLabel(day)}
                             </div>
@@ -166,7 +240,7 @@ export default function Agenda({
                             {hours.map((hour) => (
                                 <div
                                     key={hour}
-                                    className="absolute right-1 -translate-y-2 text-xs text-neutral-500"
+                                    className="text-muted-foreground absolute right-1 -translate-y-2 text-xs"
                                     style={{ top: (hour - FIRST_HOUR) * 60 * PX_PER_MINUTE }}
                                 >
                                     {hour === FIRST_HOUR ? '' : clock(hour * 60)}
@@ -184,7 +258,7 @@ export default function Agenda({
                                             key={minutes}
                                             type="button"
                                             aria-label={`Marcar ${dayLabel(day)} às ${clock(minutes)}`}
-                                            className={`block w-full border-t hover:bg-neutral-100 ${minutes % 60 === 0 ? 'border-neutral-300' : 'border-neutral-100'}`}
+                                            className={`block w-full border-t hover:bg-[#f7f4f0] ${minutes % 60 === 0 ? 'border-[#e3ddd6]' : 'border-[#f1ede8]'}`}
                                             style={{ height: slot * PX_PER_MINUTE }}
                                             onClick={() => setDialog({ type: 'book', date: day, time: clock(minutes) })}
                                         />
@@ -199,7 +273,7 @@ export default function Agenda({
                                             type="button"
                                             aria-label={`Bloqueio de horário${block.reason ? `: ${block.reason}` : ''}`}
                                             onClick={() => setDialog({ type: 'block-view', id: block.id, date: block.date })}
-                                            className="absolute inset-x-0 overflow-hidden border-y border-dashed border-neutral-400 bg-neutral-200/90 [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgba(0,0,0,0.07)_6px_12px)] px-1 py-0.5 text-left text-xs text-neutral-700"
+                                            className={`absolute inset-x-0 overflow-hidden border-l-2 border-[#a79a8e] px-1.5 py-1 text-left text-xs text-[#5f5349] ${STRIPES}`}
                                             style={{
                                                 top: Math.max(0, block.start - FIRST_HOUR * 60) * PX_PER_MINUTE,
                                                 height:
@@ -222,7 +296,7 @@ export default function Agenda({
                                             key={appointment.id}
                                             type="button"
                                             onClick={() => setDialog({ type: 'view', id: appointment.id })}
-                                            className={`absolute overflow-hidden rounded border-l-4 px-1 py-0.5 text-left text-xs shadow-sm ${STATUS_CLASSES[appointment.status] ?? ''}`}
+                                            className={`absolute overflow-hidden rounded-[4px] border-l-[3px] px-1.5 py-1 text-left text-xs leading-snug ${STATUS_CLASSES[appointment.status] ?? ''}`}
                                             style={{
                                                 top: (appointment.start - FIRST_HOUR * 60) * PX_PER_MINUTE,
                                                 height: appointment.duration_minutes * PX_PER_MINUTE,
@@ -230,15 +304,38 @@ export default function Agenda({
                                                 width: `${100 / appointment.lanes}%`,
                                             }}
                                         >
-                                            <span className="block font-medium">{appointment.client_name}</span>
-                                            <span className="block">
-                                                {appointment.time} · {appointment.service_name}
+                                            <span className="block truncate font-bold">
+                                                {appointment.time} · {appointment.client_name}
+                                            </span>
+                                            <span className="block truncate">{appointment.service_name}</span>
+                                            <span className="block truncate opacity-80">
+                                                {STATUS_LABELS[appointment.status] ?? appointment.status} · {duration(appointment.duration_minutes)}
                                             </span>
                                         </button>
                                     ))}
                             </div>
                         ))}
                     </div>
+                </div>
+
+                <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                    {LEGEND.map((item) => (
+                        <span key={item.label} className="flex items-center gap-1.5">
+                            <span className={`size-2 rounded-full ${item.dot}`} />
+                            {item.label}
+                        </span>
+                    ))}
+                    <span className="flex items-center gap-1.5">
+                        <span className={`size-2 rounded-full border border-[#a79a8e] ${STRIPES}`} />
+                        Bloqueio
+                    </span>
+                    <Button
+                        variant="outline"
+                        className="ml-auto"
+                        onClick={() => setDialog({ type: 'block', date: view === 'day' ? date : today, time: '09:00' })}
+                    >
+                        Bloquear horário
+                    </Button>
                 </div>
             </div>
 
