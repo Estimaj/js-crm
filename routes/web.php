@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DefinicoesController;
+use App\Http\Controllers\FornecedoresController;
 use App\Http\Controllers\ProdutosController;
 use App\Http\Controllers\StockMovementsController;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('produtos/{produto}', [ProdutosController::class, 'show'])->name('produtos.show');
     Route::post('produtos/{produto}/movimentos', [StockMovementsController::class, 'store'])->name('produtos.movimentos.store');
     Route::post('produtos/{produto}/movimentos/{movimento}/reverter', [StockMovementsController::class, 'reverse'])->name('produtos.movimentos.reverse');
+
+    Route::resource('fornecedores', FornecedoresController::class)
+        ->parameters(['fornecedores' => 'fornecedor'])
+        ->except('show');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');
