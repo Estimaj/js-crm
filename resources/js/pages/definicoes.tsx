@@ -1,8 +1,9 @@
-import HeadingSmall from '@/components/heading-small';
+import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
+import { PageHeader } from '@/components/page-header';
+import { Panel } from '@/components/panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Transition } from '@headlessui/react';
@@ -31,42 +32,39 @@ export default function Definicoes({ hourly_rate }: { hourly_rate: string }) {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Definições" />
 
-            <div className="max-w-xl space-y-6">
-                <HeadingSmall
-                    title="Custo por hora"
-                    description="O custo de mão de obra do salão por hora, usado no custo dos serviços e copiado para cada nova marcação."
-                />
+            <PageHeader label="Preferências do salão" title="Definições" subtitle="Personalize o funcionamento do seu espaço.">
+                <Transition
+                    show={recentlySuccessful}
+                    enter="transition ease-in-out"
+                    enterFrom="opacity-0"
+                    leave="transition ease-in-out"
+                    leaveTo="opacity-0"
+                >
+                    <p className="text-muted-foreground text-sm">Guardado</p>
+                </Transition>
+                <Button type="submit" form="definicoes-form" disabled={processing}>
+                    Guardar alterações
+                </Button>
+            </PageHeader>
 
-                <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="hourly_rate">Custo por hora (€)</Label>
+            <form id="definicoes-form" onSubmit={submit} className="max-w-xl">
+                <Panel
+                    title="Custos"
+                    subtitle="O custo de mão de obra do salão por hora, usado no custo dos serviços e copiado para cada nova marcação."
+                >
+                    <FormField label="Custo por hora (€)" htmlFor="hourly_rate">
                         <Input
                             id="hourly_rate"
                             inputMode="decimal"
-                            className="mt-1 block w-full"
                             value={data.hourly_rate}
                             onChange={(e) => setData('hourly_rate', e.target.value)}
                             required
                             placeholder="0,00"
                         />
                         <InputError message={errors.hourly_rate} />
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                        <Button disabled={processing}>Guardar</Button>
-
-                        <Transition
-                            show={recentlySuccessful}
-                            enter="transition ease-in-out"
-                            enterFrom="opacity-0"
-                            leave="transition ease-in-out"
-                            leaveTo="opacity-0"
-                        >
-                            <p className="text-sm text-neutral-600">Guardado</p>
-                        </Transition>
-                    </div>
-                </form>
-            </div>
+                    </FormField>
+                </Panel>
+            </form>
         </AppLayout>
     );
 }

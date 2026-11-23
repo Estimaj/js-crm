@@ -1,4 +1,7 @@
+import { PageHeader } from '@/components/page-header';
+import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
@@ -24,54 +27,56 @@ export default function FornecedoresIndex({ suppliers }: { suppliers: SupplierRo
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Fornecedores" />
 
-            <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h1 className="text-xl font-semibold">Fornecedores</h1>
-                    <Button asChild>
-                        <Link href="/fornecedores/create">Novo fornecedor</Link>
-                    </Button>
-                </div>
+            <PageHeader label="Parceiros do salão" title="Fornecedores" subtitle="Mantenha os contactos e compras organizados.">
+                <Button asChild>
+                    <Link href="/fornecedores/create">Novo fornecedor</Link>
+                </Button>
+            </PageHeader>
 
+            <TableCard>
                 {suppliers.length === 0 ? (
-                    <p className="text-sm text-neutral-600">Ainda não há fornecedores.</p>
+                    <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há fornecedores.</p>
                 ) : (
-                    <div className="overflow-x-auto rounded-md border">
-                        <table className="w-full text-left text-sm">
-                            <thead className="border-b bg-neutral-50 text-neutral-600">
-                                <tr>
-                                    <th className="px-4 py-2 font-medium">Nome</th>
-                                    <th className="px-4 py-2 font-medium">Telefone</th>
-                                    <th className="px-4 py-2 font-medium">Email</th>
-                                    <th className="px-4 py-2 font-medium">NIF</th>
-                                    <th className="px-4 py-2" />
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {suppliers.map((supplier) => (
-                                    <tr key={supplier.id} className="border-b last:border-0">
-                                        <td className="px-4 py-2 font-medium">
-                                            <Link href={`/fornecedores/${supplier.id}`} className="underline">
-                                                {supplier.name}
-                                            </Link>
-                                        </td>
-                                        <td className="px-4 py-2">{supplier.phone}</td>
-                                        <td className="px-4 py-2">{supplier.email}</td>
-                                        <td className="px-4 py-2">{supplier.nif}</td>
-                                        <td className="px-4 py-2 text-right">
-                                            <Button asChild variant="ghost" size="sm">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>Telefone</th>
+                                <th>Email</th>
+                                <th>NIF</th>
+                                <th>
+                                    <span className="sr-only">Ações</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {suppliers.map((supplier) => (
+                                <tr key={supplier.id}>
+                                    <td>
+                                        <Link href={`/fornecedores/${supplier.id}`}>
+                                            <strong>{supplier.name}</strong>
+                                        </Link>
+                                    </td>
+                                    <td>{supplier.phone ?? '—'}</td>
+                                    <td>{supplier.email ?? '—'}</td>
+                                    <td>{supplier.nif ?? '—'}</td>
+                                    <td className="text-right">
+                                        <RowMenu label={`Ações de ${supplier.name}`}>
+                                            <DropdownMenuItem asChild>
+                                                <Link href={`/fornecedores/${supplier.id}`}>Ver</Link>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem asChild>
                                                 <Link href={`/fornecedores/${supplier.id}/edit`}>Editar</Link>
-                                            </Button>
-                                            <Button variant="ghost" size="sm" onClick={() => archive(supplier)}>
-                                                Arquivar
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => archive(supplier)}>Arquivar</DropdownMenuItem>
+                                        </RowMenu>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 )}
-            </div>
+            </TableCard>
         </AppLayout>
     );
 }

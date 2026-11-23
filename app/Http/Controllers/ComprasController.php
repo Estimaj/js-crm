@@ -8,6 +8,7 @@ use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Models\Supplier;
 use App\Stock\PurchaseDesk;
+use App\Stock\StockSummary;
 use App\Support\Format;
 use App\Support\QuantityUnit;
 use Illuminate\Http\RedirectResponse;
@@ -18,6 +19,8 @@ use Inertia\Response;
 
 class ComprasController extends Controller
 {
+    private const PER_PAGE = 15;
+
     public function __construct(private readonly PurchaseDesk $desk) {}
 
     /**
@@ -37,8 +40,9 @@ class ComprasController extends Controller
             ->orderByRaw("status = 'under_review' desc")
             ->orderByDesc('purchase_date')
             ->orderByDesc('id')
-            ->get()
-            ->map(fn (Purchase $purchase) => [
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(fn (Purchase $purchase) => [
                 'id' => $purchase->id,
                 'date' => Format::date($purchase->purchase_date),
                 'supplier' => $purchase->supplier->name,
@@ -51,6 +55,7 @@ class ComprasController extends Controller
             'purchases' => $purchases,
             'status' => $status,
             'under_review_count' => Purchase::query()->where('status', Purchase::UNDER_REVIEW)->count(),
+            'summary' => StockSummary::get(),
         ]);
     }
 

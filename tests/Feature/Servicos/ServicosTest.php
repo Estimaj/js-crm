@@ -91,11 +91,11 @@ class ServicosTest extends TestCase
                 ->component('servicos/index')
                 ->has('services', 1)
                 ->where('services.0.name', 'Cor')
-                // 3 € of Products + 1,5 h × 12 € = 21 €; margin 40 − 21 = 19 €.
+                ->where('services.0.duration', '1h 30min')
+                // 3 € of Products + 1,5 h × 12 € = 21 €; margin 40 − 21 = 19 €, 47,5% of the price.
                 ->where('services.0.cost', "21,00\u{00A0}€")
-                ->where('services.0.margin', "19,00\u{00A0}€")
-                ->where('services.0.price', "40,00\u{00A0}€")
-                ->where('services.0.negative_margin', false));
+                ->where('services.0.margin_percent', 48)
+                ->where('services.0.price', "40,00\u{00A0}€"));
     }
 
     public function test_a_service_costing_more_than_its_price_has_a_negative_margin(): void
@@ -106,8 +106,17 @@ class ServicosTest extends TestCase
         $this->actingAs($this->user)
             ->get('/servicos')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('services.0.margin', "-20,00\u{00A0}€")
-                ->where('services.0.negative_margin', true));
+                // Cost 30 €, price 10 €: a margin of −20 € is −200% of the price.
+                ->where('services.0.margin_percent', -200));
+    }
+
+    public function test_a_free_service_has_no_margin_percentage(): void
+    {
+        Service::factory()->create(['price' => 0]);
+
+        $this->actingAs($this->user)
+            ->get('/servicos')
+            ->assertInertia(fn (Assert $page) => $page->where('services.0.margin_percent', null));
     }
 
     public function test_cost_and_margin_are_calculated_not_stored(): void

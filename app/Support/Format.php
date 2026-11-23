@@ -27,6 +27,21 @@ final class Format
     }
 
     /**
+     * A duration in minutes: 45min, 1h and 1h 15min.
+     */
+    public static function duration(int $minutes): string
+    {
+        $hours = intdiv($minutes, 60);
+        $rest = $minutes % 60;
+
+        return match (true) {
+            $hours === 0 => $rest.'min',
+            $rest === 0 => $hours.'h',
+            default => $hours.'h '.$rest.'min',
+        };
+    }
+
+    /**
      * A quantity in thousandths of its base unit, shown in the largest readable
      * unit: 1_500_000 g is 1,5 kg and 6_000 ml is 6 ml.
      */

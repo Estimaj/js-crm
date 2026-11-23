@@ -1,11 +1,10 @@
-import HeadingSmall from '@/components/heading-small';
+import { FormActions, FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/page-header';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 interface SupplierValues {
@@ -44,42 +43,33 @@ export default function FornecedoresForm({ supplier }: { supplier: SupplierValue
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-xl space-y-6">
-                <HeadingSmall title={title} description="Só o nome é obrigatório." />
+            <PageHeader label="Parceiros do salão" title={title} subtitle="Só o nome é obrigatório." />
 
-                <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="name">Nome</Label>
+            <FormCard className="max-w-xl">
+                <form onSubmit={submit} className="space-y-5">
+                    <FormField label="Nome" htmlFor="name">
                         <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                         <InputError message={errors.name} />
-                    </div>
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="phone">Telefone</Label>
+                    <FormField label="Telefone" htmlFor="phone">
                         <Input id="phone" type="tel" value={data.phone} onChange={(e) => setData('phone', e.target.value)} />
                         <InputError message={errors.phone} />
-                    </div>
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">Email</Label>
+                    <FormField label="Email" htmlFor="email">
                         <Input id="email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} />
                         <InputError message={errors.email} />
-                    </div>
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="nif">NIF</Label>
+                    <FormField label="NIF" htmlFor="nif">
                         <Input id="nif" inputMode="numeric" value={data.nif} onChange={(e) => setData('nif', e.target.value)} />
                         <InputError message={errors.nif} />
-                    </div>
+                    </FormField>
 
-                    <div className="flex items-center gap-4">
-                        <Button disabled={processing}>Guardar</Button>
-                        <Button asChild variant="ghost">
-                            <Link href="/fornecedores">Cancelar</Link>
-                        </Button>
-                    </div>
+                    <FormActions processing={processing} cancelHref="/fornecedores" />
                 </form>
-            </div>
+            </FormCard>
         </AppLayout>
     );
 }

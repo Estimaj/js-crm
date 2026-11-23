@@ -1,11 +1,12 @@
-import HeadingSmall from '@/components/heading-small';
+import { FormActions, FormCard } from '@/components/form-card';
 import InputError from '@/components/input-error';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 type LineValues = {
@@ -22,6 +23,7 @@ interface PurchaseValues {
 }
 
 const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
+const labelClass = 'text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase';
 
 export default function ComprasForm({
     purchase,
@@ -72,13 +74,19 @@ export default function ComprasForm({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
 
-            <div className="max-w-3xl space-y-6">
-                <HeadingSmall title={title} description="A compra fica em revisão até ser confirmada; só então os produtos entram em stock." />
+            <PageHeader
+                label="Inventário e consumíveis"
+                title={title}
+                subtitle="A compra fica em revisão até ser confirmada; só então os produtos entram em stock."
+            />
 
+            <FormCard className="max-w-3xl">
                 <form onSubmit={submit} className="space-y-6">
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid gap-2">
-                            <Label htmlFor="supplier_id">Fornecedor</Label>
+                            <Label className={labelClass} htmlFor="supplier_id">
+                                Fornecedor
+                            </Label>
                             <select
                                 id="supplier_id"
                                 value={data.supplier_id}
@@ -99,7 +107,9 @@ export default function ComprasForm({
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor="purchase_date">Data</Label>
+                            <Label className={labelClass} htmlFor="purchase_date">
+                                Data
+                            </Label>
                             <Input
                                 id="purchase_date"
                                 type="date"
@@ -118,7 +128,9 @@ export default function ComprasForm({
                         {data.lines.map((line, index) => (
                             <div key={index} className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
                                 <div className="grid gap-2">
-                                    <Label htmlFor={`product-${index}`}>Produto</Label>
+                                    <Label className={labelClass} htmlFor={`product-${index}`}>
+                                        Produto
+                                    </Label>
                                     <select
                                         id={`product-${index}`}
                                         value={line.product_id}
@@ -139,7 +151,9 @@ export default function ComprasForm({
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor={`packages-${index}`}>Embalagens recebidas</Label>
+                                    <Label className={labelClass} htmlFor={`packages-${index}`}>
+                                        Embalagens recebidas
+                                    </Label>
                                     <Input
                                         id={`packages-${index}`}
                                         inputMode="numeric"
@@ -151,7 +165,9 @@ export default function ComprasForm({
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor={`total-${index}`}>Total pago (€)</Label>
+                                    <Label className={labelClass} htmlFor={`total-${index}`}>
+                                        Total pago (€)
+                                    </Label>
                                     <Input
                                         id={`total-${index}`}
                                         inputMode="decimal"
@@ -184,14 +200,9 @@ export default function ComprasForm({
                         </Button>
                     </section>
 
-                    <div className="flex items-center gap-4">
-                        <Button disabled={processing}>Guardar</Button>
-                        <Button asChild variant="ghost">
-                            <Link href={purchase ? `/compras/${purchase.id}` : '/compras'}>Cancelar</Link>
-                        </Button>
-                    </div>
+                    <FormActions processing={processing} cancelHref={purchase ? `/compras/${purchase.id}` : '/compras'} />
                 </form>
-            </div>
+            </FormCard>
         </AppLayout>
     );
 }

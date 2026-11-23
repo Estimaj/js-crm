@@ -1,5 +1,9 @@
-import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/page-header';
+import { Panel } from '@/components/panel';
+import { StatusPill } from '@/components/status-pill';
+import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
@@ -29,65 +33,60 @@ export default function FornecedoresShow({ supplier, purchases }: { supplier: Su
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={supplier.name} />
 
-            <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-xl font-semibold">{supplier.name}</h1>
-                        <p className="text-sm text-neutral-600">
-                            {[supplier.phone, supplier.email, supplier.nif && `NIF ${supplier.nif}`].filter(Boolean).join(' · ')}
-                        </p>
-                    </div>
-                    <div className="flex gap-2">
-                        <Button asChild variant="secondary">
-                            <Link href={`/fornecedores/${supplier.id}/edit`}>Editar</Link>
-                        </Button>
-                        <Button asChild>
-                            <Link href={`/compras/create?fornecedor=${supplier.id}`}>Nova compra</Link>
-                        </Button>
-                    </div>
-                </div>
+            <PageHeader
+                label="Parceiros do salão"
+                title={supplier.name}
+                subtitle={[supplier.phone, supplier.email, supplier.nif && `NIF ${supplier.nif}`].filter(Boolean).join(' · ') || undefined}
+            >
+                <Button asChild variant="outline">
+                    <Link href={`/fornecedores/${supplier.id}/edit`}>Editar</Link>
+                </Button>
+                <Button asChild>
+                    <Link href={`/compras/create?fornecedor=${supplier.id}`}>Nova compra</Link>
+                </Button>
+            </PageHeader>
 
-                <section className="space-y-2">
-                    <h2 className="font-medium">Compras</h2>
-
-                    {purchases.length === 0 ? (
-                        <p className="text-sm text-neutral-600">Ainda não há compras a este fornecedor.</p>
-                    ) : (
-                        <div className="overflow-x-auto rounded-md border">
-                            <table className="w-full text-left text-sm">
-                                <thead className="border-b bg-neutral-50 text-neutral-600">
-                                    <tr>
-                                        <th className="px-4 py-2 font-medium">Data</th>
-                                        <th className="px-4 py-2 font-medium">Total</th>
-                                        <th className="px-4 py-2 font-medium">Estado</th>
-                                        <th className="px-4 py-2" />
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {purchases.map((purchase) => (
-                                        <tr key={purchase.id} className="border-b last:border-0">
-                                            <td className="px-4 py-2">{purchase.date}</td>
-                                            <td className="px-4 py-2">{purchase.total}</td>
-                                            <td className="px-4 py-2">
-                                                {purchase.status === 'under_review' ? (
-                                                    <Badge variant="destructive">Em revisão</Badge>
-                                                ) : (
-                                                    <Badge variant="secondary">Confirmada</Badge>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-2 text-right">
-                                                <Button asChild variant="ghost" size="sm">
+            {purchases.length === 0 ? (
+                <Panel title="Compras">
+                    <p className="text-muted-foreground text-sm">Ainda não há compras a este fornecedor.</p>
+                </Panel>
+            ) : (
+                <>
+                    <h2 className="mb-2 text-sm font-semibold text-[#473a31]">Compras</h2>
+                    <TableCard>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Total</th>
+                                    <th>Estado</th>
+                                    <th>
+                                        <span className="sr-only">Ações</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {purchases.map((purchase) => (
+                                    <tr key={purchase.id}>
+                                        <td>{purchase.date}</td>
+                                        <td>{purchase.total}</td>
+                                        <td>
+                                            <StatusPill status={purchase.status === 'under_review' ? 'under_review' : 'confirmed'} />
+                                        </td>
+                                        <td className="text-right">
+                                            <RowMenu label={`Ações da compra de ${purchase.date}`}>
+                                                <DropdownMenuItem asChild>
                                                     <Link href={`/compras/${purchase.id}`}>Ver</Link>
-                                                </Button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </section>
-            </div>
+                                                </DropdownMenuItem>
+                                            </RowMenu>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </TableCard>
+                </>
+            )}
         </AppLayout>
     );
 }

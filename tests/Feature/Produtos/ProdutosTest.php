@@ -208,12 +208,12 @@ class ProdutosTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('produtos/index')
-                ->has('products', 1)
-                ->where('products.0.name', 'Coloração')
-                ->where('products.0.cost_per_unit', "0,10\u{00A0}€/ml")
-                ->where('products.0.stock', "75\u{00A0}ml")
-                ->where('products.0.minimum_quantity', "10\u{00A0}ml")
-                ->where('products.0.low_stock', false)
+                ->has('products.data', 1)
+                ->where('products.data.0.name', 'Coloração')
+                ->where('products.data.0.cost_per_unit', "0,10\u{00A0}€/ml")
+                ->where('products.data.0.stock', "75\u{00A0}ml")
+                ->where('products.data.0.minimum_quantity', "10\u{00A0}ml")
+                ->where('products.data.0.low_stock', false)
             );
     }
 
@@ -224,7 +224,7 @@ class ProdutosTest extends TestCase
         $this->actingAs($this->user)
             ->get('/produtos')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('products.0.stock', "0\u{00A0}g")
+                ->where('products.data.0.stock', "0\u{00A0}g")
             );
     }
 
@@ -240,7 +240,7 @@ class ProdutosTest extends TestCase
         $this->actingAs($this->user)
             ->get('/produtos')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('products', fn ($products) => collect($products)->pluck('low_stock', 'name')->all() == [
+                ->where('products.data', fn ($products) => collect($products)->pluck('low_stock', 'name')->all() == [
                     'Baixo' => true,
                     'Sem mínimo' => false,
                     'Sem movimentos' => true,
@@ -257,8 +257,8 @@ class ProdutosTest extends TestCase
         $this->actingAs($this->user)
             ->get('/produtos')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('products.0.name', 'Amoníaco')
-                ->where('products.1.name', 'Zinco')
+                ->where('products.data.0.name', 'Amoníaco')
+                ->where('products.data.1.name', 'Zinco')
             );
     }
 
@@ -272,8 +272,8 @@ class ProdutosTest extends TestCase
             ->get('/produtos?search=champ')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('search', 'champ')
-                ->has('products', 1)
-                ->where('products.0.name', 'Champô hidratante')
+                ->has('products.data', 1)
+                ->where('products.data.0.name', 'Champô hidratante')
             );
     }
 
@@ -285,8 +285,8 @@ class ProdutosTest extends TestCase
         $this->actingAs($this->user)
             ->get('/produtos?search=%25')
             ->assertInertia(fn (Assert $page) => $page
-                ->has('products', 1)
-                ->where('products.0.name', 'Desconto 100%')
+                ->has('products.data', 1)
+                ->where('products.data.0.name', 'Desconto 100%')
             );
     }
 
@@ -299,7 +299,7 @@ class ProdutosTest extends TestCase
             ->delete('/produtos/'.$product->id)
             ->assertRedirect('/produtos');
 
-        $this->get('/produtos')->assertInertia(fn (Assert $page) => $page->has('products', 0));
+        $this->get('/produtos')->assertInertia(fn (Assert $page) => $page->has('products.data', 0));
         $this->assertSoftDeleted($product);
         $this->assertSame(1, StockMovement::query()->where('product_id', $product->id)->count());
     }

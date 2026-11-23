@@ -11,15 +11,17 @@ import { type ReactNode } from 'react';
 interface TableCardProps {
     search?: { value: string; onChange: (value: string) => void; placeholder?: string };
     sort?: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[] };
+    /** Extra controls in the toolbar, such as filter links. */
+    toolbar?: ReactNode;
     paginator?: Paginator<unknown>;
     children: ReactNode;
 }
 
 /** A white card around a table: toolbar (search and sort), uppercase headers, rows, and page numbers. */
-export function TableCard({ search, sort, paginator, children }: TableCardProps) {
+export function TableCard({ search, sort, toolbar, paginator, children }: TableCardProps) {
     return (
         <div className="bg-card overflow-hidden rounded-[10px] border border-[#ece7e1] shadow-[0_2px_6px_rgba(55,35,21,0.02)]">
-            {(search || sort) && (
+            {(search || sort || toolbar) && (
                 <div className="flex flex-wrap items-center gap-2 p-3">
                     {search && (
                         <div className="relative w-full md:w-[300px]">
@@ -34,6 +36,7 @@ export function TableCard({ search, sort, paginator, children }: TableCardProps)
                             />
                         </div>
                     )}
+                    {toolbar}
                     {sort && (
                         <Select value={sort.value} onValueChange={sort.onChange}>
                             <SelectTrigger aria-label="Ordenar" className="w-[180px] md:ml-auto">

@@ -224,15 +224,15 @@ class ComprasTest extends TestCase
         $this->actingAs($this->user)->get('/compras')->assertInertia(fn (Assert $page) => $page
             ->component('compras/index')
             ->where('under_review_count', 1)
-            ->where('purchases.0.id', $review->id)
-            ->where('purchases.0.status', 'under_review')
-            ->where('purchases.1.id', $confirmed->id)
-            ->where('purchases.1.supplier', 'Beleza SA')
-            ->where('purchases.1.total', "18,00\u{00A0}€"));
+            ->where('purchases.data.0.id', $review->id)
+            ->where('purchases.data.0.status', 'under_review')
+            ->where('purchases.data.1.id', $confirmed->id)
+            ->where('purchases.data.1.supplier', 'Beleza SA')
+            ->where('purchases.data.1.total', "18,00\u{00A0}€"));
 
         $this->actingAs($this->user)->get('/compras?estado=under_review')->assertInertia(fn (Assert $page) => $page
-            ->has('purchases', 1)
-            ->where('purchases.0.id', $review->id));
+            ->has('purchases.data', 1)
+            ->where('purchases.data.0.id', $review->id));
     }
 
     public function test_the_product_page_shows_its_cost_history(): void
@@ -259,5 +259,84 @@ class ComprasTest extends TestCase
             ->has('purchases', 1)
             ->where('purchases.0.id', $purchase->id)
             ->where('purchases.0.status', 'confirmed'));
+    }
+
+    public function test_the_stock_summary_counts_only_confirmed_purchases_this_month(): void
+    {
+        $this->travelTo('2026-11-23 10:00:00');
+        $this->confirmed(); // 18 €, 20/11/2026
+        $this->underReview(); // not confirmed
+        $lastMonth = $this->confirmed();
+        $lastMonth->update(['purchase_date' => '2026-10-31']);
+        $nextMonth = $this->confirmed();
+        $nextMonth->update(['purchase_date' => '2026-12-01']);
+        $deleted = $this->confirmed();
+        $this->actingAs($this->user)->delete("/compras/{$deleted->id}");
+
+        $expected = fn (Assert $page) => $page
+            ->where('summary.products', 1)
+            ->where('summary.below_minimum', 0)
+            ->where('summary.purchases_this_month', "18,00\u{00A0}€");
+
+        $this->actingAs($this->user)->get('/compras')->assertInertia($expected);
+        $this->actingAs($this->user)->get('/produtos')->assertInertia($expected);
+    }
+
+    public function test_the_stock_summary_counts_products_below_their_minimum(): void
+    {
+        $this->product->update(['minimum_quantity' => 1_000_000]);
+        $this->confirmed();
+        Product::factory()->create(['minimum_quantity' => 0]);
+
+        $this->actingAs($this->user)->get('/produtos')->assertInertia(fn (Assert $page) => $page
+            ->where('summary.products', 2)
+            ->where('summary.below_minimum', 1));
+    }
+
+    public function test_the_last_purchase_of_a_product_is_its_latest_confirmed_line(): void
+    {
+        $older = $this->confirmed();
+        $older->update(['purchase_date' => '2026-11-02']);
+        $latest = $this->confirmed();
+        $latest->update(['purchase_date' => '2026-11-10']);
+        // Neither under review nor deleted Purchases count, even if they are newer.
+        $this->actingAs($this->user)->post('/compras', $this->payload(['purchase_date' => '2026-11-22']));
+        $deleted = $this->confirmed();
+        $deleted->update(['purchase_date' => '2026-11-21']);
+        $this->actingAs($this->user)->delete("/compras/{$deleted->id}");
+        Product::factory()->create(['name' => 'Zinco']);
+
+        $this->actingAs($this->user)->get('/produtos')->assertInertia(fn (Assert $page) => $page
+            ->where('products.data.0.name', 'Tinta')
+            ->where('products.data.0.last_purchase', "10/11/2026 · 180\u{00A0}ml · 18,00\u{00A0}€")
+            ->where('products.data.1.last_purchase', null));
+    }
+
+    public function test_produtos_and_compras_are_paginated_by_fifteen(): void
+    {
+        Product::factory()->count(16)->create();
+        Purchase::factory()->count(16)->create(['supplier_id' => $this->supplier->id]);
+
+        $this->actingAs($this->user)->get('/produtos')->assertInertia(fn (Assert $page) => $page
+            ->has('products.data', 15)
+            ->where('products.total', 17));
+        $this->actingAs($this->user)->get('/produtos?page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('products.data', 2));
+
+        $this->actingAs($this->user)->get('/compras')->assertInertia(fn (Assert $page) => $page
+            ->has('purchases.data', 15)
+            ->where('purchases.total', 16));
+        $this->actingAs($this->user)->get('/compras?page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('purchases.data', 1));
+    }
+
+    public function test_the_purchase_pages_still_load_from_the_stock_tabs(): void
+    {
+        $purchase = $this->underReview();
+
+        $this->actingAs($this->user)->get('/compras')->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/index'));
+        $this->actingAs($this->user)->get('/compras/create')->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/form'));
+        $this->actingAs($this->user)->get("/compras/{$purchase->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/show'));
+        $this->actingAs($this->user)->get("/compras/{$purchase->id}/edit")->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/form'));
     }
 }
