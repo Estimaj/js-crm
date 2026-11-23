@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Agenda\Lanes;
+use App\Agenda\StatusDesk;
 use App\Http\Requests\AppointmentRequest;
+use App\Http\Requests\AppointmentStatusRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
@@ -22,6 +24,8 @@ use Inertia\Response;
  */
 class AgendaController extends Controller
 {
+    public function __construct(private readonly StatusDesk $statusDesk) {}
+
     public function index(Request $request): Response
     {
         $view = $request->string('view')->toString() === 'day' ? 'day' : 'week';
@@ -140,6 +144,13 @@ class AgendaController extends Controller
             'colour_formula' => $request->nullableText('colour_formula'),
             'notes' => $request->nullableText('notes'),
         ]);
+
+        return back();
+    }
+
+    public function status(AppointmentStatusRequest $request, Appointment $marcacao): RedirectResponse
+    {
+        $this->statusDesk->change($marcacao, $request->string('status')->toString(), $request->user());
 
         return back();
     }

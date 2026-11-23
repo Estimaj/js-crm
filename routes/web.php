@@ -23,6 +23,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
     Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
     Route::put('agenda/{marcacao}', [AgendaController::class, 'update'])->name('agenda.update');
+    Route::post('agenda/{marcacao}/estado', [AgendaController::class, 'status'])->name('agenda.status');
 
     Route::resource('clientes', ClientesController::class)
         ->parameters(['clientes' => 'cliente'])

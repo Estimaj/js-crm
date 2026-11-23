@@ -2,6 +2,7 @@
 
 namespace App\Stock;
 
+use App\Models\Appointment;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -29,6 +30,26 @@ final class StockLedger
             'unit_cost' => $unitCost,
             'total_cost' => self::signedTotal($quantity, $unitCost),
             'reason' => $reason,
+            'created_by' => $by->id,
+            'occurred_at' => now(),
+        ]);
+    }
+
+    /**
+     * Records the quantity (thousandths, positive) of a Product used up in a
+     * Completed Appointment, with the Product's current cost per unit copied on.
+     */
+    public function consume(Product $product, int $quantity, Appointment $appointment, User $by): StockMovement
+    {
+        $unitCost = $product->cost_per_unit;
+
+        return StockMovement::query()->create([
+            'product_id' => $product->id,
+            'type' => 'outbound',
+            'quantity' => -$quantity,
+            'unit_cost' => $unitCost,
+            'total_cost' => self::signedTotal(-$quantity, $unitCost),
+            'appointment_id' => $appointment->id,
             'created_by' => $by->id,
             'occurred_at' => now(),
         ]);
