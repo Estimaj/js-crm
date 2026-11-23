@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ClientRequest;
+use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Support\Format;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
@@ -77,6 +79,61 @@ class ClientesController extends Controller
         return to_route('clientes.index');
     }
 
+    /**
+     * The Ficha: details, Visits, what is coming up, value by Service, what is owed and files.
+     */
+    public function show(Client $cliente): Response
+    {
+        $appointments = $cliente->appointments()
+            ->with(['service', 'user', 'payments'])
+            ->orderByDesc('starts_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $visits = $appointments->where('status', 'completed')->values();
+
+        return Inertia::render('clientes/show', [
+            'client' => [
+                ...$cliente->only(['id', 'name', 'phone', 'email', 'nif', 'notes', 'colour_formula']),
+                'birth_date' => $cliente->birth_date === null ? null : Format::date($cliente->birth_date),
+                'archived' => $cliente->trashed(),
+            ],
+            'visits' => $visits->map(fn (Appointment $visit) => [
+                ...$this->appointmentRow($visit),
+                'staff' => $visit->user->name,
+                'colour_formula' => $visit->colour_formula,
+                'notes' => $visit->notes,
+                'outstanding_label' => Format::money(max(0, $visit->outstandingBalance())),
+            ])->all(),
+            'upcoming' => $appointments
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->where('starts_at', '>=', CarbonImmutable::now())
+                ->sortBy([['starts_at', 'asc'], ['id', 'asc']])
+                ->map(fn (Appointment $appointment) => $this->appointmentRow($appointment))
+                ->values()->all(),
+            'cancelled' => $appointments->where('status', 'cancelled')
+                ->map(fn (Appointment $appointment) => $this->appointmentRow($appointment))
+                ->values()->all(),
+            'value_by_service' => $visits->groupBy('service_id')
+                ->map(fn ($group) => [
+                    'service' => $group->first()->service->name,
+                    'visits' => $group->count(),
+                    'total' => $group->sum('price'),
+                ])
+                ->sortBy([['total', 'desc'], ['service', 'asc']])
+                ->map(fn (array $row) => [
+                    'service' => $row['service'],
+                    'visits' => $row['visits'],
+                    'total_label' => Format::money($row['total']),
+                ])
+                ->values()->all(),
+            'total_label' => Format::money($visits->sum('price')),
+            // An overpaid Visit never offsets what another one owes.
+            'outstanding_label' => Format::money($visits->sum(fn (Appointment $visit) => max(0, $visit->outstandingBalance()))),
+            'files' => $this->files($cliente),
+        ]);
+    }
+
     public function edit(Client $cliente): Response
     {
         return Inertia::render('clientes/form', [
@@ -84,15 +141,7 @@ class ClientesController extends Controller
                 ...$cliente->only(['id', 'name', 'phone', 'email', 'nif', 'notes']),
                 'birth_date' => $cliente->birth_date?->toDateString(),
             ],
-            'files' => $cliente->files()->with('uploader:id,name')->latest()->latest('id')->get()
-                ->map(fn (ClientFile $file) => [
-                    'id' => $file->id,
-                    'name' => $file->original_name,
-                    'mime_type' => $file->mime_type,
-                    'size_bytes' => $file->size_bytes,
-                    'uploaded_by' => $file->uploader->name,
-                    'uploaded_at' => Format::date($file->created_at),
-                ]),
+            'files' => $this->files($cliente),
         ]);
     }
 
@@ -111,5 +160,32 @@ class ClientesController extends Controller
         $cliente->delete();
 
         return to_route('clientes.index');
+    }
+
+    /** @return array<string, mixed> */
+    private function appointmentRow(Appointment $appointment): array
+    {
+        return [
+            'id' => $appointment->id,
+            'date' => Format::date($appointment->starts_at),
+            'time' => $appointment->starts_at->format('H:i'),
+            'service' => $appointment->service->name,
+            'status' => $appointment->status,
+            'price_label' => Format::money($appointment->price),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function files(Client $client): array
+    {
+        return $client->files()->with('uploader:id,name')->latest()->latest('id')->get()
+            ->map(fn (ClientFile $file) => [
+                'id' => $file->id,
+                'name' => $file->original_name,
+                'mime_type' => $file->mime_type,
+                'size_bytes' => $file->size_bytes,
+                'uploaded_by' => $file->uploader->name,
+                'uploaded_at' => Format::date($file->created_at),
+            ])->all();
     }
 }
