@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ClientRequest;
+use App\Models\Client;
+use App\Support\Format;
+use DateTimeImmutable;
+use DateTimeZone;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ClientesController extends Controller
+{
+    private const SORT_NAME = 'name';
+
+    private const SORT_VISIT = 'visit';
+
+    public function index(Request $request): Response
+    {
+        $search = trim($request->string('search')->toString());
+        $sort = $request->string('sort')->toString() === self::SORT_VISIT ? self::SORT_VISIT : self::SORT_NAME;
+
+        // A Visit is a Completed Appointment.
+        $lastVisit = DB::table('appointments')
+            ->selectRaw('MAX(starts_at)')
+            ->whereColumn('appointments.client_id', 'clients.id')
+            ->where('status', 'completed')
+            ->whereNull('deleted_at');
+
+        $clients = Client::query()
+            ->select(['id', 'name', 'phone', 'email'])
+            ->selectSub($lastVisit, 'last_visit')
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+
+                $query->where(fn ($query) => $query
+                    ->whereRaw("name LIKE ? ESCAPE '!'", [$like])
+                    ->orWhereRaw("phone LIKE ? ESCAPE '!'", [$like]));
+            })
+            // Most recent Visit first; Clients without one last.
+            ->when($sort === self::SORT_VISIT, fn ($query) => $query->orderByRaw('last_visit IS NULL')->orderByDesc('last_visit'))
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Client $client) => [
+                'id' => $client->id,
+                'name' => $client->name,
+                'phone' => $client->phone,
+                'email' => $client->email,
+                'last_visit' => $client->last_visit === null
+                    ? null
+                    : Format::date(new DateTimeImmutable($client->last_visit, new DateTimeZone('UTC'))),
+            ]);
+
+        return Inertia::render('clientes/index', [
+            'clients' => $clients,
+            'search' => $search,
+            'sort' => $sort,
+        ]);
+    }
+
+    public function create(): Response
+    {
+        return Inertia::render('clientes/form', ['client' => null]);
+    }
+
+    public function store(ClientRequest $request): RedirectResponse
+    {
+        Client::query()->create($request->clientAttributes());
+
+        return to_route('clientes.index');
+    }
+
+    public function edit(Client $cliente): Response
+    {
+        return Inertia::render('clientes/form', [
+            'client' => [
+                ...$cliente->only(['id', 'name', 'phone', 'email', 'nif', 'notes']),
+                'birth_date' => $cliente->birth_date?->toDateString(),
+            ],
+        ]);
+    }
+
+    public function update(ClientRequest $request, Client $cliente): RedirectResponse
+    {
+        $cliente->update($request->clientAttributes());
+
+        return to_route('clientes.index');
+    }
+
+    /**
+     * Archives the Client: it leaves the list, their history stays.
+     */
+    public function destroy(Client $cliente): RedirectResponse
+    {
+        $cliente->delete();
+
+        return to_route('clientes.index');
+    }
+}
