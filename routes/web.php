@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DefinicoesController;
+use App\Http\Controllers\ProdutosController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -12,6 +13,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');
     })->name('dashboard');
+
+    Route::resource('produtos', ProdutosController::class)
+        ->parameters(['produtos' => 'produto'])
+        ->except('show');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');
