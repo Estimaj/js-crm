@@ -125,6 +125,14 @@ class TimeBlocksTest extends TestCase
         $this->assertSame('2026-11-23 14:00:00', $other->fresh()->starts_at->toDateTimeString());
     }
 
+    public function test_the_reason_is_trimmed_and_a_blank_one_is_stored_as_null(): void
+    {
+        $this->create(['reason' => '  Formação  '])->assertSessionHasNoErrors();
+        $this->create(['reason' => '   '])->assertSessionHasNoErrors();
+
+        $this->assertSame(['Formação', null], TimeBlock::query()->orderBy('id')->pluck('reason')->all());
+    }
+
     public function test_the_agenda_lists_only_the_logged_in_staff_members_blocks(): void
     {
         TimeBlock::factory()->create(['user_id' => $this->user->id, 'reason' => 'Minha']);

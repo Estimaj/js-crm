@@ -2,12 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\TrimsToNull;
 use App\Models\TimeBlock;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Creates or edits a Time block: a start and an end, or whole days (the date
@@ -15,17 +16,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class TimeBlockRequest extends FormRequest
 {
+    use TrimsToNull;
+
     /** Only the Staff member a Time block belongs to can change it. */
     public function authorize(): bool
     {
         $block = $this->timeBlock();
 
-        return $block === null || $block->user_id === $this->user()?->id;
-    }
-
-    protected function failedAuthorization(): never
-    {
-        throw new NotFoundHttpException;
+        return $block === null || Gate::authorize('update', $block)->allowed();
     }
 
     /**
@@ -102,9 +100,7 @@ class TimeBlockRequest extends FormRequest
 
     public function reason(): ?string
     {
-        $value = trim($this->string('reason')->toString());
-
-        return $value === '' ? null : $value;
+        return $this->nullableText('reason');
     }
 
     private function moment(string $date, string $time): CarbonImmutable

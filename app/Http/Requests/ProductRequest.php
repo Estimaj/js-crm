@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\QuantityUnit;
+use App\Rules\MoneyFormat;
 use App\Support\Format;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -17,15 +18,16 @@ class ProductRequest extends FormRequest
      */
     public function rules(): array
     {
-        $amount = ['string', 'regex:/^\d{1,9}([.,]\d{1,3})?$/'];
+        $money = ['string', new MoneyFormat(9)];
 
         return [
             'name' => ['required', 'string', 'max:255'],
             'unit' => ['required', Rule::enum(QuantityUnit::class)],
             // Package content must be above zero: it divides the package cost.
             'content_quantity' => ['required', 'string', 'regex:/^(?!0+([.,]0+)?$)\d{1,9}([.,]\d{1,3})?$/'],
-            'total_cost' => ['required', ...$amount],
-            'minimum_quantity' => ['nullable', ...$amount],
+            'total_cost' => ['required', ...$money],
+            // A quantity, not money: whole or with up to three decimals.
+            'minimum_quantity' => ['nullable', 'string', 'regex:/^\d{1,9}([.,]\d{1,3})?$/'],
         ];
     }
 

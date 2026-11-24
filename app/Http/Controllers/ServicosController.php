@@ -117,8 +117,7 @@ class ServicosController extends Controller
         return [
             'hourly_rate' => Setting::current()->hourly_rate,
             'products' => Product::query()
-                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', $productIds))
-                ->withTrashed()
+                ->selectable($productIds)
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Product $product) => [

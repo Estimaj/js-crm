@@ -120,7 +120,7 @@ class DashboardController extends Controller
     private function revenue(CarbonImmutable $from, CarbonImmutable $to): int
     {
         return (int) Appointment::query()
-            ->where('status', AppointmentStatus::Completed->value)
+            ->completed()
             ->where('starts_at', '>=', $from)
             ->where('starts_at', '<', $to)
             ->sum('price');
@@ -130,7 +130,7 @@ class DashboardController extends Controller
     private function margin(CarbonImmutable $from, CarbonImmutable $to): int
     {
         $visits = Appointment::query()
-            ->where('status', AppointmentStatus::Completed->value)
+            ->completed()
             ->where('starts_at', '>=', $from)
             ->where('starts_at', '<', $to)
             ->get(['id', 'price', 'duration_minutes', 'hourly_rate']);

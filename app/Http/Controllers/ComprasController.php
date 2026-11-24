@@ -183,13 +183,11 @@ class ComprasController extends Controller
 
         return [
             'suppliers' => Supplier::query()
-                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhere('id', $purchase?->supplier_id))
-                ->withTrashed()
+                ->selectable($purchase?->supplier_id)
                 ->orderBy('name')
                 ->get(['id', 'name']),
             'products' => Product::query()
-                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereIn('id', $productIds))
-                ->withTrashed()
+                ->selectable($productIds)
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Product $product) => [

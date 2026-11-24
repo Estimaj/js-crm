@@ -6,8 +6,8 @@ use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Sets the status of an Appointment. Only the Staff member who booked it can.
@@ -18,12 +18,7 @@ class AppointmentStatusRequest extends FormRequest
     {
         $appointment = $this->route('marcacao');
 
-        return $appointment instanceof Appointment && $appointment->user_id === $this->user()?->id;
-    }
-
-    protected function failedAuthorization(): never
-    {
-        throw new NotFoundHttpException;
+        return $appointment instanceof Appointment && Gate::authorize('changeStatus', $appointment)->allowed();
     }
 
     /**

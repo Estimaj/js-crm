@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PurchaseStatus;
 use Database\Factories\PurchaseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +35,16 @@ class Purchase extends Model
             'purchase_date' => 'date',
             'confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Confirmed Purchases that are not deleted: the ones that count for stock and spend.
+     *
+     * @param  Builder<Purchase>  $query
+     */
+    public function scopeConfirmed(Builder $query): void
+    {
+        $query->where('status', PurchaseStatus::Confirmed->value)->whereNull('deleted_at');
     }
 
     public function isConfirmed(): bool

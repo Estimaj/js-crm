@@ -6,8 +6,8 @@ use App\Http\Requests\PaymentRequest;
 use App\Models\Appointment;
 use App\Models\Payment;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -39,9 +39,11 @@ class PaymentsController extends Controller
         return back();
     }
 
-    public function destroy(Request $request, Appointment $marcacao, Payment $pagamento): RedirectResponse
+    public function destroy(Appointment $marcacao, Payment $pagamento): RedirectResponse
     {
-        if ($marcacao->user_id !== $request->user()->id || $pagamento->appointment_id !== $marcacao->id) {
+        Gate::authorize('removePayment', $marcacao);
+
+        if ($pagamento->appointment_id !== $marcacao->id) {
             throw new NotFoundHttpException;
         }
 

@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\AppointmentStatus;
 use Carbon\Carbon;
 use Database\Factories\AppointmentFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,6 +42,24 @@ class Appointment extends Model
             'duration_minutes' => 'integer',
             'hourly_rate' => 'integer',
         ];
+    }
+
+    /**
+     * Completed Appointments: the Visits.
+     *
+     * @param  Builder<Appointment>  $query
+     */
+    public function scopeCompleted(Builder $query): void
+    {
+        $query->where('status', AppointmentStatus::Completed->value);
+    }
+
+    /**
+     * @param  Builder<Appointment>  $query
+     */
+    public function scopePending(Builder $query): void
+    {
+        $query->where('status', AppointmentStatus::Pending->value);
     }
 
     /** @return BelongsTo<Client, $this> */
