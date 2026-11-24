@@ -1,0 +1,65 @@
+---
+covers:
+    - lint/PHPStan/**
+    - phpstan.neon
+    - app/Providers/**
+    - routes/**
+---
+
+# Architecture
+
+How the app is laid out: layers, areas and how requests flow.
+
+js-crm is a Laravel app with an Inertia and React frontend. It serves one salon ([ADR 0001](adr/0001-single-salon.md)).
+
+## Layers
+
+Backend, under `app/`:
+
+| Layer       | Folder                 | Holds                                                                    |
+| ----------- | ---------------------- | ------------------------------------------------------------------------ |
+| Controllers | `app/Http/Controllers` | HTTP work only: read the request, call a service, return an Inertia page |
+| Requests    | `app/Http/Requests`    | Validation at the boundary                                               |
+| Middleware  | `app/Http/Middleware`  | Cross-cutting request handling                                           |
+| Services    | `app/Services/<Area>`  | Business rules, queries and writes, on plain values                      |
+| Policies    | `app/Policies`         | Access decisions from the model                                          |
+| Models      | `app/Models`           | Relations and casts                                                      |
+| Rules       | `app/Rules`            | Validation rules that check one value                                    |
+| Concerns    | `app/Concerns`         | Traits that share behaviour                                              |
+| Enums       | `app/Enums`            | Values and their labels                                                  |
+| Support     | `app/Support`          | Standalone helpers that import at most enums                             |
+| Contracts   | `app/Contracts`        | Interfaces that describe a shape only (created when first needed)        |
+| Providers   | `app/Providers`        | Service container and framework bootstrapping                            |
+
+Frontend, under `resources/js`: `pages` (one per Inertia route), `components`, `layouts`, `hooks`, `lib` and `types`.
+
+Service areas are the folders under `app/Services`: Agenda, Clients, Dashboard, Payments, Services and Stock. Use the terms in [`GLOSSARY.md`](../GLOSSARY.md) for names inside them.
+
+## Dependency direction
+
+Dependencies point down this list. A layer may import the layers below it and never the ones above.
+
+1. Controllers and requests (HTTP)
+2. Services
+3. Policies, rules, concerns and models
+4. Support and enums (support may import enums, enums never import support)
+
+Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). Support helpers import no models, services, policies or HTTP classes. Enums import no models, services, support or HTTP classes. PHPStan enforces this ([ADR 0006](adr/0006-structure-enforced-by-phpstan.md)). The exact tables are in `lint/PHPStan/Structure.php`.
+
+## Where new code goes
+
+- A business rule goes in a service in the matching area. Money, stock and payment rules follow [ADR 0002](adr/0002-money-and-quantities-in-thousandths.md), [ADR 0003](adr/0003-stock-as-movement-ledger.md) and [ADR 0004](adr/0004-payments-as-rows.md).
+- Request validation goes in a form request.
+- Row locks and database transactions go in a service, next to the write they guard.
+- A pure helper that needs no models or services goes in `app/Support`.
+- A page goes in `resources/js/pages`, and what several pages share goes in `components`, `hooks` or `lib`.
+
+## How a request flows
+
+Route, middleware, controller, form request, service, then an Inertia response that renders a React page.
+
+## Dependency choices
+
+- Choose boring, well-known dependencies. Prefer what Laravel and React already ship.
+- Reach for a shared helper in `app/Support` or `resources/js/lib` before adding a library.
+- Add a new library only when no existing helper fits, and say why in the PR.

@@ -11,3 +11,23 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 ## Environments
 
 Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, or migrations. Worktrees and cloud sandboxes start without `.env`, `vendor/` or `node_modules/`: run `scripts/bootstrap.sh` first.
+
+## Docs index
+
+- [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary. Use these terms in issues, specs and code.
+- [`docs/architecture.md`](docs/architecture.md): how the app is laid out.
+- [`docs/golden-principles.md`](docs/golden-principles.md): the rules every change follows.
+- [`docs/quality.md`](docs/quality.md): quality grades for the layers and domains.
+- [`docs/tech-debt.md`](docs/tech-debt.md): known shortcuts and how to record them.
+- Decision records:
+    - [`docs/adr/0001-single-salon.md`](docs/adr/0001-single-salon.md): one salon per install.
+    - [`docs/adr/0002-money-and-quantities-in-thousandths.md`](docs/adr/0002-money-and-quantities-in-thousandths.md): money and quantities stored in thousandths.
+    - [`docs/adr/0003-stock-as-movement-ledger.md`](docs/adr/0003-stock-as-movement-ledger.md): stock kept as a ledger of movements.
+    - [`docs/adr/0004-payments-as-rows.md`](docs/adr/0004-payments-as-rows.md): payments stored as rows.
+    - [`docs/adr/0005-specs-in-github-issues.md`](docs/adr/0005-specs-in-github-issues.md): specs and tickets live in GitHub issues.
+    - [`docs/adr/0006-structure-enforced-by-phpstan.md`](docs/adr/0006-structure-enforced-by-phpstan.md): folder layout enforced by PHPStan rules.
+- Agent docs:
+    - [`docs/agents/domain.md`](docs/agents/domain.md): how skills read the domain docs.
+    - [`docs/agents/environments.md`](docs/agents/environments.md): running Sail, worktrees and cloud sandboxes.
+    - [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md): the GitHub Issues setup.
+    - [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md): the five triage labels and what each one means.

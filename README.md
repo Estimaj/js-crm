@@ -186,8 +186,5 @@ The ticket contract is in [`docs/agents/issue-tracker.md`](docs/agents/issue-tra
 
 ### Where knowledge lives
 
-- [`CLAUDE.md`](CLAUDE.md): the short instructions the agent reads every session
-- [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary. Use these terms in issues, specs, and code
-- [`docs/adr/`](docs/adr/): decisions that are hard to reverse and had real alternatives
-- [`docs/agents/`](docs/agents/): the tracker, the triage labels and the domain configuration for the skills
+- [`CLAUDE.md`](CLAUDE.md): the short instructions the agent reads every session. Its docs index points to every doc in the repo: the glossary, the architecture notes, the decision records and the agent docs
 - The skill instructions come from the `mattpocock-skills` plugin, not from this repo. Install it as described in [Before you start](#before-you-start)

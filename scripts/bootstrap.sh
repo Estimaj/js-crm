@@ -23,6 +23,13 @@ for cmd in php composer node npm; do
     fi
 done
 
+# Coverage needs a driver: pcov (recommended) or Xdebug.
+if ! php -m | grep -qix -e pcov -e xdebug; then
+    echo "error: no PHP coverage driver is loaded, so coverage cannot be collected." >&2
+    echo "fix: install pcov (recommended), e.g. 'pecl install pcov' or 'brew install shivammathur/extensions/pcov@8.4', then re-run scripts/bootstrap.sh." >&2
+    exit 1
+fi
+
 if [ ! -f .env ]; then
     log "Creating .env from .env.example"
     cp .env.example .env
@@ -42,6 +49,15 @@ fi
 if [ ! -d node_modules ]; then
     log "Installing Node dependencies"
     npm ci --no-audit --no-fund
+fi
+
+# `npm ci` runs husky through the "prepare" script, which creates .husky/_ and
+# points core.hooksPath at it. That script swallows its own failures, so check
+# the result here instead of letting commits silently skip the pre-commit hook.
+if [ ! -d .husky/_ ]; then
+    echo "error: the git hook folder .husky/_ is missing, so commits here would skip the pre-commit hook." >&2
+    echo "fix: run 'npx husky' in this checkout, then re-run scripts/bootstrap.sh." >&2
+    exit 1
 fi
 
 # PHPUnit renders Blade views that call @vite, which needs the build manifest.
