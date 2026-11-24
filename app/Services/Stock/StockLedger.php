@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Stock;
+namespace App\Services\Stock;
 
 use App\Enums\StockMovementType;
 use App\Models\Appointment;

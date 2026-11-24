@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Agenda\Lanes;
+use App\Support\Lanes;
 use PHPUnit\Framework\TestCase;
 
 class LanesTest extends TestCase

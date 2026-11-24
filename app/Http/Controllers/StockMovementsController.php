@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StockAdjustmentRequest;
 use App\Models\Product;
 use App\Models\StockMovement;
-use App\Stock\StockLedger;
+use App\Services\Stock\StockLedger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
