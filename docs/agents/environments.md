@@ -15,7 +15,7 @@ scripts/bootstrap.sh
 
 The script creates `.env` from `.env.example` and generates `APP_KEY`. It installs Composer and npm dependencies, builds the frontend, and creates `database/database.sqlite`. Each step is skipped when its output already exists, so re-running is safe. The script never overwrites `.env`.
 
-Host prerequisites match CI: PHP 8.4 with PDO SQLite, Composer 2, Node 22 and npm.
+Host prerequisites match CI: PHP 8.4 with PDO SQLite and a coverage driver, Composer 2, Node 22 and npm. The recommended driver is [pcov](https://github.com/krakjoe/pcov) (`pecl install pcov`). The bootstrap fails with an install hint when neither pcov nor Xdebug is loaded.
 
 ## Checks
 
@@ -29,6 +29,8 @@ npm run format:check
 npm run lint
 npm run typecheck
 ```
+
+Coverage is collected with `./vendor/bin/phpunit --coverage-text`. CI runs that on every pull request and prints the report in the test job log.
 
 ## Git worktrees
 
