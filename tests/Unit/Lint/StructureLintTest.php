@@ -9,29 +9,17 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
 /**
- * Runs the structure rules over tests/Fixtures/Structure. Each fixture is
- * either clean or breaks one rule, and the test checks that the rule reports
- * that breach and nothing else.
+ * Runs the structure rules over tests/Fixtures/Structure. Each breach row names
+ * a fixture and the message it must produce. A fixture with no breach row must
+ * report nothing, which the count test checks.
  */
 final class StructureLintTest extends TestCase
 {
-    private const CLEAN = [
-        'app/Services/Agenda/LintFixtureGoodBooking.php',
-        'app/Services/Stock/LintFixtureGoodStock.php',
-        'app/Enums/LintFixtureGoodEnum.php',
-        'app/Http/Controllers/LintFixtureGoodController.php',
-        'app/Concerns/LintFixtureGoodTrait.php',
-        'app/Contracts/LintFixtureGoodContract.php',
-        'app/Http/Middleware/LintFixtureGoodMiddleware.php',
-        'app/Http/Requests/LintFixtureGoodRequest.php',
-        'app/Models/LintFixtureGoodModel.php',
-        'app/Policies/LintFixtureGoodPolicy.php',
-        'app/Providers/LintFixtureGoodProvider.php',
-        'app/Rules/LintFixtureGoodRule.php',
-    ];
-
     /** @var array<string, list<string>>|null */
     private static ?array $messages = null;
+
+    /** The PHPStan failure, so later tests fail with it instead of running PHPStan again. */
+    private static ?string $failure = null;
 
     /** @return iterable<string, array{string, string}> */
     public static function breaches(): iterable
@@ -42,15 +30,15 @@ final class StructureLintTest extends TestCase
         yield 'a service importing HTTP' => ['app/Services/Stock/LintFixtureHttpImport.php', 'app/Services must not import Illuminate\Http\Request'];
         yield 'a service importing HTTP in a grouped import' => ['app/Services/Stock/LintFixtureGroupedImport.php', 'app/Services must not import Illuminate\Http\Request'];
         yield 'support importing a model' => ['app/Support/LintFixtureModelImport.php', 'app/Support must not import App\Models\Appointment'];
-        yield 'an enum outside app/Enums' => ['app/Support/LintFixtureMisplacedEnum.php', 'Enum App\Support\LintFixtureMisplacedEnum must live in app/Enums'];
-        yield 'an interface outside app/Contracts' => ['app/Models/LintFixtureMisplacedInterface.php', 'Interface App\Models\LintFixtureContract must live in app/Contracts'];
-        yield 'a trait outside app/Concerns' => ['app/Support/LintFixtureMisplacedTrait.php', 'Trait App\Support\LintFixtureTrait must live in app/Concerns'];
-        yield 'a model outside app/Models' => ['app/Support/LintFixtureMisplacedModel.php', 'Model App\Support\LintFixtureMisplacedModel must live in app/Models'];
-        yield 'a policy outside app/Policies' => ['app/Support/LintFixtureMisplacedPolicy.php', 'Policy App\Support\LintFixtureMisplacedPolicy must live in app/Policies'];
-        yield 'a request outside app/Http/Requests' => ['app/Support/LintFixtureMisplacedRequest.php', 'Request App\Support\LintFixtureMisplacedRequest must live in app/Http/Requests'];
-        yield 'a middleware outside app/Http/Middleware' => ['app/Support/LintFixtureMisplacedMiddleware.php', 'Middleware App\Support\LintFixtureMisplacedMiddleware must live in app/Http/Middleware'];
-        yield 'a provider outside app/Providers' => ['app/Support/LintFixtureMisplacedProvider.php', 'Provider App\Support\LintFixtureMisplacedProvider must live in app/Providers'];
-        yield 'a rule outside app/Rules' => ['app/Support/LintFixtureMisplacedRule.php', 'Rule App\Support\LintFixtureMisplacedRule must live in app/Rules'];
+        yield 'an enum outside app/Enums' => ['app/Support/LintFixtureMisplaced.php', 'Enum App\Support\LintFixtureMisplacedEnum must live in app/Enums'];
+        yield 'an interface outside app/Contracts' => ['app/Models/LintFixtureMisplacedInterface.php', 'Interface App\Models\LintFixtureMisplacedInterface must live in app/Contracts'];
+        yield 'a trait outside app/Concerns' => ['app/Support/LintFixtureMisplaced.php', 'Trait App\Support\LintFixtureMisplacedTrait must live in app/Concerns'];
+        yield 'a model outside app/Models' => ['app/Support/LintFixtureMisplaced.php', 'Model App\Support\LintFixtureMisplacedModel must live in app/Models'];
+        yield 'a policy outside app/Policies' => ['app/Support/LintFixtureMisplaced.php', 'Policy App\Support\LintFixtureMisplacedPolicy must live in app/Policies'];
+        yield 'a request outside app/Http/Requests' => ['app/Support/LintFixtureMisplaced.php', 'Request App\Support\LintFixtureMisplacedRequest must live in app/Http/Requests'];
+        yield 'a middleware outside app/Http/Middleware' => ['app/Support/LintFixtureMisplaced.php', 'Middleware App\Support\LintFixtureMisplacedMiddleware must live in app/Http/Middleware'];
+        yield 'a provider outside app/Providers' => ['app/Support/LintFixtureMisplaced.php', 'Provider App\Support\LintFixtureMisplacedProvider must live in app/Providers'];
+        yield 'a rule outside app/Rules' => ['app/Support/LintFixtureMisplaced.php', 'Rule App\Support\LintFixtureMisplacedRule must live in app/Rules'];
         yield 'an enum importing a service' => ['app/Enums/LintFixtureEnumImport.php', 'app/Enums must not import App\Services\Stock\StockLedger'];
         yield 'a model importing a service' => ['app/Models/LintFixtureModelServiceImport.php', 'app/Models must not import App\Services\Stock\StockLedger'];
         yield 'a policy importing a request' => ['app/Policies/LintFixturePolicyHttpImport.php', 'app/Policies must not import App\Http\Requests\LintFixtureGoodRequest'];
@@ -63,37 +51,35 @@ final class StructureLintTest extends TestCase
         yield 'a controller branching on the hour with if' => ['app/Http/Controllers/LintFixtureBadIfController.php', 'Controllers must not branch on the time of day'];
         yield 'a controller branching on the hour with a ternary' => ['app/Http/Controllers/LintFixtureBadTernaryController.php', 'Controllers must not branch on the time of day'];
         yield 'a controller branching on the hour with switch' => ['app/Http/Controllers/LintFixtureBadSwitchController.php', 'Controllers must not branch on the time of day'];
-    }
-
-    public function test_clean_fixtures_report_nothing(): void
-    {
-        foreach (self::CLEAN as $path) {
-            $this->assertSame([], $this->messagesFor($path), $path);
-        }
+        yield 'a controller branching on the hour with match on true' => ['app/Http/Controllers/LintFixtureBadMatchTrueController.php', 'Controllers must not branch on the time of day'];
+        yield 'a controller branching on the hour with switch on true' => ['app/Http/Controllers/LintFixtureBadSwitchTrueController.php', 'Controllers must not branch on the time of day'];
+        yield 'a controller branching on a nullsafe hour' => ['app/Http/Controllers/LintFixtureBadNullsafeController.php', 'Controllers must not branch on the time of day'];
+        yield 'a controller taking a row lock through a static call' => ['app/Http/Controllers/LintFixtureBadStaticLockController.php', 'Controllers must not take row locks (lockForUpdate)'];
+        yield 'a controller taking a row lock through a nullsafe call' => ['app/Http/Controllers/LintFixtureBadNullsafeLockController.php', 'Controllers must not take row locks (lockForUpdate)'];
+        yield 'a controller calling the DB facade through a leading backslash' => ['app/Http/Controllers/LintFixtureBadLeadingBackslashDbController.php', 'Controllers must not call DB::transaction()'];
     }
 
     #[DataProvider('breaches')]
     public function test_rule_reports_its_breach(string $path, string $expected): void
     {
         $matches = array_filter(
-            $this->messagesFor($path),
+            $this->report()[$path] ?? [],
             static fn (string $message): bool => str_contains($message, $expected),
         );
 
-        $this->assertNotEmpty($matches, "Expected \"{$expected}\" in {$path}.");
+        $this->assertCount(1, $matches, "Expected one \"{$expected}\" in {$path}.");
     }
 
     public function test_fixtures_report_only_the_expected_breaches(): void
     {
-        $reported = array_sum(array_map('count', $this->report()));
+        $report = $this->report();
+        $reported = array_sum(array_map('count', $report));
 
-        $this->assertSame(count(iterator_to_array(self::breaches())), $reported);
-    }
-
-    /** @return list<string> */
-    private function messagesFor(string $path): array
-    {
-        return $this->report()[$path] ?? [];
+        $this->assertSame(
+            count(iterator_to_array(self::breaches())),
+            $reported,
+            json_encode($report, JSON_PRETTY_PRINT),
+        );
     }
 
     /** @return array<string, list<string>> Structure messages keyed by fixture path. */
@@ -101,6 +87,10 @@ final class StructureLintTest extends TestCase
     {
         if (self::$messages !== null) {
             return self::$messages;
+        }
+
+        if (self::$failure !== null) {
+            $this->fail(self::$failure);
         }
 
         $root = dirname(__DIR__, 3);
@@ -120,7 +110,8 @@ final class StructureLintTest extends TestCase
         $report = json_decode($process->getOutput(), true);
 
         if (! is_array($report)) {
-            $this->fail("PHPStan did not return a JSON report:\n".$process->getOutput().$process->getErrorOutput());
+            self::$failure = "PHPStan did not return a JSON report:\n".$process->getOutput().$process->getErrorOutput();
+            $this->fail(self::$failure);
         }
 
         $messages = [];
