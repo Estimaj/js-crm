@@ -8,3 +8,9 @@ parameters:
         - routes
 
     level: 5
+
+services:
+    -
+        class: Tools\Structure\EnumFolderRule
+        tags:
+            - phpstan.rules.rule
