@@ -1,0 +1,13 @@
+# Triage labels
+
+The `triage` skill and the other engineering skills use five roles. Each role maps to a label with the same name. This repo uses the defaults, so every label string equals its role.
+
+| Role | Label | Meaning |
+| --- | --- | --- |
+| needs-triage | `needs-triage` | New and not yet evaluated. Decide the next label or close it |
+| needs-info | `needs-info` | Waiting on the reporter for details |
+| ready-for-agent | `ready-for-agent` | Fully specified, ready for an AFK agent. Specs and tickets both carry it |
+| ready-for-human | `ready-for-human` | Needs a person to implement, for example a design decision or access to an external system |
+| wontfix | `wontfix` | Decided not to act on it. Close the issue with a comment saying why |
+
+The stacked run picks only tickets, which have a `## Parent` section. See [`issue-tracker.md`](issue-tracker.md) for the ticket contract.
