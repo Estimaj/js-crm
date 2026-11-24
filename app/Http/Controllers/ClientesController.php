@@ -8,6 +8,7 @@ use App\Http\Requests\ClientRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
+use App\Services\Agenda\AppointmentRow;
 use App\Support\Format;
 use App\Support\Like;
 use App\Support\Rounding;
@@ -22,6 +23,8 @@ use Inertia\Response;
 
 class ClientesController extends Controller
 {
+    public function __construct(private readonly AppointmentRow $rows) {}
+
     private const PER_PAGE = 15;
 
     /** The window that decides who counts as a Returning client. */
@@ -140,7 +143,7 @@ class ClientesController extends Controller
                 'archived' => $cliente->trashed(),
             ],
             'visits' => $visits->map(fn (Appointment $visit) => [
-                ...$this->appointmentRow($visit),
+                ...$this->rows->ficha($visit),
                 'staff' => $visit->user->name,
                 'colour_formula' => $visit->colour_formula,
                 'notes' => $visit->notes,
@@ -151,7 +154,7 @@ class ClientesController extends Controller
                 ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])
                 ->where('starts_at', '>=', CarbonImmutable::now())
                 ->sortBy([['starts_at', 'asc'], ['id', 'asc']])
-                ->map(fn (Appointment $appointment) => $this->appointmentRow($appointment))
+                ->map(fn (Appointment $appointment) => $this->rows->ficha($appointment))
                 ->values()->all(),
             'value_by_service' => $visits->groupBy('service_id')
                 ->map(fn ($group) => [
@@ -200,19 +203,6 @@ class ClientesController extends Controller
         $cliente->delete();
 
         return to_route('clientes.index');
-    }
-
-    /** @return array<string, mixed> */
-    private function appointmentRow(Appointment $appointment): array
-    {
-        return [
-            'id' => $appointment->id,
-            'date' => Format::date($appointment->starts_at),
-            'time' => $appointment->starts_at->format('H:i'),
-            'service' => $appointment->service->name,
-            'status' => $appointment->status,
-            'price_label' => Format::money($appointment->price),
-        ];
     }
 
     /** @return list<array<string, mixed>> */
