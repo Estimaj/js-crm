@@ -17,7 +17,9 @@ use PHPStan\Rules\RuleErrorBuilder;
  * Controllers must not take row locks. A locked read and the write it guards
  * belong together in a service. Eloquent forwards static calls such as
  * Model::lockForUpdate() to the query builder, so rules.neon registers this rule
- * for both MethodCall and StaticCall.
+ * for both MethodCall and StaticCall. PHPStan also gives a nullsafe call such as
+ * $query?->lockForUpdate() a MethodCall node, so the MethodCall registration
+ * covers it too.
  *
  * @implements Rule<Node>
  */
