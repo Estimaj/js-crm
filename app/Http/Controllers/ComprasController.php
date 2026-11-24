@@ -10,11 +10,11 @@ use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Models\Supplier;
 use App\Services\Stock\PurchaseDesk;
+use App\Services\Stock\PurchaseTotals;
 use App\Services\Stock\StockSummary;
 use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,7 +49,7 @@ class ComprasController extends Controller
                 'supplier' => $purchase->supplier->name,
                 'status' => $purchase->status,
                 'lines' => $purchase->lines_count,
-                'total' => Format::money((int) $purchase->total),
+                'total' => Format::money(PurchaseTotals::listed($purchase)),
             ]);
 
         return Inertia::render('compras/index', [
@@ -71,12 +71,7 @@ class ComprasController extends Controller
 
     public function store(PurchaseRequest $request): RedirectResponse
     {
-        $purchase = DB::transaction(function () use ($request): Purchase {
-            $purchase = Purchase::query()->create($request->safe()->only(['supplier_id', 'purchase_date']));
-            $purchase->lines()->createMany($request->lineAttributes());
-
-            return $purchase;
-        });
+        $purchase = $this->desk->create($request->safe()->only(['supplier_id', 'purchase_date']), $request->lineAttributes());
 
         return to_route('compras.show', $purchase);
     }
@@ -92,7 +87,7 @@ class ComprasController extends Controller
                 'supplier' => ['id' => $compra->supplier->id, 'name' => $compra->supplier->name],
                 'status' => $compra->status,
                 'confirmed_at' => $compra->confirmed_at === null ? null : Format::date($compra->confirmed_at),
-                'total' => Format::money((int) $compra->lines->sum('total_paid')),
+                'total' => Format::money(PurchaseTotals::of($compra)),
                 'lines' => $compra->lines->map(function (PurchaseLine $line) {
                     $unit = QuantityUnit::from($line->product->unit);
 
@@ -137,16 +132,7 @@ class ComprasController extends Controller
      */
     public function update(PurchaseRequest $request, Purchase $compra): RedirectResponse
     {
-        DB::transaction(function () use ($request, $compra): void {
-            // Re-read under a lock so a concurrent confirm cannot slip in
-            // between the check and the replacement of the lines.
-            $compra = Purchase::query()->lockForUpdate()->findOrFail($compra->id);
-            abort_if($compra->isConfirmed(), 403, 'Uma compra confirmada já não pode ser alterada.');
-
-            $compra->update($request->safe()->only(['supplier_id', 'purchase_date']));
-            $compra->lines()->delete();
-            $compra->lines()->createMany($request->lineAttributes());
-        });
+        $this->desk->update($compra, $request->safe()->only(['supplier_id', 'purchase_date']), $request->lineAttributes());
 
         return to_route('compras.show', $compra);
     }

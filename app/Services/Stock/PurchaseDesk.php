@@ -10,12 +10,50 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Confirming and deleting Purchases, the two actions that touch the stock
- * ledger (ADR 0003).
+ * Saving, confirming and deleting Purchases. Stock enters only when a Purchase
+ * is confirmed, and deleting a confirmed one gives it back (ADR 0003).
  */
 final class PurchaseDesk
 {
     public function __construct(private readonly StockLedger $ledger) {}
+
+    /**
+     * Creates a Purchase under review with its lines, in one transaction. No
+     * stock moves until it is confirmed.
+     *
+     * @param  array<string, mixed>  $attributes  Supplier and date.
+     * @param  list<array<string, int>>  $lines
+     */
+    public function create(array $attributes, array $lines): Purchase
+    {
+        return DB::transaction(function () use ($attributes, $lines): Purchase {
+            $purchase = Purchase::query()->create($attributes);
+            $purchase->lines()->createMany($lines);
+
+            return $purchase;
+        });
+    }
+
+    /**
+     * Replaces the header and lines of a Purchase under review. Refused once
+     * it is confirmed.
+     *
+     * @param  array<string, mixed>  $attributes  Supplier and date.
+     * @param  list<array<string, int>>  $lines
+     */
+    public function update(Purchase $purchase, array $attributes, array $lines): void
+    {
+        DB::transaction(function () use ($purchase, $attributes, $lines): void {
+            // Re-read under a lock so a concurrent confirm cannot slip in
+            // between the check and the replacement of the lines.
+            $locked = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            abort_if($locked->isConfirmed(), 403, 'Uma compra confirmada já não pode ser alterada.');
+
+            $locked->update($attributes);
+            $locked->lines()->delete();
+            $locked->lines()->createMany($lines);
+        });
+    }
 
     /**
      * Confirms a Purchase under review: sets each line's unit cost and creates
