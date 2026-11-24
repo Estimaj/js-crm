@@ -25,6 +25,7 @@ declare(strict_types=1);
  * root-relative globs where * stays inside a folder and ** crosses folders.
  * Not started: no file matches "files". C: files but no matching test. B: files and
  * tests, but the backend layer is not A. A: files and tests, and the backend layer is A.
+ * The checks run in parallel and the elapsed time is printed.
  * Exits 0 on success, 1 when a check could not be run or the doc has no markers.
  */
 const START = '<!-- quality:layers:start -->';
@@ -136,12 +137,42 @@ function fail(string $message): never
     exit(1);
 }
 
-/** @return array{0:int,1:string} */
-function run(string $root, string $command): array
+/**
+ * Runs the commands at the same time and waits for all of them.
+ *
+ * @param  array<string, string>  $commands  shell commands by name
+ * @return array<string, array{0:int,1:string}> exit code and output by name
+ */
+function runParallel(string $root, array $commands): array
 {
-    exec('cd '.escapeshellarg($root).' && '.$command.' 2>&1', $output, $code);
+    $running = [];
+    foreach ($commands as $name => $command) {
+        $pipes = [];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $root);
+        if (! is_resource($process)) {
+            fail("could not start {$name}");
+        }
+        stream_set_blocking($pipes[1], false);
+        $running[$name] = ['process' => $process, 'pipe' => $pipes[1], 'output' => ''];
+    }
 
-    return [$code, implode("\n", $output)];
+    $results = [];
+    while ($running !== []) {
+        foreach ($running as $name => &$job) {
+            $job['output'] .= (string) stream_get_contents($job['pipe']);
+            if (feof($job['pipe'])) {
+                fclose($job['pipe']);
+                $results[$name] = [proc_close($job['process']), $job['output']];
+                unset($running[$name]);
+            }
+        }
+        unset($job);
+        if ($running !== []) {
+            usleep(20000);
+        }
+    }
+
+    return $results;
 }
 
 function status(bool $ok): string
@@ -152,14 +183,21 @@ function status(bool $ok): string
 /** @return array{backend:array{phpstan:bool,pint:bool,coverage:float},frontend:array{eslint:bool,tsc:bool}} */
 function collect(string $root): array
 {
-    [$phpstan] = run($root, 'composer analyse');
-    [$pint] = run($root, 'composer lint');
-    [$testCode, $testOutput] = run($root, './vendor/bin/phpunit --coverage-text');
+    $ran = runParallel($root, [
+        'phpstan' => 'composer analyse',
+        'pint' => 'composer lint',
+        'phpunit' => './vendor/bin/phpunit --coverage-text',
+        'eslint' => 'npm run --silent lint',
+        'tsc' => 'npm run --silent typecheck',
+    ]);
+    [$testCode, $testOutput] = $ran['phpunit'];
     if (! preg_match('/^\s*Lines:\s+([\d.]+)%/m', $testOutput, $m)) {
         fail("could not read line coverage from phpunit (exit {$testCode}); is a coverage driver loaded?");
     }
-    [$eslint] = run($root, 'npm run --silent lint');
-    [$tsc] = run($root, 'npm run --silent typecheck');
+    $phpstan = $ran['phpstan'][0];
+    $pint = $ran['pint'][0];
+    $eslint = $ran['eslint'][0];
+    $tsc = $ran['tsc'][0];
 
     return [
         'backend' => ['phpstan' => $phpstan === 0, 'pint' => $pint === 0, 'coverage' => (float) $m[1]],
@@ -167,6 +205,7 @@ function collect(string $root): array
     ];
 }
 
+$started = microtime(true);
 $root = dirname(__DIR__);
 $resultsFile = null;
 foreach (array_slice($argv, 1) as $arg) {
@@ -230,4 +269,4 @@ $domains = DOMAINS_START."\n"
 $text = replaceBetween($text, START, END, $section);
 $text = replaceBetween($text, DOMAINS_START, DOMAINS_END, $domains);
 file_put_contents($doc, $text);
-echo "Quality grades written: backend {$backend}, frontend {$frontend}.\n";
+printf("Quality grades written: backend %s, frontend %s (%.1fs).\n", $backend, $frontend, microtime(true) - $started);

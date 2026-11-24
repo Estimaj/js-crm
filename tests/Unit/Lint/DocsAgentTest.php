@@ -130,7 +130,7 @@ final class DocsAgentTest extends TestCase
         $process = new Process(
             ['php', 'scripts/docs-agent.php', '--root='.$this->repo],
             dirname(__DIR__, 3),
-            ['DOCS_AGENT_BIN' => $bin, 'DOCS_AGENT_TIMEOUT' => $timeout],
+            ['DOCS_AGENT_BIN' => $bin, 'DOCS_AGENT_TIMEOUT' => $timeout] + $this->gitEnv(),
         );
         $process->run();
         unlink($bin);
@@ -147,9 +147,24 @@ final class DocsAgentTest extends TestCase
     /** @param list<string> $args */
     private function git(array $args): string
     {
-        $process = new Process(['git', ...$args], $this->repo);
+        $process = new Process(['git', ...$args], $this->repo, $this->gitEnv());
         $process->mustRun();
 
         return $process->getOutput();
+    }
+
+    /**
+     * Git hooks set GIT_INDEX_FILE and similar variables for the repository running the hook.
+     * Point them at the throwaway repo, so the test never touches that repository's index.
+     *
+     * @return array<string, string>
+     */
+    private function gitEnv(): array
+    {
+        return [
+            'GIT_DIR' => $this->repo.'/.git',
+            'GIT_WORK_TREE' => $this->repo,
+            'GIT_INDEX_FILE' => $this->repo.'/.git/index',
+        ];
     }
 }

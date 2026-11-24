@@ -2,6 +2,8 @@
 
 Quality grades for the layers and domains.
 
+Pre-commit regenerates this doc and stages it when a commit touches graded code: `app/`, `resources/js/`, `tests/` or `database/` (`scripts/quality-precommit.php`). A commit that touches none of them skips it. The checks run in parallel and the time taken is printed.
+
 ## Layers
 
 Run `php scripts/generate-quality.php` to rewrite this section. It runs the checks and needs a coverage driver. Do not edit the table by hand.
@@ -11,6 +13,10 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 - A: all checks pass and backend coverage is 80% or more. B: all checks pass and coverage is 50 to 79%. C: a check fails, or coverage is under 50%. The frontend is graded A or C.
 
 <!-- quality:layers:start -->
+| Layer    | Grade | Checks |
+| -------- | ----- | ------ |
+| Backend  | A     | static analysis pass, code style pass, line coverage 96.1% |
+| Frontend | A     | lint pass, type check pass |
 <!-- quality:layers:end -->
 
 ## Domains
@@ -23,14 +29,12 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 - A: the domain has files and tests, and the backend layer is A.
 
 <!-- quality:domains:start -->
-
-| Domain     | Grade | Matching           |
-| ---------- | ----- | ------------------ |
-| People     | A     | 34 files, 10 tests |
-| Scheduling | A     | 19 files, 6 tests  |
-| Services   | A     | 10 files, 1 tests  |
-| Stock      | A     | 38 files, 4 tests  |
-| Payments   | A     | 6 files, 2 tests   |
-| Costs      | A     | 6 files, 1 tests   |
-
+| Domain     | Grade       | Matching |
+| ---------- | ----------- | -------- |
+| People     | A           | 34 files, 10 tests |
+| Scheduling | A           | 19 files, 6 tests |
+| Services   | A           | 10 files, 1 tests |
+| Stock      | A           | 38 files, 4 tests |
+| Payments   | A           | 6 files, 2 tests |
+| Costs      | A           | 6 files, 1 tests |
 <!-- quality:domains:end -->
