@@ -8,16 +8,16 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceProduct;
 use App\Models\Setting;
+use App\Services\Services\ServiceDesk;
+use App\Services\Services\ServiceFigures;
 use App\Support\Format;
-use App\Support\Rounding;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ServicosController extends Controller
 {
-    public function index(): Response
+    public function index(ServiceFigures $figures): Response
     {
         $hourlyRate = Setting::current()->hourly_rate;
 
@@ -25,21 +25,7 @@ class ServicosController extends Controller
             ->with('serviceProducts.product')
             ->orderBy('name')
             ->get()
-            ->map(function (Service $service) use ($hourlyRate): array {
-                $cost = $service->cost($hourlyRate);
-                $margin = $service->price - $cost;
-
-                return [
-                    'id' => $service->id,
-                    'name' => $service->name,
-                    'duration' => Format::duration($service->duration_minutes),
-                    'price' => Format::money($service->price),
-                    'cost' => Format::money($cost),
-                    // Estimated margin as a share of the price; null for a free Service.
-                    'margin_percent' => $service->price === 0 ? null : Rounding::halfUp($margin / $service->price * 100),
-                    'uses_colour_formula' => $service->uses_colour_formula,
-                ];
-            });
+            ->map(fn (Service $service): array => $figures->row($service, $hourlyRate));
 
         return Inertia::render('servicos/index', ['services' => $services]);
     }
@@ -52,12 +38,9 @@ class ServicosController extends Controller
         ]);
     }
 
-    public function store(ServiceRequest $request): RedirectResponse
+    public function store(ServiceRequest $request, ServiceDesk $desk): RedirectResponse
     {
-        DB::transaction(function () use ($request): void {
-            $service = Service::query()->create($request->serviceAttributes());
-            $service->serviceProducts()->createMany($request->productAttributes());
-        });
+        $desk->create($request->serviceAttributes(), $request->productAttributes());
 
         return to_route('servicos.index');
     }
@@ -82,13 +65,9 @@ class ServicosController extends Controller
         ]);
     }
 
-    public function update(ServiceRequest $request, Service $servico): RedirectResponse
+    public function update(ServiceRequest $request, Service $servico, ServiceDesk $desk): RedirectResponse
     {
-        DB::transaction(function () use ($request, $servico): void {
-            $servico->update($request->serviceAttributes());
-            $servico->serviceProducts()->delete();
-            $servico->serviceProducts()->createMany($request->productAttributes());
-        });
+        $desk->update($servico, $request->serviceAttributes(), $request->productAttributes());
 
         return to_route('servicos.index');
     }
