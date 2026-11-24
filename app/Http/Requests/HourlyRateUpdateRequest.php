@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\MoneyFormat;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -16,7 +17,7 @@ class HourlyRateUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'hourly_rate' => ['required', 'string', 'regex:/^\d{1,7}([.,]\d{1,3})?$/'],
+            'hourly_rate' => ['required', 'string', new MoneyFormat],
         ];
     }
 

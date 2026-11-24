@@ -94,9 +94,9 @@ class ClientesController extends Controller
 
         $recent = Client::query()
             ->whereHas('appointments', fn ($query) => $query
-                ->where('status', AppointmentStatus::Completed->value)
+                ->completed()
                 ->whereBetween('starts_at', [$now->subDays(self::RETURNING_DAYS), $now]))
-            ->withCount(['appointments as visit_count' => fn ($query) => $query->where('status', AppointmentStatus::Completed->value)])
+            ->withCount(['appointments as visit_count' => fn ($query) => $query->completed()])
             ->get();
 
         return [

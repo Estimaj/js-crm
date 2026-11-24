@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AgendaTest extends TestCase
@@ -394,6 +395,50 @@ class AgendaTest extends TestCase
             ->assertNotFound();
 
         $this->assertSame('original', $appointment->fresh()->notes);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function invalidMoney(): array
+    {
+        return [
+            'text' => ['abc'],
+            'negative' => ['-5'],
+            'too many decimals' => ['1,2345'],
+            'too many digits' => ['12345678'],
+            'thousands separator' => ['1.000,50'],
+        ];
+    }
+
+    #[DataProvider('invalidMoney')]
+    public function test_an_invalid_price_is_rejected_when_booking_and_editing(string $price): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create();
+        $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'price' => 10_000]);
+
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking($client, $service, ['price' => $price]))
+            ->assertSessionHasErrors('price');
+        $this->actingAs($this->user)
+            ->put('/agenda/'.$appointment->id, ['service_id' => $appointment->service_id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => $price])
+            ->assertSessionHasErrors('price');
+
+        $this->assertSame(0, Appointment::query()->where('id', '!=', $appointment->id)->count());
+        $this->assertSame(10_000, $appointment->fresh()->price);
+    }
+
+    public function test_booking_text_is_trimmed_and_blank_text_is_stored_as_null(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)
+            ->post('/agenda', $this->booking($client, $service, ['notes' => '   ', 'colour_formula' => '  6.1 + 20vol  ']))
+            ->assertSessionHasNoErrors();
+
+        $appointment = Appointment::query()->sole();
+        $this->assertNull($appointment->notes);
+        $this->assertSame('6.1 + 20vol', $appointment->colour_formula);
     }
 
     public function test_sidebar_links_to_the_agenda(): void

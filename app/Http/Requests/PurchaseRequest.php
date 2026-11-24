@@ -4,10 +4,11 @@ namespace App\Http\Requests;
 
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\Supplier;
+use App\Rules\MoneyFormat;
 use App\Support\Format;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class PurchaseRequest extends FormRequest
 {
@@ -17,17 +18,12 @@ class PurchaseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->where(
-                fn ($query) => $query->whereNull('deleted_at')->orWhere('id', $this->purchase()?->supplier_id),
-            )],
+            'supplier_id' => ['required', 'integer', Supplier::selectableExists($this->purchase()?->supplier_id)],
             'purchase_date' => ['required', 'date_format:Y-m-d'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->where(
-                fn ($query) => $query->whereNull('deleted_at')
-                    ->orWhereIn('id', $this->purchase()?->lines()->pluck('product_id')->all() ?? []),
-            )],
+            'lines.*.product_id' => ['required', 'integer', Product::selectableExists($this->purchase()?->lines()->pluck('product_id')->all())],
             'lines.*.packages' => ['required', 'string', 'regex:/^(?!0+$)\d{1,6}$/'],
-            'lines.*.total_paid' => ['required', 'string', 'regex:/^(?!0+([.,]0+)?$)\d{1,9}([.,]\d{1,3})?$/'],
+            'lines.*.total_paid' => ['required', 'string', new MoneyFormat(9, allowZero: false)],
         ];
     }
 

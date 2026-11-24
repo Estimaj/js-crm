@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -49,7 +48,7 @@ class HandleInertiaRequests extends Middleware
             ],
             // The logged-in Staff member's Pending Appointments, of any date. Drives the Agenda dot.
             'pendingCount' => fn () => $request->user()
-                ? Appointment::query()->where('user_id', $request->user()->id)->where('status', AppointmentStatus::Pending->value)->count()
+                ? Appointment::query()->where('user_id', $request->user()->id)->pending()->count()
                 : 0,
             'flash' => ['booked' => $request->session()->get('booked')],
         ]);

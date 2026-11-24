@@ -79,7 +79,7 @@ final class StatusDesk
     {
         $latest = Appointment::query()
             ->where('client_id', $appointment->client_id)
-            ->where('status', AppointmentStatus::Completed->value)
+            ->completed()
             ->whereNotNull('colour_formula')
             ->whereHas('service', fn ($query) => $query->withTrashed()->where('uses_colour_formula', true))
             ->orderByDesc('starts_at')

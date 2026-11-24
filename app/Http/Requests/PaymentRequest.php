@@ -5,12 +5,13 @@ namespace App\Http\Requests;
 use App\Enums\PaymentMethod;
 use App\Models\Appointment;
 use App\Models\Payment;
+use App\Rules\MoneyFormat;
 use App\Support\Format;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Records a Payment towards an Appointment. Only the Staff member who booked
@@ -22,12 +23,7 @@ class PaymentRequest extends FormRequest
     {
         $appointment = $this->route('marcacao');
 
-        return $appointment instanceof Appointment && $appointment->user_id === $this->user()?->id;
-    }
-
-    protected function failedAuthorization(): never
-    {
-        throw new NotFoundHttpException;
+        return $appointment instanceof Appointment && Gate::authorize('recordPayment', $appointment)->allowed();
     }
 
     /**
@@ -36,7 +32,7 @@ class PaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'string', 'regex:/^\d{1,7}([.,]\d{1,3})?$/'],
+            'amount' => ['required', 'string', new MoneyFormat],
             'method' => ['required', 'string', Rule::enum(PaymentMethod::class)],
             'received_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];

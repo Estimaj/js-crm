@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\TrimsToNull;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SupplierRequest extends FormRequest
 {
+    use TrimsToNull;
+
     /**
      * Only the name is required.
      *
@@ -37,8 +40,6 @@ class SupplierRequest extends FormRequest
      */
     public function supplierAttributes(): array
     {
-        return collect($this->validated())
-            ->map(fn ($value) => is_string($value) && trim($value) !== '' ? trim($value) : null)
-            ->all();
+        return $this->trimmedToNull($this->validated());
     }
 }
