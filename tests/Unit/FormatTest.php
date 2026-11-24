@@ -2,8 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Enums\QuantityUnit;
 use App\Support\Format;
-use App\Support\QuantityUnit;
 use DateTimeImmutable;
 use DateTimeZone;
 use Tests\TestCase;

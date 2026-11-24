@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PurchaseStatus;
+use App\Enums\QuantityUnit;
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -9,7 +11,6 @@ use App\Models\PurchaseLine;
 use App\Models\StockMovement;
 use App\Stock\StockSummary;
 use App\Support\Format;
-use App\Support\QuantityUnit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -70,7 +71,7 @@ class ProdutosController extends Controller
     {
         return PurchaseLine::query()
             ->whereIn('product_id', $productIds)
-            ->whereHas('purchase', fn ($query) => $query->where('status', Purchase::CONFIRMED)->whereNull('deleted_at'))
+            ->whereHas('purchase', fn ($query) => $query->where('status', PurchaseStatus::Confirmed->value)->whereNull('deleted_at'))
             ->with('purchase')
             ->get()
             ->sortByDesc(fn (PurchaseLine $line) => [$line->purchase->purchase_date->toDateString(), $line->purchase_id, $line->id])
@@ -118,7 +119,7 @@ class ProdutosController extends Controller
         // Cost history: what each confirmed, undeleted Purchase paid per unit.
         $costHistory = PurchaseLine::query()
             ->where('product_id', $produto->id)
-            ->whereHas('purchase', fn ($query) => $query->where('status', Purchase::CONFIRMED)->whereNull('deleted_at'))
+            ->whereHas('purchase', fn ($query) => $query->where('status', PurchaseStatus::Confirmed->value)->whereNull('deleted_at'))
             ->with('purchase.supplier')
             ->get()
             ->sortByDesc(fn (PurchaseLine $line) => [$line->purchase->purchase_date->toDateString(), $line->id])

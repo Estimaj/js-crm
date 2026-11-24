@@ -22,8 +22,6 @@ class Payment extends Model
 
     use SoftDeletes;
 
-    public const METHODS = ['cash', 'card', 'bank_transfer', 'other'];
-
     protected $fillable = ['appointment_id', 'amount', 'method', 'received_on', 'recorded_by'];
 
     /** @return array<string, string> */

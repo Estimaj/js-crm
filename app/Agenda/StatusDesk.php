@@ -2,6 +2,8 @@
 
 namespace App\Agenda;
 
+use App\Enums\AppointmentStatus;
+use App\Enums\StockMovementType;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\StockMovement;
@@ -16,8 +18,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class StatusDesk
 {
-    public const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled', 'no_show'];
-
     public function __construct(private readonly StockLedger $ledger) {}
 
     public function change(Appointment $appointment, string $status, User $by): void
@@ -33,9 +33,9 @@ final class StatusDesk
 
             $locked->update(['status' => $status]);
 
-            if ($status === 'completed') {
+            if ($status === AppointmentStatus::Completed->value) {
                 $this->complete($locked, $by);
-            } elseif ($from === 'completed') {
+            } elseif ($from === AppointmentStatus::Completed->value) {
                 $this->uncomplete($locked, $by);
             }
 
@@ -60,7 +60,7 @@ final class StatusDesk
     private function uncomplete(Appointment $appointment, User $by): void
     {
         StockMovement::query()
-            ->where('type', 'outbound')
+            ->where('type', StockMovementType::Outbound->value)
             ->where('appointment_id', $appointment->id)
             ->orderBy('id')
             ->get()
@@ -79,7 +79,7 @@ final class StatusDesk
     {
         $latest = Appointment::query()
             ->where('client_id', $appointment->client_id)
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed->value)
             ->whereNotNull('colour_formula')
             ->whereHas('service', fn ($query) => $query->withTrashed()->where('uses_colour_formula', true))
             ->orderByDesc('starts_at')

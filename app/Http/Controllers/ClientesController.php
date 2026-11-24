@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AppointmentStatus;
+use App\Enums\ClientSort;
 use App\Http\Requests\ClientRequest;
 use App\Models\Appointment;
 use App\Models\Client;
@@ -18,10 +20,6 @@ use Inertia\Response;
 
 class ClientesController extends Controller
 {
-    private const SORT_NAME = 'name';
-
-    private const SORT_VISIT = 'visit';
-
     private const PER_PAGE = 15;
 
     /** The window that decides who counts as a Returning client. */
@@ -30,19 +28,19 @@ class ClientesController extends Controller
     public function index(Request $request): Response
     {
         $search = trim($request->string('search')->toString());
-        $sort = $request->string('sort')->toString() === self::SORT_VISIT ? self::SORT_VISIT : self::SORT_NAME;
+        $sort = ClientSort::tryFrom($request->string('sort')->toString()) ?? ClientSort::Name;
 
         // A Visit is a Completed Appointment.
         $lastVisit = DB::table('appointments')
             ->selectRaw('MAX(starts_at)')
             ->whereColumn('appointments.client_id', 'clients.id')
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed->value)
             ->whereNull('deleted_at');
 
         $visitCount = DB::table('appointments')
             ->selectRaw('COUNT(*)')
             ->whereColumn('appointments.client_id', 'clients.id')
-            ->where('status', 'completed')
+            ->where('status', AppointmentStatus::Completed->value)
             ->whereNull('deleted_at');
 
         $clients = Client::query()
@@ -57,7 +55,7 @@ class ClientesController extends Controller
                     ->orWhereRaw("phone LIKE ? ESCAPE '!'", [$like]));
             })
             // Most recent Visit first; Clients without one last.
-            ->when($sort === self::SORT_VISIT, fn ($query) => $query->orderByRaw('last_visit IS NULL')->orderByDesc('last_visit'))
+            ->when($sort === ClientSort::Visit, fn ($query) => $query->orderByRaw('last_visit IS NULL')->orderByDesc('last_visit'))
             ->orderBy('name')
             ->orderBy('id')
             ->paginate(self::PER_PAGE)
@@ -94,9 +92,9 @@ class ClientesController extends Controller
 
         $recent = Client::query()
             ->whereHas('appointments', fn ($query) => $query
-                ->where('status', 'completed')
+                ->where('status', AppointmentStatus::Completed->value)
                 ->whereBetween('starts_at', [$now->subDays(self::RETURNING_DAYS), $now]))
-            ->withCount(['appointments as visit_count' => fn ($query) => $query->where('status', 'completed')])
+            ->withCount(['appointments as visit_count' => fn ($query) => $query->where('status', AppointmentStatus::Completed->value)])
             ->get();
 
         return [
@@ -131,7 +129,7 @@ class ClientesController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $visits = $appointments->where('status', 'completed')->values();
+        $visits = $appointments->where('status', AppointmentStatus::Completed->value)->values();
 
         return Inertia::render('clientes/show', [
             'client' => [
@@ -148,7 +146,7 @@ class ClientesController extends Controller
                 'owes' => $visit->outstandingBalance() > 0,
             ])->all(),
             'upcoming' => $appointments
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])
                 ->where('starts_at', '>=', CarbonImmutable::now())
                 ->sortBy([['starts_at', 'asc'], ['id', 'asc']])
                 ->map(fn (Appointment $appointment) => $this->appointmentRow($appointment))

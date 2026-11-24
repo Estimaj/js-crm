@@ -25,8 +25,6 @@ class Appointment extends Model
 
     use SoftDeletes;
 
-    public const PENDING = 'pending';
-
     protected $fillable = [
         'client_id', 'user_id', 'service_id', 'starts_at', 'ends_at', 'status',
         'price', 'duration_minutes', 'hourly_rate', 'colour_formula', 'notes',

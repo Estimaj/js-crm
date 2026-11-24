@@ -2,8 +2,8 @@
 
 namespace App\Stock;
 
+use App\Enums\PurchaseStatus;
 use App\Models\Product;
-use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
@@ -23,7 +23,7 @@ final class StockSummary
         // Only confirmed, undeleted Purchases count (the relation includes deleted ones).
         $spent = PurchaseLine::query()
             ->whereHas('purchase', fn ($query) => $query
-                ->where('status', Purchase::CONFIRMED)
+                ->where('status', PurchaseStatus::Confirmed->value)
                 ->whereNull('deleted_at')
                 ->where('purchase_date', '>=', $start->toDateString())
                 ->where('purchase_date', '<', $start->addMonth()->toDateString()))

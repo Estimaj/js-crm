@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\PaymentMethod;
 use App\Models\Appointment;
 use App\Models\Payment;
 use App\Support\Format;
@@ -36,7 +37,7 @@ class PaymentRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'string', 'regex:/^\d{1,7}([.,]\d{1,3})?$/'],
-            'method' => ['required', 'string', Rule::in(Payment::METHODS)],
+            'method' => ['required', 'string', Rule::enum(PaymentMethod::class)],
             'received_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];
     }

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Agenda\StatusDesk;
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,7 +31,7 @@ class AppointmentStatusRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['status' => ['required', 'string', Rule::in(StatusDesk::STATUSES)]];
+        return ['status' => ['required', 'string', Rule::enum(AppointmentStatus::class)]];
     }
 
     /**

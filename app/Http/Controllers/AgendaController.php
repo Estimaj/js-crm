@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Agenda\Lanes;
 use App\Agenda\StatusDesk;
+use App\Enums\AgendaView;
+use App\Enums\AppointmentStatus;
 use App\Http\Requests\AppointmentRequest;
 use App\Http\Requests\AppointmentStatusRequest;
 use App\Models\Appointment;
@@ -30,10 +32,10 @@ class AgendaController extends Controller
 
     public function index(Request $request): Response
     {
-        $view = $request->string('view')->toString() === 'day' ? 'day' : 'week';
+        $view = AgendaView::tryFrom($request->string('view')->toString()) ?? AgendaView::Week;
         $date = $this->date($request->string('date')->toString());
-        $first = $view === 'week' ? $date->startOfWeek() : $date;
-        $dayCount = $view === 'week' ? 7 : 1;
+        $first = $view === AgendaView::Week ? $date->startOfWeek() : $date;
+        $dayCount = $view === AgendaView::Week ? 7 : 1;
 
         $appointments = Appointment::query()
             ->where('user_id', $request->user()->id)
@@ -122,7 +124,7 @@ class AgendaController extends Controller
                 'service_id' => $service->id,
                 'starts_at' => $startsAt,
                 'ends_at' => $startsAt->addMinutes($duration),
-                'status' => Appointment::PENDING,
+                'status' => AppointmentStatus::Pending->value,
                 'price' => $request->price() ?? $service->price,
                 'duration_minutes' => $duration,
                 'hourly_rate' => Setting::current()->hourly_rate,

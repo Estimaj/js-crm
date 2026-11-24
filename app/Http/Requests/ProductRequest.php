@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\QuantityUnit;
 use App\Support\Format;
-use App\Support\QuantityUnit;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;

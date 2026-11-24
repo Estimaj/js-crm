@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Support;
+namespace App\Enums;
 
 /**
  * The units a Product's quantities are kept in. The values match the

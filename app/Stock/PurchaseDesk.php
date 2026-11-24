@@ -2,6 +2,8 @@
 
 namespace App\Stock;
 
+use App\Enums\PurchaseStatus;
+use App\Enums\StockMovementType;
 use App\Models\Purchase;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -43,7 +45,7 @@ final class PurchaseDesk
 
                 StockMovement::query()->create([
                     'product_id' => $line->product_id,
-                    'type' => 'inbound',
+                    'type' => StockMovementType::Inbound->value,
                     'quantity' => $line->units_received,
                     'unit_cost' => $unitCost,
                     'total_cost' => $line->total_paid,
@@ -53,7 +55,7 @@ final class PurchaseDesk
                 ]);
             }
 
-            $locked->forceFill(['status' => Purchase::CONFIRMED, 'confirmed_at' => $now])->save();
+            $locked->forceFill(['status' => PurchaseStatus::Confirmed->value, 'confirmed_at' => $now])->save();
             $purchase->refresh();
 
             return true;
@@ -73,7 +75,7 @@ final class PurchaseDesk
 
             if ($purchase->isConfirmed()) {
                 StockMovement::query()
-                    ->where('type', 'inbound')
+                    ->where('type', StockMovementType::Inbound->value)
                     ->whereIn('purchase_line_id', $purchase->lines()->select('id'))
                     ->get()
                     ->each(fn (StockMovement $movement) => $this->ledger->reverse($movement, $by));

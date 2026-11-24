@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PurchaseStatus;
 use App\Models\Appointment;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -314,7 +315,7 @@ class DashboardTest extends TestCase
     private function purchase(string $date, int $total, bool $confirmed): void
     {
         $purchase = Purchase::factory()->create(['purchase_date' => $date]);
-        $purchase->forceFill(['status' => $confirmed ? Purchase::CONFIRMED : Purchase::UNDER_REVIEW])->save();
+        $purchase->forceFill(['status' => $confirmed ? PurchaseStatus::Confirmed->value : PurchaseStatus::UnderReview->value])->save();
         $purchase->lines()->create(['product_id' => Product::factory()->create()->id, 'units_received' => 1_000, 'total_paid' => $total]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PurchaseStatus;
 use Database\Factories\PurchaseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,10 +26,6 @@ class Purchase extends Model
 
     use SoftDeletes;
 
-    public const UNDER_REVIEW = 'under_review';
-
-    public const CONFIRMED = 'confirmed';
-
     protected $fillable = ['supplier_id', 'purchase_date'];
 
     protected function casts(): array
@@ -41,7 +38,7 @@ class Purchase extends Model
 
     public function isConfirmed(): bool
     {
-        return $this->status === self::CONFIRMED;
+        return $this->status === PurchaseStatus::Confirmed->value;
     }
 
     /** @return BelongsTo<Supplier, $this> */
