@@ -168,8 +168,5 @@ The `triage` skill in the `mattpocock-skills` plugin can manage this queue autom
 
 ### Where knowledge lives
 
-- [`CLAUDE.md`](CLAUDE.md): the short instructions the agent reads every session
-- [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary. Use these terms in issues, specs, and code
-- [`docs/adr/`](docs/adr/): decisions that are hard to reverse and had real alternatives
-- [`docs/agents/`](docs/agents/): the tracker and domain configuration for the skills
+- [`CLAUDE.md`](CLAUDE.md): the short instructions the agent reads every session. Its docs index points to every doc in the repo: the glossary, the architecture notes, the decision records and the agent docs
 - The skill instructions come from the `mattpocock-skills` plugin, not from this repo. Install it as described in [Before you start](#before-you-start)
