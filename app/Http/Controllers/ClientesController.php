@@ -9,6 +9,8 @@ use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Support\Format;
+use App\Support\Like;
+use App\Support\Rounding;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -48,7 +50,7 @@ class ClientesController extends Controller
             ->selectSub($lastVisit, 'last_visit')
             ->selectSub($visitCount, 'visit_count')
             ->when($search !== '', function ($query) use ($search) {
-                $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+                $like = Like::contains($search);
 
                 $query->where(fn ($query) => $query
                     ->whereRaw("name LIKE ? ESCAPE '!'", [$like])
@@ -101,7 +103,7 @@ class ClientesController extends Controller
             'clients' => Client::query()->count(),
             'returning_share' => $recent->isEmpty()
                 ? null
-                : (int) round($recent->where('visit_count', '>', 1)->count() / $recent->count() * 100),
+                : Rounding::halfUp($recent->where('visit_count', '>', 1)->count() / $recent->count() * 100),
             'new_this_month' => Client::query()->where('created_at', '>=', $now->startOfMonth())->count(),
         ];
     }
@@ -166,7 +168,7 @@ class ClientesController extends Controller
                 ->values()->all(),
             'visit_count' => $visits->count(),
             'total_label' => Format::money($visits->sum('price')),
-            'average_label' => $visits->isEmpty() ? null : Format::money((int) round($visits->sum('price') / $visits->count())),
+            'average_label' => $visits->isEmpty() ? null : Format::money(Rounding::halfUp($visits->sum('price') / $visits->count())),
             // An overpaid Visit never offsets what another one owes.
             'outstanding_label' => Format::money($visits->sum(fn (Appointment $visit) => max(0, $visit->outstandingBalance()))),
             'files' => $this->files($cliente),

@@ -13,6 +13,7 @@ use App\Models\PurchaseLine;
 use App\Models\Service;
 use App\Models\StockMovement;
 use App\Support\Format;
+use App\Support\Rounding;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -80,7 +81,7 @@ class DashboardController extends Controller
             ],
             'margin' => [
                 'amount' => Format::money($margin),
-                'percent' => $monthRevenue > 0 ? (int) round($margin * 100 / $monthRevenue) : null,
+                'percent' => $monthRevenue > 0 ? Rounding::halfUp($margin * 100 / $monthRevenue) : null,
             ],
             'finance' => [
                 'days' => $days->values(),
@@ -112,7 +113,7 @@ class DashboardController extends Controller
     /** The percentage change, or null when the previous period is zero and there is nothing to compare. */
     private static function change(int $current, int $previous): ?int
     {
-        return $previous === 0 ? null : (int) round(($current - $previous) * 100 / $previous);
+        return $previous === 0 ? null : Rounding::halfUp(($current - $previous) * 100 / $previous);
     }
 
     /** The price of Completed Appointments in the period, paid or not. */

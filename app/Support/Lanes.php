@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Agenda;
+namespace App\Support;
 
 /**
  * Side-by-side placement of overlapping Appointments within one day. Each

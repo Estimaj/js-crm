@@ -9,8 +9,9 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Models\StockMovement;
-use App\Stock\StockSummary;
+use App\Services\Stock\StockSummary;
 use App\Support\Format;
+use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,7 +27,7 @@ class ProdutosController extends Controller
 
         $products = Product::query()
             ->withStock()
-            ->when($search !== '', fn ($query) => $query->whereRaw("name LIKE ? ESCAPE '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%']))
+            ->when($search !== '', fn ($query) => $query->whereRaw("name LIKE ? ESCAPE '!'", [Like::contains($search)]))
             ->orderBy('name')
             ->orderBy('id')
             ->paginate(self::PER_PAGE)

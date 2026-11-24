@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Agenda\Lanes;
-use App\Agenda\StatusDesk;
 use App\Enums\AgendaView;
 use App\Enums\AppointmentStatus;
 use App\Http\Requests\AppointmentRequest;
@@ -14,7 +12,9 @@ use App\Models\Payment;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\TimeBlock;
+use App\Services\Agenda\StatusDesk;
 use App\Support\Format;
+use App\Support\Lanes;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;

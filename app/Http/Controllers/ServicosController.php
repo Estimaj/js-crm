@@ -9,6 +9,7 @@ use App\Models\Service;
 use App\Models\ServiceProduct;
 use App\Models\Setting;
 use App\Support\Format;
+use App\Support\Rounding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -35,7 +36,7 @@ class ServicosController extends Controller
                     'price' => Format::money($service->price),
                     'cost' => Format::money($cost),
                     // Estimated margin as a share of the price; null for a free Service.
-                    'margin_percent' => $service->price === 0 ? null : (int) round($margin / $service->price * 100),
+                    'margin_percent' => $service->price === 0 ? null : Rounding::halfUp($margin / $service->price * 100),
                     'uses_colour_formula' => $service->uses_colour_formula,
                 ];
             });

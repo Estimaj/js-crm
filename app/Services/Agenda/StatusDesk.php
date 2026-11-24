@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Agenda;
+namespace App\Services\Agenda;
 
 use App\Enums\AppointmentStatus;
 use App\Enums\StockMovementType;
@@ -8,7 +8,7 @@ use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\Stock\StockLedger;
+use App\Services\Stock\StockLedger;
 use Illuminate\Support\Facades\DB;
 
 /**
