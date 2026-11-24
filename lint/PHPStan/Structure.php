@@ -14,6 +14,7 @@ final class Structure
 {
     /** The namespace each kind of class must live in. */
     public const FOLDERS = [
+        'service' => 'App\\Services\\',
         'enum' => 'App\\Enums\\',
         'trait' => 'App\\Concerns\\',
         'interface' => 'App\\Contracts\\',
@@ -48,33 +49,43 @@ final class Structure
     public const SERVICE_AREAS = ['Agenda', 'Clients', 'Dashboard', 'Payments', 'Services', 'Stock'];
 
     /**
-     * Namespace prefixes each folder must not import. Each folder sits below
-     * the layers listed here, so importing them would reverse the dependency.
+     * What each folder may not import, and the fix to name when it does. Each
+     * folder sits below the layers listed in 'barred', so importing them would
+     * reverse the dependency. 'fix' names the place the code should move to.
      */
     public const FORBIDDEN_IMPORTS = [
-        'app/Services/' => ['App\\Http\\', 'Illuminate\\Http\\', 'Inertia\\'],
-        'app/Support/' => ['App\\Http\\', 'App\\Models\\', 'App\\Services\\', 'App\\Policies\\', 'Illuminate\\Http\\', 'Inertia\\'],
-        'app/Enums/' => ['App\\Http\\', 'App\\Models\\', 'App\\Services\\', 'App\\Support\\', 'Illuminate\\Http\\', 'Inertia\\', 'Illuminate\\Database\\'],
-        'app/Models/' => ['App\\Http\\', 'App\\Services\\', 'Illuminate\\Http\\', 'Inertia\\'],
-        'app/Policies/' => ['App\\Http\\', 'App\\Services\\'],
-        'app/Rules/' => ['App\\Http\\', 'App\\Services\\'],
-        'app/Concerns/' => ['App\\Http\\', 'App\\Services\\'],
-        'app/Contracts/' => ['App\\Http\\', 'App\\Services\\'],
-    ];
-
-    /**
-     * What to do instead when a folder imports a barred namespace. Each message
-     * names the place the code should move to.
-     */
-    public const IMPORT_FIXES = [
-        'app/Services/' => 'Services work with plain values, so move the HTTP work into the controller or a form request.',
-        'app/Support/' => 'Support helpers stand alone, so pass plain values in or move the code into the service that needs it.',
-        'app/Enums/' => 'Enums hold values and labels, so move the logic into the service that uses the enum.',
-        'app/Models/' => 'Models hold relations and casts, so move the query or HTTP work into a service or the controller.',
-        'app/Policies/' => 'Policies decide access from the model, so move business rules into a service and keep HTTP out.',
-        'app/Rules/' => 'Validation rules check one value, so move business rules into a service and keep HTTP out.',
-        'app/Concerns/' => 'Traits share behaviour, so move the HTTP or service work into the class that uses the trait.',
-        'app/Contracts/' => 'Contracts describe a shape only, so move the code that needs the import into the implementation.',
+        'app/Services/' => [
+            'barred' => ['App\\Http\\', 'Illuminate\\Http\\', 'Inertia\\'],
+            'fix' => 'Services work with plain values, so move the HTTP work into the controller or a form request.',
+        ],
+        'app/Support/' => [
+            'barred' => ['App\\Http\\', 'App\\Models\\', 'App\\Services\\', 'App\\Policies\\', 'Illuminate\\Http\\', 'Inertia\\'],
+            'fix' => 'Support helpers stand alone, so pass plain values in or move the code into the service that needs it.',
+        ],
+        'app/Enums/' => [
+            'barred' => ['App\\Http\\', 'App\\Models\\', 'App\\Services\\', 'App\\Support\\', 'Illuminate\\Http\\', 'Inertia\\', 'Illuminate\\Database\\'],
+            'fix' => 'Enums hold values and labels, so move the logic into the service that uses the enum.',
+        ],
+        'app/Models/' => [
+            'barred' => ['App\\Http\\', 'App\\Services\\', 'Illuminate\\Http\\', 'Inertia\\'],
+            'fix' => 'Models hold relations and casts, so move the query or HTTP work into a service or the controller.',
+        ],
+        'app/Policies/' => [
+            'barred' => ['App\\Http\\', 'App\\Services\\'],
+            'fix' => 'Policies decide access from the model, so move business rules into a service and keep HTTP out.',
+        ],
+        'app/Rules/' => [
+            'barred' => ['App\\Http\\', 'App\\Services\\'],
+            'fix' => 'Validation rules check one value, so move business rules into a service and keep HTTP out.',
+        ],
+        'app/Concerns/' => [
+            'barred' => ['App\\Http\\', 'App\\Services\\'],
+            'fix' => 'Traits share behaviour, so move the HTTP or service work into the class that uses the trait.',
+        ],
+        'app/Contracts/' => [
+            'barred' => ['App\\Http\\', 'App\\Services\\'],
+            'fix' => 'Contracts describe a shape only, so move the code that needs the import into the implementation.',
+        ],
     ];
 
     /** Controllers only do HTTP work, so these are banned there. */
@@ -84,4 +95,10 @@ final class Structure
 
     /** Row-lock methods that belong in a service, next to the write they guard. */
     public const ROW_LOCK_METHODS = ['lockForUpdate', 'sharedLock'];
+
+    /** Whether a file sits in a folder, given as a path such as /app/Http/Controllers/. */
+    public static function inFolder(string $file, string $folder): bool
+    {
+        return str_contains(str_replace('\\', '/', $file), $folder);
+    }
 }

@@ -27,11 +27,11 @@ final class ForbiddenRowLockRule implements Rule
 
     public function processNode(Node $node, Scope $scope): array
     {
-        if (! str_contains(str_replace('\\', '/', $scope->getFile()), Structure::CONTROLLER_PATH)) {
+        if (! $node->name instanceof Identifier || ! in_array($node->name->toString(), Structure::ROW_LOCK_METHODS, true)) {
             return [];
         }
 
-        if (! $node->name instanceof Identifier || ! in_array($node->name->toString(), Structure::ROW_LOCK_METHODS, true)) {
+        if (! Structure::inFolder($scope->getFile(), Structure::CONTROLLER_PATH)) {
             return [];
         }
 

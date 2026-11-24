@@ -75,12 +75,10 @@ final class StructureLintTest extends TestCase
     #[DataProvider('breaches')]
     public function test_rule_reports_its_breach(string $path, string $expected): void
     {
-        $matches = array_filter(
-            $this->messagesFor($path),
-            static fn (string $message): bool => str_contains($message, $expected),
-        );
+        $messages = $this->messagesFor($path);
 
-        $this->assertNotEmpty($matches, "Expected \"{$expected}\" in {$path}.");
+        $this->assertCount(1, $messages, $path);
+        $this->assertStringContainsString($expected, $messages[0]);
     }
 
     public function test_fixtures_report_only_the_expected_breaches(): void

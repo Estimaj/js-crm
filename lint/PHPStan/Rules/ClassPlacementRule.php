@@ -11,7 +11,6 @@ use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
-use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Classes are placed by what they are: a model lives in app/Models, a request
@@ -21,8 +20,6 @@ use PHPStan\Rules\RuleErrorBuilder;
  */
 final class ClassPlacementRule extends AbstractPlacementRule implements Rule
 {
-    private const SERVICES_NAMESPACE = 'App\\Services\\';
-
     public function getNodeType(): string
     {
         return Class_::class;
@@ -35,15 +32,10 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
         }
 
         $fqcn = $node->namespacedName->toString();
-        $errors = [];
-
         $kind = $this->kindOf($node, $scope);
+        $errors = $kind === null ? [] : $this->misplaced($fqcn, $kind);
 
-        if ($kind !== null) {
-            $errors = $this->misplaced($fqcn, $kind);
-        }
-
-        if (str_starts_with($fqcn, self::SERVICES_NAMESPACE)) {
+        if (str_starts_with($fqcn, Structure::FOLDERS['service'])) {
             $errors = [...$errors, ...$this->serviceArea($fqcn)];
         }
 
@@ -113,10 +105,5 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
         }
 
         return [];
-    }
-
-    private function error(string $message): IdentifierRuleError
-    {
-        return RuleErrorBuilder::message($message)->identifier('structure.placement')->build();
     }
 }

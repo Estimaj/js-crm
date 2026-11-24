@@ -26,7 +26,7 @@ final class TimeOfDayBranch
      */
     public static function check(Scope $scope, array $conditions): array
     {
-        if (! str_contains(str_replace('\\', '/', $scope->getFile()), Structure::CONTROLLER_PATH)) {
+        if (! Structure::inFolder($scope->getFile(), Structure::CONTROLLER_PATH)) {
             return [];
         }
 
