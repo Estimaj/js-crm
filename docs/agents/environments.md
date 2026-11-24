@@ -35,7 +35,7 @@ npm run typecheck
 A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, `public/build/` and `database/database.sqlite` are gitignored and are not copied, so run the bootstrap in each worktree.
 
 - **Don't copy `.env` from the main checkout.** It holds local credentials. The bootstrap generates a fresh `APP_KEY` for each worktree, which is enough for tests.
-- **Git hooks** are wired by husky. `core.hooksPath` is stored in the shared `.git/config`, so the first `npm ci` in any worktree sets it for all of them. Each worktree also needs its own `.husky/_`, which `npm ci` creates. Until then, git silently skips the hooks there.
+- **Git hooks** are wired by husky. `core.hooksPath` is stored in the shared `.git/config`, so the first `npm ci` in any worktree sets it for all of them. Each worktree also needs its own `.husky/_`, which `npm ci` creates. Until then, git silently skips the hooks there. The bootstrap fails if `.husky/_` is missing and tells you to run `npx husky`. The pre-commit hook runs lint-staged: ESLint and Prettier on scripts, Pint on PHP, Prettier on Markdown.
 - **Sail port clashes.** If two worktrees run Sail at the same time, set unused `APP_PORT`, `VITE_PORT` and `FORWARD_DB_PORT` values in each `.env`. The defaults are 80, 5173 and 3306.
 
 ## Cloud agent sandboxes
@@ -49,10 +49,11 @@ These don't work without Docker or extra setup:
 - **Boost MCP.** The `laravel-boost` server in `.mcp.json` runs through Sail, which needs its Docker containers running. On a host-only sandbox it fails with "Sail is not running". Ignore it there.
 - **Running the app.** The default `.env` points at a MySQL host that only exists inside Sail. To run the app in a sandbox, switch the connection to SQLite in `.env`, then migrate:
 
-  ```bash
-  php artisan migrate --force
-  php artisan serve
-  ```
+    ```bash
+    php artisan migrate --force
+    php artisan serve
+    ```
 
-  Set `DB_CONNECTION=sqlite` and `DB_DATABASE=database/database.sqlite` in `.env` first.
+    Set `DB_CONNECTION=sqlite` and `DB_DATABASE=database/database.sqlite` in `.env` first.
+
 - **GitHub issues.** The issue-tracker skills in [issue-tracker.md](issue-tracker.md) use `gh`, so the sandbox needs GitHub access to `Estimaj/js-crm`.

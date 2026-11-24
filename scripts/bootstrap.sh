@@ -44,6 +44,15 @@ if [ ! -d node_modules ]; then
     npm ci --no-audit --no-fund
 fi
 
+# `npm ci` runs husky through the "prepare" script, which creates .husky/_ and
+# points core.hooksPath at it. That script swallows its own failures, so check
+# the result here instead of letting commits silently skip the pre-commit hook.
+if [ ! -d .husky/_ ]; then
+    echo "error: the git hook folder .husky/_ is missing, so commits here would skip the pre-commit hook." >&2
+    echo "fix: run 'npx husky' in this checkout, then re-run scripts/bootstrap.sh." >&2
+    exit 1
+fi
+
 # PHPUnit renders Blade views that call @vite, which needs the build manifest.
 if [ ! -f public/build/manifest.json ]; then
     log "Building frontend assets"
