@@ -28,7 +28,7 @@ final class ForbiddenDbFacadeRule implements Rule
 
     public function processNode(Node $node, Scope $scope): array
     {
-        if (! $node->class instanceof Name || $scope->resolveName($node->class) !== Structure::DB_FACADE) {
+        if (! $node->class instanceof Name || ! in_array($scope->resolveName($node->class), [Structure::DB_FACADE, Structure::DB_FACADE_ALIAS], true)) {
             return [];
         }
 

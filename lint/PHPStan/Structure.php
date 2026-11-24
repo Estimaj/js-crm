@@ -93,6 +93,9 @@ final class Structure
 
     public const DB_FACADE = 'Illuminate\\Support\\Facades\\DB';
 
+    /** The global name Laravel registers for the DB facade, which a leading-backslash \DB resolves to. */
+    public const DB_FACADE_ALIAS = 'DB';
+
     /** Row-lock methods that belong in a service, next to the write they guard. */
     public const ROW_LOCK_METHODS = ['lockForUpdate', 'sharedLock'];
 

@@ -33,6 +33,12 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
 
         $fqcn = $node->namespacedName->toString();
         $kind = $this->kindOf($node, $scope);
+
+        // A class named *Policy inside App\Services is a service class, so the service area rules decide it.
+        if ($kind === 'policy' && str_starts_with($fqcn, Structure::FOLDERS['service'])) {
+            $kind = null;
+        }
+
         $errors = $kind === null ? [] : $this->misplaced($fqcn, $kind);
 
         if (str_starts_with($fqcn, Structure::FOLDERS['service'])) {

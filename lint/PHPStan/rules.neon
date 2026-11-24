@@ -11,7 +11,8 @@ services:
     - {class: Lint\PHPStan\Rules\ForbiddenImportRule, tags: [phpstan.rules.rule]}
     - {class: Lint\PHPStan\Rules\ForbiddenGroupImportRule, tags: [phpstan.rules.rule]}
     - {class: Lint\PHPStan\Rules\ForbiddenDbFacadeRule, tags: [phpstan.rules.rule]}
-    - {class: Lint\PHPStan\Rules\ForbiddenRowLockRule, tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenRowLockRule, arguments: [PhpParser\Node\Expr\MethodCall], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenRowLockRule, arguments: [PhpParser\Node\Expr\StaticCall], tags: [phpstan.rules.rule]}
     - {class: Lint\PHPStan\Rules\ForbiddenTimeIfRule, tags: [phpstan.rules.rule]}
     - {class: Lint\PHPStan\Rules\ForbiddenTimeBranchRule, arguments: [PhpParser\Node\Expr\Match_], tags: [phpstan.rules.rule]}
     - {class: Lint\PHPStan\Rules\ForbiddenTimeBranchRule, arguments: [PhpParser\Node\Expr\Ternary], tags: [phpstan.rules.rule]}
