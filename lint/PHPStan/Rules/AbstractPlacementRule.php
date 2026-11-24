@@ -20,14 +20,17 @@ abstract class AbstractPlacementRule
             return [];
         }
 
-        return [
-            RuleErrorBuilder::message(sprintf(
-                '%s %s must live in %s.',
-                ucfirst($kind),
-                $fqcn,
-                self::path($folder),
-            ))->identifier('structure.placement')->build(),
-        ];
+        return [$this->error(sprintf(
+            '%s %s must live in %s.',
+            ucfirst($kind),
+            $fqcn,
+            self::path($folder),
+        ))];
+    }
+
+    protected function error(string $message): IdentifierRuleError
+    {
+        return RuleErrorBuilder::message($message)->identifier('structure.placement')->build();
     }
 
     /** Turns App\Enums\ into app/Enums, so messages name the folder. */

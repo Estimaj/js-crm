@@ -24,8 +24,10 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
     - [`docs/adr/0002-money-and-quantities-in-thousandths.md`](docs/adr/0002-money-and-quantities-in-thousandths.md): money and quantities stored in thousandths.
     - [`docs/adr/0003-stock-as-movement-ledger.md`](docs/adr/0003-stock-as-movement-ledger.md): stock kept as a ledger of movements.
     - [`docs/adr/0004-payments-as-rows.md`](docs/adr/0004-payments-as-rows.md): payments stored as rows.
+    - [`docs/adr/0005-specs-in-github-issues.md`](docs/adr/0005-specs-in-github-issues.md): specs and tickets live in GitHub issues.
     - [`docs/adr/0006-structure-enforced-by-phpstan.md`](docs/adr/0006-structure-enforced-by-phpstan.md): folder layout enforced by PHPStan rules.
 - Agent docs:
     - [`docs/agents/domain.md`](docs/agents/domain.md): how skills read the domain docs.
     - [`docs/agents/environments.md`](docs/agents/environments.md): running Sail, worktrees and cloud sandboxes.
     - [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md): the GitHub Issues setup.
+    - [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md): the five triage labels and what each one means.
