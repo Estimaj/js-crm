@@ -17,7 +17,7 @@
             "eslint --fix",
             "prettier --write"
         ],
-        "*.php": "vendor/bin/pint"
+        "!(tests/Fixtures/**)*.php": "vendor/bin/pint"
     },
     "devDependencies": {
         "@eslint/js": "^9.19.0",
