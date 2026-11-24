@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Http\Requests\Concerns\TrimsToNull;
+use App\Concerns\TrimsToNull;
 use App\Models\TimeBlock;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;

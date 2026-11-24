@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Http\Requests\Concerns\TrimsToNull;
+use App\Concerns\TrimsToNull;
 use App\Models\Appointment;
 use App\Models\Service;
 use App\Rules\MoneyFormat;

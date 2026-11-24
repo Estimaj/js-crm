@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\Concerns;
+namespace App\Concerns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
