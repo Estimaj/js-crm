@@ -75,8 +75,7 @@ class ClientesController extends Controller
                 'staff' => $visit->user->name,
                 'colour_formula' => $visit->colour_formula,
                 'notes' => $visit->notes,
-                'outstanding_label' => Format::money($this->figures->owed($visit)),
-                'owes' => $visit->outstandingBalance() > 0,
+                ...$this->figures->visitBalance($visit),
             ])->all(),
             'upcoming' => $appointments
                 ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])

@@ -130,6 +130,18 @@ final class ClientFigures
         ];
     }
 
+    /**
+     * What one Visit shows about its balance, from the single owed rule.
+     *
+     * @return array{outstanding_label: string, owes: bool}
+     */
+    public function visitBalance(Appointment $visit): array
+    {
+        $owed = $this->owed($visit);
+
+        return ['outstanding_label' => Format::money($owed), 'owes' => $owed > 0];
+    }
+
     /** What a Visit still owes; an overpaid Visit owes nothing. */
     public function owed(Appointment $visit): int
     {
