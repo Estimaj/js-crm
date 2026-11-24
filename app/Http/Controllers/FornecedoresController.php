@@ -3,15 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SupplierRequest;
-use App\Models\Purchase;
 use App\Models\Supplier;
-use App\Support\Format;
+use App\Services\Stock\SupplierFigures;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class FornecedoresController extends Controller
 {
+    public function __construct(private readonly SupplierFigures $figures) {}
+
     public function index(): Response
     {
         return Inertia::render('fornecedores/index', [
@@ -33,21 +34,9 @@ class FornecedoresController extends Controller
 
     public function show(Supplier $fornecedor): Response
     {
-        $purchases = $fornecedor->purchases()
-            ->withSum('lines as total', 'total_paid')
-            ->orderByDesc('purchase_date')
-            ->orderByDesc('id')
-            ->get()
-            ->map(fn (Purchase $purchase) => [
-                'id' => $purchase->id,
-                'date' => Format::date($purchase->purchase_date),
-                'status' => $purchase->status,
-                'total' => Format::money((int) $purchase->total),
-            ]);
-
         return Inertia::render('fornecedores/show', [
             'supplier' => $fornecedor->only(['id', 'name', 'phone', 'email', 'nif']),
-            'purchases' => $purchases,
+            'purchases' => $this->figures->purchases($fornecedor),
         ]);
     }
 

@@ -5,9 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\QuantityUnit;
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
-use App\Models\Purchase;
-use App\Models\PurchaseLine;
 use App\Models\StockMovement;
+use App\Services\Stock\ProductFigures;
 use App\Services\Stock\StockSummary;
 use App\Support\Format;
 use App\Support\Like;
@@ -19,6 +18,8 @@ use Inertia\Response;
 class ProdutosController extends Controller
 {
     private const PER_PAGE = 15;
+
+    public function __construct(private readonly ProductFigures $figures) {}
 
     public function index(Request $request): Response
     {
@@ -32,52 +33,14 @@ class ProdutosController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
-        $lastPurchases = $this->lastPurchases($products->pluck('id')->all());
-
-        $products->through(function (Product $product) use ($lastPurchases) {
-            $unit = QuantityUnit::from($product->unit);
-            $line = $lastPurchases[$product->id] ?? null;
-
-            return [
-                'id' => $product->id,
-                'name' => $product->name,
-                'unit' => $product->unit,
-                'cost_per_unit' => Format::unitCost($product->cost_per_unit, $unit),
-                'stock' => Format::quantity((int) $product->stock, $unit),
-                'minimum_quantity' => Format::quantity($product->minimum_quantity, $unit),
-                'low_stock' => $product->isLowStock(),
-                'last_purchase' => $line === null ? null : implode(' · ', [
-                    Format::date($line->purchase->purchase_date),
-                    Format::quantity((int) $line->units_received, $unit),
-                    Format::money((int) $line->total_paid),
-                ]),
-            ];
-        });
+        $rows = $this->figures->rows($products->items());
+        $products->through(fn (Product $product) => $rows[$product->id]);
 
         return Inertia::render('produtos/index', [
             'products' => $products,
             'search' => $search,
             'summary' => StockSummary::get(),
         ]);
-    }
-
-    /**
-     * The latest line of a confirmed, undeleted Purchase for each Product.
-     *
-     * @param  list<int>  $productIds
-     * @return array<int, PurchaseLine>
-     */
-    private function lastPurchases(array $productIds): array
-    {
-        return PurchaseLine::query()
-            ->whereIn('product_id', $productIds)
-            ->whereHas('purchase', fn ($query) => $query->confirmed())
-            ->with('purchase')
-            ->get()
-            ->sortByDesc(fn (PurchaseLine $line) => [$line->purchase->purchase_date->toDateString(), $line->purchase_id, $line->id])
-            ->unique('product_id')
-            ->keyBy('product_id')
-            ->all();
     }
 
     public function create(): Response
@@ -116,24 +79,8 @@ class ProdutosController extends Controller
                 'reversed' => in_array($movement->id, $reversedIds, true),
             ]);
 
-        // Cost history: what each confirmed, undeleted Purchase paid per unit.
-        $costHistory = PurchaseLine::query()
-            ->where('product_id', $produto->id)
-            ->whereHas('purchase', fn ($query) => $query->confirmed())
-            ->with('purchase.supplier')
-            ->get()
-            ->sortByDesc(fn (PurchaseLine $line) => [$line->purchase->purchase_date->toDateString(), $line->id])
-            ->map(fn (PurchaseLine $line) => [
-                'id' => $line->id,
-                'purchase_id' => $line->purchase_id,
-                'date' => Format::date($line->purchase->purchase_date),
-                'supplier' => $line->purchase->supplier->name,
-                'unit_cost' => Format::unitCost((int) $line->unit_cost, $unit),
-            ])
-            ->values();
-
         return Inertia::render('produtos/show', [
-            'cost_history' => $costHistory,
+            'cost_history' => $this->figures->costHistory($produto, $unit),
             'product' => [
                 'id' => $produto->id,
                 'name' => $produto->name,

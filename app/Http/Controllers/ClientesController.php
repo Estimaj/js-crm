@@ -9,106 +9,34 @@ use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Services\Agenda\AppointmentRow;
+use App\Services\Clients\ClientFigures;
 use App\Support\Format;
-use App\Support\Like;
-use App\Support\Rounding;
 use Carbon\CarbonImmutable;
-use DateTimeImmutable;
-use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ClientesController extends Controller
 {
-    public function __construct(private readonly AppointmentRow $rows) {}
-
     private const PER_PAGE = 15;
 
-    /** The window that decides who counts as a Returning client. */
-    private const RETURNING_DAYS = 90;
+    public function __construct(
+        private readonly AppointmentRow $rows,
+        private readonly ClientFigures $figures,
+    ) {}
 
     public function index(Request $request): Response
     {
         $search = trim($request->string('search')->toString());
         $sort = ClientSort::tryFrom($request->string('sort')->toString()) ?? ClientSort::Name;
 
-        // A Visit is a Completed Appointment.
-        $lastVisit = DB::table('appointments')
-            ->selectRaw('MAX(starts_at)')
-            ->whereColumn('appointments.client_id', 'clients.id')
-            ->where('status', AppointmentStatus::Completed->value)
-            ->whereNull('deleted_at');
-
-        $visitCount = DB::table('appointments')
-            ->selectRaw('COUNT(*)')
-            ->whereColumn('appointments.client_id', 'clients.id')
-            ->where('status', AppointmentStatus::Completed->value)
-            ->whereNull('deleted_at');
-
-        $clients = Client::query()
-            ->select(['id', 'name', 'phone', 'email'])
-            ->selectSub($lastVisit, 'last_visit')
-            ->selectSub($visitCount, 'visit_count')
-            ->when($search !== '', function ($query) use ($search) {
-                $like = Like::contains($search);
-
-                $query->where(fn ($query) => $query
-                    ->whereRaw("name LIKE ? ESCAPE '!'", [$like])
-                    ->orWhereRaw("phone LIKE ? ESCAPE '!'", [$like]));
-            })
-            // Most recent Visit first; Clients without one last.
-            ->when($sort === ClientSort::Visit, fn ($query) => $query->orderByRaw('last_visit IS NULL')->orderByDesc('last_visit'))
-            ->orderBy('name')
-            ->orderBy('id')
-            ->paginate(self::PER_PAGE)
-            ->withQueryString()
-            ->through(fn (Client $client) => [
-                'id' => $client->id,
-                'name' => $client->name,
-                'phone' => $client->phone,
-                'email' => $client->email,
-                'visits' => (int) $client->visit_count,
-                'last_visit' => $client->last_visit === null
-                    ? null
-                    // starts_at is stored in app.timezone, so read it back in that zone.
-                    : Format::date(new DateTimeImmutable($client->last_visit, new DateTimeZone(config('app.timezone')))),
-            ]);
-
         return Inertia::render('clientes/index', [
-            'clients' => $clients,
+            'clients' => $this->figures->list($search, $sort, self::PER_PAGE),
             'search' => $search,
             'sort' => $sort,
-            'summary' => $this->summary(),
+            'summary' => $this->figures->summary(),
         ]);
-    }
-
-    /**
-     * The three cards above the list. The Returning client share is of the Clients
-     * with a Visit in the last 90 days, and is null when there are none.
-     *
-     * @return array{clients: int, returning_share: int|null, new_this_month: int}
-     */
-    private function summary(): array
-    {
-        $now = CarbonImmutable::now();
-
-        $recent = Client::query()
-            ->whereHas('appointments', fn ($query) => $query
-                ->completed()
-                ->whereBetween('starts_at', [$now->subDays(self::RETURNING_DAYS), $now]))
-            ->withCount(['appointments as visit_count' => fn ($query) => $query->completed()])
-            ->get();
-
-        return [
-            'clients' => Client::query()->count(),
-            'returning_share' => $recent->isEmpty()
-                ? null
-                : Rounding::halfUp($recent->where('visit_count', '>', 1)->count() / $recent->count() * 100),
-            'new_this_month' => Client::query()->where('created_at', '>=', $now->startOfMonth())->count(),
-        ];
     }
 
     public function create(): Response
@@ -147,7 +75,7 @@ class ClientesController extends Controller
                 'staff' => $visit->user->name,
                 'colour_formula' => $visit->colour_formula,
                 'notes' => $visit->notes,
-                'outstanding_label' => Format::money(max(0, $visit->outstandingBalance())),
+                'outstanding_label' => Format::money($this->figures->owed($visit)),
                 'owes' => $visit->outstandingBalance() > 0,
             ])->all(),
             'upcoming' => $appointments
@@ -156,24 +84,7 @@ class ClientesController extends Controller
                 ->sortBy([['starts_at', 'asc'], ['id', 'asc']])
                 ->map(fn (Appointment $appointment) => $this->rows->ficha($appointment))
                 ->values()->all(),
-            'value_by_service' => $visits->groupBy('service_id')
-                ->map(fn ($group) => [
-                    'service' => $group->first()->service->name,
-                    'visits' => $group->count(),
-                    'total' => $group->sum('price'),
-                ])
-                ->sortBy([['total', 'desc'], ['service', 'asc']])
-                ->map(fn (array $row) => [
-                    'service' => $row['service'],
-                    'visits' => $row['visits'],
-                    'total_label' => Format::money($row['total']),
-                ])
-                ->values()->all(),
-            'visit_count' => $visits->count(),
-            'total_label' => Format::money($visits->sum('price')),
-            'average_label' => $visits->isEmpty() ? null : Format::money(Rounding::halfUp($visits->sum('price') / $visits->count())),
-            // An overpaid Visit never offsets what another one owes.
-            'outstanding_label' => Format::money($visits->sum(fn (Appointment $visit) => max(0, $visit->outstandingBalance()))),
+            ...$this->figures->ficha($visits),
             'files' => $this->files($cliente),
         ]);
     }
