@@ -7,6 +7,8 @@ namespace Lint\PHPStan\Rules;
 use Lint\PHPStan\Structure;
 use PhpParser\Node;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\NullsafeMethodCall;
+use PhpParser\Node\Expr\NullsafePropertyFetch;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Identifier;
 use PhpParser\NodeFinder;
@@ -26,7 +28,7 @@ final class TimeOfDayBranch
      */
     public static function check(Scope $scope, array $conditions): array
     {
-        if (! str_contains(str_replace('\\', '/', $scope->getFile()), Structure::CONTROLLER_PATH)) {
+        if (! Structure::inFolder($scope->getFile(), Structure::CONTROLLER_PATH)) {
             return [];
         }
 
@@ -43,12 +45,13 @@ final class TimeOfDayBranch
         return [];
     }
 
-    /** Whether the expression reads the hour of the day, such as $now->hour. */
+    /** Whether the expression reads the hour of the day, such as $now->hour or $now?->hour. */
     private static function readsHour(Node $expr): bool
     {
         return (new NodeFinder)->findFirst(
             $expr,
-            static fn (Node $child): bool => ($child instanceof PropertyFetch || $child instanceof MethodCall)
+            static fn (Node $child): bool => ($child instanceof PropertyFetch || $child instanceof NullsafePropertyFetch
+                || $child instanceof MethodCall || $child instanceof NullsafeMethodCall)
                 && $child->name instanceof Identifier
                 && $child->name->toString() === 'hour',
         ) !== null;

@@ -28,11 +28,11 @@ final class ForbiddenDbFacadeRule implements Rule
 
     public function processNode(Node $node, Scope $scope): array
     {
-        if (! str_contains(str_replace('\\', '/', $scope->getFile()), Structure::CONTROLLER_PATH)) {
+        if (! $node->class instanceof Name || ! in_array($scope->resolveName($node->class), [Structure::DB_FACADE, Structure::DB_FACADE_ALIAS], true)) {
             return [];
         }
 
-        if (! $node->class instanceof Name || $scope->resolveName($node->class) !== Structure::DB_FACADE) {
+        if (! Structure::inFolder($scope->getFile(), Structure::CONTROLLER_PATH)) {
             return [];
         }
 

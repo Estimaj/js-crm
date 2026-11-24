@@ -18,6 +18,7 @@ final class StructureLintTest extends TestCase
     private const CLEAN = [
         'app/Services/Agenda/LintFixtureGoodBooking.php',
         'app/Services/Stock/LintFixtureGoodStock.php',
+        'app/Services/Clients/LintFixtureRetentionPolicy.php',
         'app/Enums/LintFixtureGoodEnum.php',
         'app/Http/Controllers/LintFixtureGoodController.php',
         'app/Concerns/LintFixtureGoodTrait.php',
@@ -63,6 +64,11 @@ final class StructureLintTest extends TestCase
         yield 'a controller branching on the hour with if' => ['app/Http/Controllers/LintFixtureBadIfController.php', 'Controllers must not branch on the time of day'];
         yield 'a controller branching on the hour with a ternary' => ['app/Http/Controllers/LintFixtureBadTernaryController.php', 'Controllers must not branch on the time of day'];
         yield 'a controller branching on the hour with switch' => ['app/Http/Controllers/LintFixtureBadSwitchController.php', 'Controllers must not branch on the time of day'];
+        yield 'a controller branching on the hour with match on true' => ['app/Http/Controllers/LintFixtureBadMatchTrueController.php', 'Controllers must not branch on the time of day'];
+        yield 'a controller branching on the hour with switch on true' => ['app/Http/Controllers/LintFixtureBadSwitchTrueController.php', 'Controllers must not branch on the time of day'];
+        yield 'a controller branching on a nullsafe hour' => ['app/Http/Controllers/LintFixtureBadNullsafeController.php', 'Controllers must not branch on the time of day'];
+        yield 'a controller taking a row lock through a static call' => ['app/Http/Controllers/LintFixtureBadStaticLockController.php', 'Controllers must not take row locks (lockForUpdate)'];
+        yield 'a controller calling the DB facade through a leading backslash' => ['app/Http/Controllers/LintFixtureBadLeadingBackslashDbController.php', 'Controllers must not call DB::transaction()'];
     }
 
     public function test_clean_fixtures_report_nothing(): void
@@ -75,12 +81,10 @@ final class StructureLintTest extends TestCase
     #[DataProvider('breaches')]
     public function test_rule_reports_its_breach(string $path, string $expected): void
     {
-        $matches = array_filter(
-            $this->messagesFor($path),
-            static fn (string $message): bool => str_contains($message, $expected),
-        );
+        $messages = $this->messagesFor($path);
 
-        $this->assertNotEmpty($matches, "Expected \"{$expected}\" in {$path}.");
+        $this->assertCount(1, $messages, $path);
+        $this->assertStringContainsString($expected, $messages[0]);
     }
 
     public function test_fixtures_report_only_the_expected_breaches(): void
