@@ -35,6 +35,8 @@ final class Dashboard
 
     private readonly CarbonImmutable $weekStart;
 
+    private ?int $monthRevenue = null;
+
     public function __construct(private readonly CarbonImmutable $now)
     {
         $this->today = $now->startOfDay();
@@ -43,13 +45,19 @@ final class Dashboard
         $this->weekStart = $now->startOfWeek();
     }
 
+    /** The date the Today list is for, as Y-m-d. */
+    public function todayDate(): string
+    {
+        return $this->today->toDateString();
+    }
+
     public static function at(CarbonImmutable $now): self
     {
         return new self($now);
     }
 
     /**
-     * The user's Appointments of today, leaving out Cancelled and No-show.
+     * The Staff member's Appointments of today, leaving out Cancelled and No-show.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -72,7 +80,7 @@ final class Dashboard
     public function revenue(): array
     {
         $today = $this->revenueBetween($this->today, $this->tomorrow);
-        $month = $this->revenueBetween($this->monthStart, $this->tomorrow);
+        $month = $this->monthRevenue();
         $lastMonthStart = $this->monthStart->subMonthNoOverflow();
         $sameDaysLastMonth = $lastMonthStart->addDays(min($this->now->day, $lastMonthStart->daysInMonth));
 
@@ -88,7 +96,7 @@ final class Dashboard
     public function margin(): array
     {
         $margin = $this->marginBetween($this->monthStart, $this->tomorrow);
-        $monthRevenue = $this->revenueBetween($this->monthStart, $this->tomorrow);
+        $monthRevenue = $this->monthRevenue();
 
         return [
             'amount' => Format::money($margin),
@@ -111,7 +119,7 @@ final class Dashboard
 
         return [
             'days' => $days->values(),
-            'month_revenue' => Format::money($this->revenueBetween($this->monthStart, $this->tomorrow)),
+            'month_revenue' => Format::money($this->monthRevenue()),
             'change' => self::change(
                 $this->revenueBetween($this->weekStart, $this->tomorrow),
                 $this->revenueBetween($this->weekStart->subWeek(), $this->tomorrow->subWeek()),
@@ -144,6 +152,12 @@ final class Dashboard
     private static function change(int $current, int $previous): ?int
     {
         return $previous === 0 ? null : Rounding::halfUp(($current - $previous) * 100 / $previous);
+    }
+
+    /** Revenue from the start of the month to now, calculated once per page. */
+    private function monthRevenue(): int
+    {
+        return $this->monthRevenue ??= $this->revenueBetween($this->monthStart, $this->tomorrow);
     }
 
     /** The price of Completed Appointments in the period, paid or not. */

@@ -24,7 +24,7 @@ class DashboardController extends Controller
             'greeting' => TimeOfDay::fromHour($now->hour)->label(),
             'first_name' => explode(' ', trim($request->user()->name))[0],
             'today' => $dashboard->today($request->user()),
-            'today_date' => $now->startOfDay()->toDateString(),
+            'today_date' => $dashboard->todayDate(),
             'revenue' => $dashboard->revenue(),
             'margin' => $dashboard->margin(),
             'finance' => $dashboard->finance(),
