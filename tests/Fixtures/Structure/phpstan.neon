@@ -1,0 +1,11 @@
+# Runs the structure rules over the fixtures in this folder. Used by
+# tests/Unit/Lint/StructureLintTest.php. CI's analyse step does not read it.
+
+includes:
+    - ../../../lint/PHPStan/rules.neon
+
+parameters:
+    paths:
+        - .
+
+    level: 0
