@@ -3,15 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AgendaView;
-use App\Enums\AppointmentStatus;
 use App\Http\Requests\AppointmentRequest;
 use App\Http\Requests\AppointmentStatusRequest;
 use App\Models\Appointment;
 use App\Models\Client;
-use App\Models\Payment;
 use App\Models\Service;
-use App\Models\Setting;
 use App\Models\TimeBlock;
+use App\Services\Agenda\AppointmentRow;
+use App\Services\Agenda\Booking;
 use App\Services\Agenda\StatusDesk;
 use App\Support\Format;
 use App\Support\Lanes;
@@ -19,7 +18,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,7 +26,11 @@ use Inertia\Response;
  */
 class AgendaController extends Controller
 {
-    public function __construct(private readonly StatusDesk $statusDesk) {}
+    public function __construct(
+        private readonly StatusDesk $statusDesk,
+        private readonly Booking $booking,
+        private readonly AppointmentRow $rows,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -61,35 +63,11 @@ class AgendaController extends Controller
             'date' => $date->toDateString(),
             'today' => CarbonImmutable::now()->toDateString(),
             'days' => collect(range(0, $dayCount - 1))->map(fn (int $offset) => $first->addDays($offset)->toDateString())->all(),
-            'appointments' => $appointments->map(fn (Appointment $appointment) => [
-                'id' => $appointment->id,
-                'date' => $appointment->starts_at->toDateString(),
-                'start' => $this->minutes($appointment->starts_at),
-                'duration_minutes' => $appointment->duration_minutes,
-                'lane' => $lanes[$appointment->id]['lane'],
-                'lanes' => $lanes[$appointment->id]['lanes'],
-                'status' => $appointment->status,
-                'client_id' => $appointment->client_id,
-                'client_name' => $appointment->client->name,
-                'service_id' => $appointment->service_id,
-                'service_name' => $appointment->service->name,
-                'time' => $appointment->starts_at->format('H:i'),
-                'price' => Format::moneyInput($appointment->price),
-                'price_label' => Format::money($appointment->price),
-                'uses_colour_formula' => $appointment->service->uses_colour_formula,
-                'colour_formula' => $appointment->colour_formula,
-                'notes' => $appointment->notes,
-                'payments' => $appointment->payments->map(fn (Payment $payment) => [
-                    'id' => $payment->id,
-                    'amount_label' => Format::money($payment->amount),
-                    'method' => $payment->method,
-                    'received_on' => Format::date($payment->received_on),
-                    'recorded_by' => $payment->recorder->name,
-                ])->values(),
-                'outstanding' => Format::moneyInput(max(0, $appointment->outstandingBalance())),
-                'outstanding_label' => Format::money(max(0, $appointment->outstandingBalance())),
-                'is_paid' => $appointment->outstandingBalance() <= 0,
-            ])->values(),
+            'appointments' => $appointments->map(fn (Appointment $appointment) => $this->rows->agenda(
+                $appointment,
+                $lanes[$appointment->id]['lane'],
+                $lanes[$appointment->id]['lanes'],
+            ))->values(),
             'time_blocks' => $this->timeBlocks($request->user()->id, $first, $dayCount),
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
             'services' => $this->services(),
@@ -100,40 +78,21 @@ class AgendaController extends Controller
         ]);
     }
 
-    /**
-     * Books an Appointment for the logged-in Staff member. It starts Pending
-     * and copies the Service's price and duration and the current Hourly rate.
-     */
+    /** Books an Appointment for the logged-in Staff member (see the Booking service). */
     public function store(AppointmentRequest $request): RedirectResponse
     {
-        $service = Service::query()->findOrFail($request->integer('service_id'));
-        $startsAt = $request->startsAt();
-        $duration = $request->duration() ?? $service->duration_minutes;
-
-        $appointment = DB::transaction(function () use ($request, $service, $startsAt, $duration): Appointment {
-            $client = $request->filled('client_id')
-                ? Client::query()->findOrFail($request->integer('client_id'))
-                : Client::query()->create([
-                    'name' => trim($request->string('new_client_name')->toString()),
-                    'phone' => $request->nullableText('new_client_phone'),
-                ]);
-
-            return Appointment::query()->create([
-                'client_id' => $client->id,
-                'user_id' => $request->user()->id,
-                'service_id' => $service->id,
-                'starts_at' => $startsAt,
-                'ends_at' => $startsAt->addMinutes($duration),
-                'status' => AppointmentStatus::Pending->value,
-                'price' => $request->price() ?? $service->price,
-                'duration_minutes' => $duration,
-                'hourly_rate' => Setting::current()->hourly_rate,
-                // Left blank, a Service that uses it starts with the Client colour formula.
-                'colour_formula' => $request->nullableText('colour_formula')
-                    ?? ($service->uses_colour_formula ? $client->colour_formula : null),
-                'notes' => $request->nullableText('notes'),
-            ]);
-        });
+        $appointment = $this->booking->book(
+            by: $request->user(),
+            service: Service::query()->findOrFail($request->integer('service_id')),
+            startsAt: $request->startsAt(),
+            duration: $request->duration(),
+            price: $request->price(),
+            clientId: $request->filled('client_id') ? $request->integer('client_id') : null,
+            newClientName: $request->string('new_client_name')->toString(),
+            newClientPhone: $request->nullableText('new_client_phone'),
+            colourFormula: $request->nullableText('colour_formula'),
+            notes: $request->nullableText('notes'),
+        );
 
         // An Appointment ending at 24:00 leaves no room on the Agenda's day to continue.
         if (! $appointment->ends_at->isSameDay($appointment->starts_at)) {

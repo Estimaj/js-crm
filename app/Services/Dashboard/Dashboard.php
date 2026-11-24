@@ -13,6 +13,7 @@ use App\Models\PurchaseLine;
 use App\Models\Service;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\Agenda\AppointmentRow;
 use App\Support\Format;
 use App\Support\Rounding;
 use Carbon\CarbonImmutable;
@@ -72,7 +73,7 @@ final class Dashboard
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get()
-            ->map(fn (Appointment $appointment) => $this->row($appointment))
+            ->map(fn (Appointment $appointment) => (new AppointmentRow)->today($appointment))
             ->values();
     }
 
@@ -201,19 +202,5 @@ final class Dashboard
                 ->where('status', PurchaseStatus::Confirmed->value)
                 ->whereDate('purchase_date', $day->toDateString()))
             ->sum('total_paid');
-    }
-
-    /** @return array<string, mixed> */
-    private function row(Appointment $appointment): array
-    {
-        return [
-            'id' => $appointment->id,
-            'time' => $appointment->starts_at->format('H:i'),
-            'client_id' => $appointment->client_id,
-            'client_name' => $appointment->client->name,
-            'service_name' => $appointment->service->name,
-            'status' => $appointment->status,
-            'status_label' => AppointmentStatus::from($appointment->status)->label(),
-        ];
     }
 }
