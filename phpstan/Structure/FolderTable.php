@@ -16,6 +16,8 @@ final class FolderTable
     public const FOLDERS = [
         self::ENUM => 'Enums',
         'model' => 'Models',
+        'provider' => 'Providers',
+        'contract' => 'Contracts',
         'policy' => 'Policies',
         'rule' => 'Rules',
         'concern' => 'Concerns',

@@ -14,3 +14,11 @@ services:
         class: Tools\Structure\EnumFolderRule
         tags:
             - phpstan.rules.rule
+    -
+        class: Tools\Structure\ClassPlacementRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tools\Structure\TraitPlacementRule
+        tags:
+            - phpstan.rules.rule
