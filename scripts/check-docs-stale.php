@@ -14,7 +14,8 @@ declare(strict_types=1);
  *     ---
  *
  * Patterns are paths relative to the repo root. `*` matches within one folder,
- * `**` matches across folders. Docs without a `covers` list are never checked.
+ * `**` matches across folders,
+ * including none (a pattern `app/` + `**` + `/Foo.php` matches `app/Foo.php`). Docs without a `covers` list are never checked.
  * When a changed file matches a doc's patterns and the doc itself is not in the
  * same change, the check fails and names the doc.
  *
@@ -75,8 +76,13 @@ function toRegex(string $pattern): string
     for ($i = 0; $i < $length; $i++) {
         if ($pattern[$i] === '*') {
             if (($pattern[$i + 1] ?? '') === '*') {
-                $regex .= '.*';
                 $i++;
+                if (($pattern[$i + 1] ?? '') === '/') {
+                    $i++;
+                    $regex .= '(?:.*/)?';
+                } else {
+                    $regex .= '.*';
+                }
             } else {
                 $regex .= '[^/]*';
             }
@@ -92,7 +98,8 @@ function toRegex(string $pattern): string
 function covers(string $file): array
 {
     $lines = file($file, FILE_IGNORE_NEW_LINES);
-    if ($lines === false || ($lines[0] ?? '') !== '---') {
+    $lines = $lines === false ? [] : array_map(static fn (string $line): string => rtrim($line, "\r"), $lines);
+    if (($lines[0] ?? '') !== '---') {
         return [];
     }
     $patterns = [];

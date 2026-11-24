@@ -31,6 +31,15 @@ final class DocsStaleCheckTest extends TestCase
         $this->assertSame(1, $code);
     }
 
+    public function test_double_star_matches_zero_or_more_folders(): void
+    {
+        [$code] = $this->check('covered', ['lib/Foo.php']);
+        $this->assertSame(1, $code);
+
+        [$code] = $this->check('covered', ['lib/a/b/Foo.php']);
+        $this->assertSame(1, $code);
+    }
+
     public function test_covered_code_with_its_doc_passes(): void
     {
         [$code, $output] = $this->check('covered', ['app/Providers/AppServiceProvider.php', 'docs/architecture.md']);
