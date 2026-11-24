@@ -4,51 +4,16 @@
 # Included by phpstan.neon, so `vendor/bin/phpstan analyse` runs them in CI.
 
 services:
-    -
-        class: Lint\PHPStan\Rules\ClassPlacementRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\InterfacePlacementRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\TraitPlacementRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\EnumPlacementRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenImportRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenGroupImportRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenDbFacadeRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenRowLockRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenTimeMatchRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenTimeIfRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenTimeTernaryRule
-        tags:
-            - phpstan.rules.rule
-    -
-        class: Lint\PHPStan\Rules\ForbiddenTimeSwitchRule
-        tags:
-            - phpstan.rules.rule
+    - {class: Lint\PHPStan\Rules\ClassPlacementRule, tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\DeclarationPlacementRule, arguments: [PhpParser\Node\Stmt\Enum_, enum], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\DeclarationPlacementRule, arguments: [PhpParser\Node\Stmt\Interface_, interface], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\DeclarationPlacementRule, arguments: [PhpParser\Node\Stmt\Trait_, trait], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenImportRule, tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenGroupImportRule, tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenDbFacadeRule, tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenRowLockRule, arguments: [PhpParser\Node\Expr\MethodCall], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenRowLockRule, arguments: [PhpParser\Node\Expr\StaticCall], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenTimeIfRule, tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenTimeBranchRule, arguments: [PhpParser\Node\Expr\Match_], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenTimeBranchRule, arguments: [PhpParser\Node\Expr\Ternary], tags: [phpstan.rules.rule]}
+    - {class: Lint\PHPStan\Rules\ForbiddenTimeBranchRule, arguments: [PhpParser\Node\Stmt\Switch_], tags: [phpstan.rules.rule]}
