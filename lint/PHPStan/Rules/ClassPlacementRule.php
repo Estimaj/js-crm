@@ -11,7 +11,6 @@ use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
-use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Classes are placed by what they are: a model lives in app/Models, a request
@@ -21,8 +20,6 @@ use PHPStan\Rules\RuleErrorBuilder;
  */
 final class ClassPlacementRule extends AbstractPlacementRule implements Rule
 {
-    private const SERVICES_NAMESPACE = 'App\\Services\\';
-
     public function getNodeType(): string
     {
         return Class_::class;
@@ -35,23 +32,24 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
         }
 
         $fqcn = $node->namespacedName->toString();
-        $errors = [];
+        $inServices = str_starts_with($fqcn, Structure::FOLDERS['service']);
+        $kind = $this->kindOf($node, $scope, $inServices);
 
-        $kind = $this->kindOf($node, $scope);
+        $errors = $kind === null ? [] : $this->misplaced($fqcn, $kind);
 
-        if ($kind !== null) {
-            $errors = $this->misplaced($fqcn, $kind);
-        }
-
-        if (str_starts_with($fqcn, self::SERVICES_NAMESPACE)) {
+        if ($inServices) {
             $errors = [...$errors, ...$this->serviceArea($fqcn)];
         }
 
         return $errors;
     }
 
-    /** The kind in Structure::FOLDERS this class is, or null when it has none. */
-    private function kindOf(Class_ $node, Scope $scope): ?string
+    /**
+     * The kind in Structure::FOLDERS this class is, or null when it has none.
+     * Inside App\Services the name and suffix guesses below are skipped. Exact
+     * parent and interface kinds still apply there.
+     */
+    private function kindOf(Class_ $node, Scope $scope, bool $inServices): ?string
     {
         if ($node->extends !== null) {
             $parent = $scope->resolveName($node->extends);
@@ -60,7 +58,7 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
                 return Structure::PARENT_KINDS[$parent];
             }
 
-            if (str_ends_with($parent, 'Middleware')) {
+            if (! $inServices && str_ends_with($parent, 'Middleware')) {
                 return 'middleware';
             }
         }
@@ -73,7 +71,7 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
             }
         }
 
-        if ($node->name instanceof Identifier && str_ends_with($node->name->toString(), 'Policy')) {
+        if (! $inServices && $node->name instanceof Identifier && str_ends_with($node->name->toString(), 'Policy')) {
             return 'policy';
         }
 
@@ -113,10 +111,5 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
         }
 
         return [];
-    }
-
-    private function error(string $message): IdentifierRuleError
-    {
-        return RuleErrorBuilder::message($message)->identifier('structure.placement')->build();
     }
 }
