@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Services\Services;
+
+use App\Models\Service;
+use App\Support\Format;
+use App\Support\Rounding;
+
+/**
+ * The cost and estimated margin of a Service, as the Services page shows them.
+ * Product cost stays on the models.
+ */
+final class ServiceFigures
+{
+    /**
+     * Needs `serviceProducts.product` loaded.
+     *
+     * @return array<string, mixed>
+     */
+    public function row(Service $service, int $hourlyRate): array
+    {
+        return [
+            'id' => $service->id,
+            'name' => $service->name,
+            'duration' => Format::duration($service->duration_minutes),
+            'price' => Format::money($service->price),
+            'cost' => Format::money($service->cost($hourlyRate)),
+            'margin_percent' => $this->marginPercent($service, $hourlyRate),
+            'uses_colour_formula' => $service->uses_colour_formula,
+        ];
+    }
+
+    /**
+     * Estimated margin as a share of the price; null for a free Service.
+     */
+    public function marginPercent(Service $service, int $hourlyRate): ?int
+    {
+        if ($service->price === 0) {
+            return null;
+        }
+
+        return Rounding::halfUp($service->estimatedMargin($hourlyRate) / $service->price * 100);
+    }
+}
