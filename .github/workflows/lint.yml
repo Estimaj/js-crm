@@ -54,6 +54,23 @@ jobs:
       - name: Check docs index
         run: php scripts/check-docs-index.php
 
+  docs-stale:
+    name: Docs staleness
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+
+      - name: Check covered code changed with its docs
+        run: php scripts/check-docs-stale.php --base=origin/${{ github.base_ref }}
+
   frontend:
     name: Frontend (Prettier + ESLint + tsc)
     runs-on: ubuntu-latest

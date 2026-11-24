@@ -1,3 +1,11 @@
+---
+covers:
+    - lint/PHPStan/**
+    - phpstan.neon
+    - app/Providers/**
+    - routes/**
+---
+
 # Architecture
 
 How the app is laid out: layers, areas and how requests flow.

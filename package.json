@@ -19,7 +19,8 @@
         ],
         "!(tests/Fixtures/**)*.php": "vendor/bin/pint",
         "*.md": "prettier --write",
-        "{CLAUDE.md,GLOSSARY.md,docs/**/*.md}": "php scripts/check-docs-index.php"
+        "{CLAUDE.md,GLOSSARY.md,docs/**/*.md}": "php scripts/check-docs-index.php",
+        "*": "php scripts/check-docs-stale.php --staged"
     },
     "devDependencies": {
         "@eslint/js": "^9.19.0",
