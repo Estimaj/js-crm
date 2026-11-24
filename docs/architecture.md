@@ -19,11 +19,13 @@ Backend, under `app/`:
 | Rules       | `app/Rules`            | Validation rules that check one value                                    |
 | Concerns    | `app/Concerns`         | Traits that share behaviour                                              |
 | Enums       | `app/Enums`            | Values and their labels                                                  |
-| Support     | `app/Support`          | Standalone helpers with no app imports                                   |
+| Support     | `app/Support`          | Standalone helpers that import at most enums                             |
+| Contracts   | `app/Contracts`        | Interfaces that describe a shape only (created when first needed)        |
+| Providers   | `app/Providers`        | Service container and framework bootstrapping                            |
 
 Frontend, under `resources/js`: `pages` (one per Inertia route), `components`, `layouts`, `hooks`, `lib` and `types`.
 
-Service areas are named after glossary sections: Agenda, Clients, Dashboard, Payments, Services and Stock. See [`GLOSSARY.md`](../GLOSSARY.md).
+Service areas are the folders under `app/Services`: Agenda, Clients, Dashboard, Payments, Services and Stock. Use the terms in [`GLOSSARY.md`](../GLOSSARY.md) for names inside them.
 
 ## Dependency direction
 
@@ -32,17 +34,16 @@ Dependencies point down this list. A layer may import the layers below it and ne
 1. Controllers and requests (HTTP)
 2. Services
 3. Policies, rules, concerns and models
-4. Enums
-5. Support
+4. Support and enums (support may import enums, enums never import support)
 
-Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). Support helpers import no app code. Enums import no models or services. PHPStan enforces this ([ADR 0006](adr/0006-structure-enforced-by-phpstan.md)). The exact tables are in `lint/PHPStan/Structure.php`.
+Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). Support helpers import no models, services, policies or HTTP classes. Enums import no models, services, support or HTTP classes. PHPStan enforces this ([ADR 0006](adr/0006-structure-enforced-by-phpstan.md)). The exact tables are in `lint/PHPStan/Structure.php`.
 
 ## Where new code goes
 
 - A business rule goes in a service in the matching area. Money, stock and payment rules follow [ADR 0002](adr/0002-money-and-quantities-in-thousandths.md), [ADR 0003](adr/0003-stock-as-movement-ledger.md) and [ADR 0004](adr/0004-payments-as-rows.md).
 - Request validation goes in a form request.
 - Row locks and database transactions go in a service, next to the write they guard.
-- A pure helper with no app imports goes in `app/Support`.
+- A pure helper that needs no models or services goes in `app/Support`.
 - A page goes in `resources/js/pages`, and what several pages share goes in `components`, `hooks` or `lib`.
 
 ## How a request flows
