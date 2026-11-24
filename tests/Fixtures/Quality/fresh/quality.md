@@ -7,4 +7,7 @@
 
 ## Domains
 
-Later.
+<!-- quality:domains:start -->
+<!-- quality:domains:end -->
+
+After.

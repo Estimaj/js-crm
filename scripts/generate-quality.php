@@ -18,11 +18,20 @@ declare(strict_types=1);
  *                     (used by the fixture tests):
  *                     {"backend":{"phpstan":true,"pint":true,"coverage":85.0},
  *                      "frontend":{"eslint":true,"tsc":true}}
- * Rewrites the text between the layers markers in docs/quality.md.
+ * Rewrites the text between the layers and domains markers in docs/quality.md.
+ *
+ * Domains: scripts/quality-domains.json (under the root) maps each glossary domain to
+ * "files" patterns (code, including migrations) and "tests" patterns. Patterns are
+ * root-relative globs where * stays inside a folder and ** crosses folders.
+ * Not started: no file matches "files". C: files but no matching test. B: files and
+ * tests, but the backend layer is not A. A: files and tests, and the backend layer is A.
  * Exits 0 on success, 1 when a check could not be run or the doc has no markers.
  */
 const START = '<!-- quality:layers:start -->';
 const END = '<!-- quality:layers:end -->';
+const DOMAINS_START = '<!-- quality:domains:start -->';
+const DOMAINS_END = '<!-- quality:domains:end -->';
+const SKIPPED_DIRS = ['.git', 'vendor', 'node_modules', 'storage', 'bootstrap/cache', 'public/build'];
 
 /** @param list<bool> $checks */
 function grade(array $checks, ?float $coverage = null): string
@@ -35,6 +44,90 @@ function grade(array $checks, ?float $coverage = null): string
     }
 
     return $coverage >= 50 ? 'B' : 'C';
+}
+
+function globToRegex(string $glob): string
+{
+    $regex = '';
+    $length = strlen($glob);
+    for ($i = 0; $i < $length; $i++) {
+        $char = $glob[$i];
+        if ($char === '*' && ($glob[$i + 1] ?? '') === '*') {
+            $i++;
+            if (($glob[$i + 1] ?? '') === '/') {
+                $i++;
+                $regex .= '(?:.*/)?';
+            } else {
+                $regex .= '.*';
+            }
+        } elseif ($char === '*') {
+            $regex .= '[^/]*';
+        } else {
+            $regex .= preg_quote($char, '#');
+        }
+    }
+
+    return '#^'.$regex.'$#';
+}
+
+/** @return list<string> root-relative file paths */
+function listFiles(string $root): array
+{
+    $files = [];
+    $iterator = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+        function (SplFileInfo $file) use ($root): bool {
+            $relative = ltrim(substr($file->getPathname(), strlen($root)), '/');
+
+            return ! in_array($relative, SKIPPED_DIRS, true);
+        },
+    ));
+    foreach ($iterator as $file) {
+        if ($file->isFile()) {
+            $files[] = ltrim(substr($file->getPathname(), strlen($root)), '/');
+        }
+    }
+
+    return $files;
+}
+
+/**
+ * @param  list<string>  $patterns
+ * @param  list<string>  $files
+ */
+function countMatches(array $patterns, array $files): int
+{
+    $regexes = array_map(globToRegex(...), $patterns);
+
+    return count(array_filter($files, function (string $file) use ($regexes): bool {
+        foreach ($regexes as $regex) {
+            if (preg_match($regex, $file) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }));
+}
+
+function domainGrade(int $files, int $tests, string $backend): string
+{
+    if ($files === 0) {
+        return 'not started';
+    }
+    if ($tests === 0) {
+        return 'C';
+    }
+
+    return $backend === 'A' ? 'A' : 'B';
+}
+
+function replaceBetween(string $text, string $start, string $end, string $replacement): string
+{
+    $from = strpos($text, $start);
+    $to = strpos($text, $end) + strlen($end);
+
+    return substr($text, 0, $from).$replacement.substr($text, $to);
 }
 
 function fail(string $message): never
@@ -87,8 +180,15 @@ $root = rtrim($root, '/');
 
 $doc = $root.'/docs/quality.md';
 $text = is_file($doc) ? file_get_contents($doc) : false;
-if ($text === false || ! str_contains($text, START) || ! str_contains($text, END)) {
-    fail('docs/quality.md needs the '.START.' and '.END.' markers');
+foreach ([START, END, DOMAINS_START, DOMAINS_END] as $marker) {
+    if ($text === false || ! str_contains($text, $marker)) {
+        fail("docs/quality.md needs the {$marker} marker");
+    }
+}
+$configFile = $root.'/scripts/quality-domains.json';
+$config = is_file($configFile) ? json_decode((string) file_get_contents($configFile), true) : null;
+if (! is_array($config)) {
+    fail('cannot read scripts/quality-domains.json');
 }
 
 if ($resultsFile !== null) {
@@ -114,7 +214,20 @@ $section = START."\n"
     .'| Frontend | '.$frontend.'     | lint '.status($f['eslint']).', type check '.status($f['tsc'])." |\n"
     .END;
 
-$start = strpos($text, START);
-$end = strpos($text, END) + strlen(END);
-file_put_contents($doc, substr($text, 0, $start).$section.substr($text, $end));
+$allFiles = listFiles($root);
+$rows = '';
+foreach ($config as $name => $patterns) {
+    $files = countMatches($patterns['files'] ?? [], $allFiles);
+    $tests = countMatches($patterns['tests'] ?? [], $allFiles);
+    $rows .= '| '.str_pad($name, 10).' | '.str_pad(domainGrade($files, $tests, $backend), 11)." | {$files} files, {$tests} tests |\n";
+}
+$domains = DOMAINS_START."\n"
+    ."| Domain     | Grade       | Matching |\n"
+    ."| ---------- | ----------- | -------- |\n"
+    .$rows
+    .DOMAINS_END;
+
+$text = replaceBetween($text, START, END, $section);
+$text = replaceBetween($text, DOMAINS_START, DOMAINS_END, $domains);
+file_put_contents($doc, $text);
 echo "Quality grades written: backend {$backend}, frontend {$frontend}.\n";

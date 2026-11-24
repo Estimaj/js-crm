@@ -13,4 +13,24 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 <!-- quality:layers:start -->
 <!-- quality:layers:end -->
 
-> Domain grades come in a later ticket.
+## Domains
+
+The same command rewrites this section. `scripts/quality-domains.json` maps path patterns to the six glossary domains: People, Scheduling, Services, Stock, Payments and Costs. Each domain lists `files` (code, migrations included) and `tests`. Add a new file to the matching domain's patterns, or the domain stays under-counted. Do not edit the table by hand.
+
+- Not started: no file matches the domain's `files` patterns.
+- C: the domain has files and no matching test.
+- B: the domain has files and tests, and the backend layer is not A.
+- A: the domain has files and tests, and the backend layer is A.
+
+<!-- quality:domains:start -->
+
+| Domain     | Grade | Matching           |
+| ---------- | ----- | ------------------ |
+| People     | A     | 34 files, 10 tests |
+| Scheduling | A     | 19 files, 6 tests  |
+| Services   | A     | 10 files, 1 tests  |
+| Stock      | A     | 38 files, 4 tests  |
+| Payments   | A     | 6 files, 2 tests   |
+| Costs      | A     | 6 files, 1 tests   |
+
+<!-- quality:domains:end -->

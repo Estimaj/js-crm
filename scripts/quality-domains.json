@@ -1,0 +1,135 @@
+{
+    "People": {
+        "files": [
+            "app/Models/Client.php",
+            "app/Models/ClientFile.php",
+            "app/Models/User.php",
+            "app/Http/Controllers/ClientesController.php",
+            "app/Http/Controllers/ClientFilesController.php",
+            "app/Http/Controllers/Auth/**",
+            "app/Http/Controllers/Settings/**",
+            "app/Http/Requests/Client*Request.php",
+            "app/Http/Requests/Auth/**",
+            "app/Http/Requests/Settings/**",
+            "app/Enums/ClientSort.php",
+            "app/Services/Clients/**",
+            "resources/js/pages/clientes/**",
+            "resources/js/pages/auth/**",
+            "resources/js/pages/settings/**",
+            "database/migrations/*_create_users_table.php",
+            "database/migrations/*_add_soft_deletes_to_users_table.php",
+            "database/migrations/*_create_clients_table.php",
+            "database/migrations/*_create_client_files_table.php"
+        ],
+        "tests": [
+            "tests/Feature/Clientes/**",
+            "tests/Feature/Auth/**",
+            "tests/Feature/Settings/**"
+        ]
+    },
+    "Scheduling": {
+        "files": [
+            "app/Models/Appointment.php",
+            "app/Models/TimeBlock.php",
+            "app/Policies/**",
+            "app/Http/Controllers/AgendaController.php",
+            "app/Http/Controllers/TimeBlocksController.php",
+            "app/Http/Requests/Appointment*Request.php",
+            "app/Http/Requests/TimeBlockRequest.php",
+            "app/Enums/AgendaView.php",
+            "app/Enums/AppointmentStatus.php",
+            "app/Enums/TimeOfDay.php",
+            "app/Enums/Weekday.php",
+            "app/Services/Agenda/**",
+            "resources/js/pages/agenda.tsx",
+            "database/migrations/*_create_appointments_table.php",
+            "database/migrations/*_create_time_blocks_table.php"
+        ],
+        "tests": [
+            "tests/Feature/Agenda/AgendaTest.php",
+            "tests/Feature/Agenda/AppointmentStatusTest.php",
+            "tests/Feature/Agenda/TimeBlocksTest.php",
+            "tests/Unit/LanesTest.php",
+            "tests/Unit/TimeOfDayTest.php",
+            "tests/Unit/WeekdayTest.php"
+        ]
+    },
+    "Services": {
+        "files": [
+            "app/Models/Service.php",
+            "app/Models/ServiceProduct.php",
+            "app/Http/Controllers/ServicosController.php",
+            "app/Http/Requests/ServiceRequest.php",
+            "app/Services/Services/**",
+            "resources/js/pages/servicos/**",
+            "database/migrations/*_create_services_table.php",
+            "database/migrations/*_create_service_products_table.php"
+        ],
+        "tests": [
+            "tests/Feature/Servicos/**"
+        ]
+    },
+    "Stock": {
+        "files": [
+            "app/Models/Product.php",
+            "app/Models/Purchase.php",
+            "app/Models/PurchaseLine.php",
+            "app/Models/StockMovement.php",
+            "app/Models/Supplier.php",
+            "app/Http/Controllers/ComprasController.php",
+            "app/Http/Controllers/FornecedoresController.php",
+            "app/Http/Controllers/ProdutosController.php",
+            "app/Http/Controllers/StockMovementsController.php",
+            "app/Http/Requests/ProductRequest.php",
+            "app/Http/Requests/PurchaseRequest.php",
+            "app/Http/Requests/StockAdjustmentRequest.php",
+            "app/Http/Requests/SupplierRequest.php",
+            "app/Enums/PurchaseStatus.php",
+            "app/Enums/QuantityUnit.php",
+            "app/Enums/StockAdjustmentDirection.php",
+            "app/Enums/StockMovementType.php",
+            "app/Services/Stock/**",
+            "resources/js/pages/compras/**",
+            "resources/js/pages/fornecedores/**",
+            "resources/js/pages/produtos/**",
+            "database/migrations/*_create_suppliers_table.php",
+            "database/migrations/*_create_products_table.php",
+            "database/migrations/*_create_purchases_table.php",
+            "database/migrations/*_create_purchase_lines_table.php",
+            "database/migrations/*_create_stock_movements_table.php",
+            "database/migrations/*_make_stock_movement_reversals_unique.php"
+        ],
+        "tests": [
+            "tests/Feature/Compras/**",
+            "tests/Feature/Fornecedores/**",
+            "tests/Feature/Produtos/**"
+        ]
+    },
+    "Payments": {
+        "files": [
+            "app/Models/Payment.php",
+            "app/Http/Controllers/PaymentsController.php",
+            "app/Http/Requests/PaymentRequest.php",
+            "app/Enums/PaymentMethod.php",
+            "app/Services/Payments/**",
+            "database/migrations/*_create_payments_table.php"
+        ],
+        "tests": [
+            "tests/Feature/Agenda/PaymentsTest.php",
+            "tests/Feature/Payments/**"
+        ]
+    },
+    "Costs": {
+        "files": [
+            "app/Models/Setting.php",
+            "app/Http/Controllers/DefinicoesController.php",
+            "app/Http/Requests/HourlyRateUpdateRequest.php",
+            "resources/js/pages/definicoes.tsx",
+            "database/migrations/*_create_settings_table.php",
+            "database/migrations/*_insert_the_settings_row.php"
+        ],
+        "tests": [
+            "tests/Feature/Definicoes/**"
+        ]
+    }
+}
