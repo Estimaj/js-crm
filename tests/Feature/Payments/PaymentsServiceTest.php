@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\Feature\Agenda;
+namespace Tests\Feature\Payments;
 
 use App\Models\Appointment;
 use App\Models\Payment;
 use App\Models\User;
-use App\Services\Agenda\Payments;
+use App\Services\Payments\Payments;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;

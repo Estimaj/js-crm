@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Agenda;
+namespace App\Services\Payments;
 
 use App\Models\Appointment;
 use App\Models\Payment;
