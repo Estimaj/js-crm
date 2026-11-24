@@ -28,6 +28,14 @@ final class FolderTable
         'support' => 'Support',
     ];
 
+    /**
+     * The service areas, one per glossary section. A service lives in
+     * app/Services/<Area>/.
+     *
+     * @var list<string>
+     */
+    public const SERVICE_AREAS = ['Agenda', 'Clients', 'Dashboard', 'Payments', 'Services', 'Stock'];
+
     public static function folderFor(string $kind): string
     {
         return 'app/'.self::FOLDERS[$kind];

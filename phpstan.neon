@@ -22,3 +22,7 @@ services:
         class: Tools\Structure\TraitPlacementRule
         tags:
             - phpstan.rules.rule
+    -
+        class: Tools\Structure\ServiceAreaRule
+        tags:
+            - phpstan.rules.rule
