@@ -18,7 +18,8 @@
             "prettier --write"
         ],
         "!(tests/Fixtures/**)*.php": "vendor/bin/pint",
-        "*.md": "prettier --write"
+        "*.md": "prettier --write",
+        "{CLAUDE.md,GLOSSARY.md,docs/**/*.md}": "php scripts/check-docs-index.php"
     },
     "devDependencies": {
         "@eslint/js": "^9.19.0",

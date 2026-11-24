@@ -40,6 +40,20 @@ jobs:
       - name: Static analysis (PHPStan / Larastan)
         run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 
+  docs:
+    name: Docs index
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+
+      - name: Check docs index
+        run: php scripts/check-docs-index.php
+
   frontend:
     name: Frontend (Prettier + ESLint + tsc)
     runs-on: ubuntu-latest
