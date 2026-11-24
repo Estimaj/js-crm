@@ -24,16 +24,17 @@ final class ForbiddenImports
             return [];
         }
 
+        $folder = Structure::FORBIDDEN_IMPORTS[$layer];
         $errors = [];
 
         foreach ($names as $name) {
-            foreach (Structure::FORBIDDEN_IMPORTS[$layer] as $prefix) {
+            foreach ($folder['barred'] as $prefix) {
                 if (str_starts_with($name, $prefix)) {
                     $errors[] = RuleErrorBuilder::message(sprintf(
                         '%s must not import %s. %s',
                         rtrim($layer, '/'),
                         $name,
-                        Structure::IMPORT_FIXES[$layer],
+                        $folder['fix'],
                     ))->identifier('structure.imports')->build();
 
                     break;
@@ -46,10 +47,8 @@ final class ForbiddenImports
 
     private static function layerOf(string $file): ?string
     {
-        $file = str_replace('\\', '/', $file);
-
         foreach (array_keys(Structure::FORBIDDEN_IMPORTS) as $layer) {
-            if (str_contains($file, '/'.$layer)) {
+            if (Structure::inFolder($file, '/'.$layer)) {
                 return $layer;
             }
         }
