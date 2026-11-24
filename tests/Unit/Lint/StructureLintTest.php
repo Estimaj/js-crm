@@ -18,6 +18,9 @@ final class StructureLintTest extends TestCase
     /** @var array<string, list<string>>|null */
     private static ?array $messages = null;
 
+    /** The PHPStan failure, so later tests fail with it instead of running PHPStan again. */
+    private static ?string $failure = null;
+
     /** @return iterable<string, array{string, string}> */
     public static function breaches(): iterable
     {
@@ -60,7 +63,7 @@ final class StructureLintTest extends TestCase
     public function test_rule_reports_its_breach(string $path, string $expected): void
     {
         $matches = array_filter(
-            $this->messagesFor($path),
+            $this->report()[$path] ?? [],
             static fn (string $message): bool => str_contains($message, $expected),
         );
 
@@ -69,19 +72,14 @@ final class StructureLintTest extends TestCase
 
     public function test_fixtures_report_only_the_expected_breaches(): void
     {
-        $reported = array_sum(array_map('count', $this->report()));
+        $report = $this->report();
+        $reported = array_sum(array_map('count', $report));
 
         $this->assertSame(
             count(iterator_to_array(self::breaches())),
             $reported,
-            json_encode($this->report(), JSON_PRETTY_PRINT),
+            json_encode($report, JSON_PRETTY_PRINT),
         );
-    }
-
-    /** @return list<string> */
-    private function messagesFor(string $path): array
-    {
-        return $this->report()[$path] ?? [];
     }
 
     /** @return array<string, list<string>> Structure messages keyed by fixture path. */
@@ -89,6 +87,10 @@ final class StructureLintTest extends TestCase
     {
         if (self::$messages !== null) {
             return self::$messages;
+        }
+
+        if (self::$failure !== null) {
+            $this->fail(self::$failure);
         }
 
         $root = dirname(__DIR__, 3);
@@ -108,7 +110,8 @@ final class StructureLintTest extends TestCase
         $report = json_decode($process->getOutput(), true);
 
         if (! is_array($report)) {
-            $this->fail("PHPStan did not return a JSON report:\n".$process->getOutput().$process->getErrorOutput());
+            self::$failure = "PHPStan did not return a JSON report:\n".$process->getOutput().$process->getErrorOutput();
+            $this->fail(self::$failure);
         }
 
         $messages = [];

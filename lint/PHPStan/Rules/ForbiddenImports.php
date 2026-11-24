@@ -47,10 +47,8 @@ final class ForbiddenImports
 
     private static function layerOf(string $file): ?string
     {
-        $file = str_replace('\\', '/', $file);
-
         foreach (array_keys(Structure::FORBIDDEN_IMPORTS) as $layer) {
-            if (str_contains($file, '/'.$layer)) {
+            if (Structure::inFolder($file, '/'.$layer)) {
                 return $layer;
             }
         }

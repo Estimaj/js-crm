@@ -46,8 +46,8 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
 
     /**
      * The kind in Structure::FOLDERS this class is, or null when it has none.
-     * Inside App\Services a class is a service whatever its name or parent, so
-     * the name and parent guesses below do not apply there.
+     * Inside App\Services the name and suffix guesses below are skipped. Exact
+     * parent and interface kinds still apply there.
      */
     private function kindOf(Class_ $node, Scope $scope, bool $inServices): ?string
     {
