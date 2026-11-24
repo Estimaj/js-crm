@@ -1,0 +1,5 @@
+{
+    "notPath": [
+        "tests/Fixtures/Structure/app/Services/Stock/LintFixtureGroupedImport.php"
+    ]
+}
