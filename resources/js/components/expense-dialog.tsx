@@ -8,26 +8,41 @@ import { FormEventHandler } from 'react';
 
 const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
 
-/** The form card in a dialog that records an Expense. The amount is typed in euros. */
-export default function ExpenseDialog({ today, onClose }: { today: string; onClose: () => void }) {
-    const { data, setData, post, errors, processing } = useForm({
-        description: '',
-        amount: '',
-        date: today,
-        vat_rate: '23',
-        kind: 'other',
-        status: 'paid',
+export type EditableExpense = {
+    id: number;
+    description: string;
+    amount_input: string;
+    date_value: string;
+    vat_rate: number;
+    kind_value: string;
+    status: string;
+};
+
+/** The form card in a dialog that records an Expense, or edits `expense` when given. The amount is typed in euros. */
+export default function ExpenseDialog({ today, expense, onClose }: { today: string; expense?: EditableExpense; onClose: () => void }) {
+    const { data, setData, post, put, errors, processing } = useForm({
+        description: expense?.description ?? '',
+        amount: expense?.amount_input ?? '',
+        date: expense?.date_value ?? today,
+        vat_rate: String(expense?.vat_rate ?? 23),
+        kind: expense?.kind_value ?? 'other',
+        status: expense?.status ?? 'paid',
     });
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        post('/financeiro/despesas', { preserveScroll: true, onSuccess: onClose });
+        const options = { preserveScroll: true, onSuccess: onClose };
+        if (expense) {
+            put(`/financeiro/despesas/${expense.id}`, options);
+        } else {
+            post('/financeiro/despesas', options);
+        }
     };
 
     return (
         <DialogShell
-            label="Nova despesa"
-            title="Registar despesa"
+            label={expense ? 'Editar despesa' : 'Nova despesa'}
+            title={expense ? 'Editar despesa' : 'Registar despesa'}
             description="Uma despesa do salão que não é uma compra."
             onClose={onClose}
             end={

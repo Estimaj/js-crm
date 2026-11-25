@@ -65,6 +65,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('financeiro', FinanceiroController::class)->name('financeiro');
     Route::post('financeiro/despesas', [ExpensesController::class, 'store'])->name('financeiro.despesas.store');
+    Route::put('financeiro/despesas/{expense}', [ExpensesController::class, 'update'])->name('financeiro.despesas.update');
+    Route::post('financeiro/despesas/{expense}/pagar', [ExpensesController::class, 'pay'])->name('financeiro.despesas.pay');
+    Route::delete('financeiro/despesas/{expense}', [ExpensesController::class, 'destroy'])->name('financeiro.despesas.destroy');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');

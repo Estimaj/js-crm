@@ -137,11 +137,17 @@
             "app/Models/Expense.php",
             "app/Enums/ExpenseKind.php",
             "app/Enums/ExpenseStatus.php",
+            "app/Services/Business/Expenses.php",
+            "app/Http/Controllers/ExpensesController.php",
+            "app/Http/Requests/ExpenseRequest.php",
+            "resources/js/components/expense-dialog.tsx",
             "database/migrations/*_create_expenses_table.php",
             "database/migrations/*_add_vat_rate_to_purchases_table.php"
         ],
         "tests": [
             "tests/Feature/Financeiro/ExpenseTest.php",
+            "tests/Feature/Financeiro/ExpensesTest.php",
+            "tests/Feature/Financeiro/ExpenseManagementTest.php",
             "tests/Feature/Compras/PurchaseVatRateTest.php"
         ]
     },
