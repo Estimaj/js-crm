@@ -13,6 +13,7 @@ use App\Http\Controllers\ObligationsController;
 use App\Http\Controllers\ObrigacoesController;
 use App\Http\Controllers\PaymentsController;
 use App\Http\Controllers\ProdutosController;
+use App\Http\Controllers\RelatoriosController;
 use App\Http\Controllers\ServicosController;
 use App\Http\Controllers\StockMovementsController;
 use App\Http\Controllers\TimeBlocksController;
@@ -76,6 +77,8 @@ Route::middleware(['auth'])->group(function () {
     Route::put('obrigacoes/{obligation}', [ObligationsController::class, 'update'])->name('obrigacoes.update');
     Route::post('obrigacoes/{obligation}/tratar', [ObligationsController::class, 'done'])->name('obrigacoes.done');
     Route::delete('obrigacoes/{obligation}', [ObligationsController::class, 'destroy'])->name('obrigacoes.destroy');
+
+    Route::get('relatorios', RelatoriosController::class)->name('relatorios');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');

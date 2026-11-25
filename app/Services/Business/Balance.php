@@ -3,6 +3,7 @@
 namespace App\Services\Business;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\ExpenseKind;
 use App\Enums\ExpenseStatus;
 use App\Models\Appointment;
 use App\Models\Expense;
@@ -45,6 +46,46 @@ final class Balance
             'expenses' => $despesas,
             'profit' => $revenue - $despesas,
             'expected_balance' => $revenue + $open - $allExpenses - $purchases,
+        ];
+    }
+
+    /**
+     * What Relatórios shows: the figures, the paid Expenses grouped by kind
+     * with sub-rows summed by description, the confirmed Purchases' total, and
+     * whether the range ends after today (Europe/Lisbon).
+     *
+     * @return array{figures: array{revenue: int, payments_received: int, expenses: int, profit: int, expected_balance: int}, groups: array<string, array{total: int, rows: list<array{description: string, amount: int}>}>, purchases: int, partial: bool}
+     */
+    public function report(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $timezone = config('app.timezone');
+        $first = CarbonImmutable::parse($start->toDateString(), $timezone)->startOfDay();
+        $last = CarbonImmutable::parse($end->toDateString(), $timezone)->startOfDay();
+        $after = $last->addDay();
+
+        $groups = [];
+        foreach (ExpenseKind::cases() as $kind) {
+            $rows = Expense::query()
+                ->where('status', ExpenseStatus::Paid->value)
+                ->where('kind', $kind->value)
+                ->where('date', '>=', $first->toDateString())
+                ->where('date', '<', $after->toDateString())
+                ->selectRaw('description, SUM(amount) as amount')
+                ->groupBy('description')
+                ->orderByDesc('amount')
+                ->orderBy('description')
+                ->get()
+                ->map(fn (Expense $expense) => ['description' => $expense->description, 'amount' => (int) $expense->amount])
+                ->all();
+
+            $groups[$kind->value] = ['total' => array_sum(array_column($rows, 'amount')), 'rows' => $rows];
+        }
+
+        return [
+            'figures' => $this->between($start, $end),
+            'groups' => $groups,
+            'purchases' => $this->purchases($first, $after),
+            'partial' => $last->toDateString() > CarbonImmutable::now($timezone)->toDateString(),
         ];
     }
 
