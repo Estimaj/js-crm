@@ -15,13 +15,13 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 <!-- quality:layers:start -->
 | Layer    | Grade | Checks |
 | -------- | ----- | ------ |
-| Backend  | A     | static analysis pass, code style pass, line coverage 96.1% |
+| Backend  | A     | static analysis pass, code style pass, line coverage 96.3% |
 | Frontend | A     | lint pass, type check pass |
 <!-- quality:layers:end -->
 
 ## Domains
 
-The same command rewrites this section. `scripts/quality-domains.json` maps path patterns to the six glossary domains: People, Scheduling, Services, Stock, Payments and Costs. Each domain lists `files` (code, migrations included) and `tests`. Add a new file to the matching domain's patterns, or the domain stays under-counted. Do not edit the table by hand.
+The same command rewrites this section. `scripts/quality-domains.json` maps path patterns to the eight glossary domains: People, Scheduling, Services, Stock, Payments, Costs, Expenses and Results. Each domain lists `files` (code, migrations included) and `tests`. Add a new file to the matching domain's patterns, or the domain stays under-counted. Do not edit the table by hand.
 
 - Not started: no file matches the domain's `files` patterns.
 - C: the domain has files and no matching test.
@@ -34,7 +34,9 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 | People     | A           | 34 files, 10 tests |
 | Scheduling | A           | 19 files, 6 tests |
 | Services   | A           | 10 files, 1 tests |
-| Stock      | A           | 38 files, 4 tests |
+| Stock      | A           | 38 files, 5 tests |
 | Payments   | A           | 6 files, 2 tests |
 | Costs      | A           | 6 files, 1 tests |
+| Expenses   | A           | 5 files, 2 tests |
+| Results    | A           | 3 files, 2 tests |
 <!-- quality:domains:end -->

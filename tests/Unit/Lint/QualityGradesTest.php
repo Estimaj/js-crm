@@ -131,11 +131,11 @@ final class QualityGradesTest extends TestCase
         $this->assertStringContainsString('1 files', $shallow);
     }
 
-    public function test_the_checked_in_config_lists_all_six_domains_with_patterns(): void
+    public function test_the_checked_in_config_lists_all_eight_domains_with_patterns(): void
     {
         $config = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/scripts/quality-domains.json'), true);
 
-        $this->assertSame(['People', 'Scheduling', 'Services', 'Stock', 'Payments', 'Costs'], array_keys($config));
+        $this->assertSame(['People', 'Scheduling', 'Services', 'Stock', 'Payments', 'Costs', 'Expenses', 'Results'], array_keys($config));
         foreach ($config as $domain) {
             $this->assertNotEmpty($domain['files']);
             $this->assertNotEmpty($domain['tests']);

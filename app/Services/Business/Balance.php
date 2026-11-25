@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Services\Business;
+
+use App\Enums\AppointmentStatus;
+use App\Enums\ExpenseStatus;
+use App\Models\Appointment;
+use App\Models\Expense;
+use App\Models\Payment;
+use App\Models\PurchaseLine;
+use Carbon\CarbonImmutable;
+
+/**
+ * The salon's figures over a period: Revenue, Payments received, Despesas,
+ * Profit and Expected balance, in thousandths (ADR 0002). Only confirmed
+ * money counts in Despesas and Profit; the Expected balance also counts what
+ * is not settled yet.
+ */
+final class Balance
+{
+    /**
+     * The figures from the start day to the end day, both included, as
+     * Europe/Lisbon days.
+     *
+     * @return array{revenue: int, payments_received: int, expenses: int, profit: int, expected_balance: int}
+     */
+    public function between(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $timezone = config('app.timezone');
+        $first = CarbonImmutable::parse($start->toDateString(), $timezone)->startOfDay();
+        $after = CarbonImmutable::parse($end->toDateString(), $timezone)->startOfDay()->addDay();
+
+        $revenue = $this->appointments($first, $after, [AppointmentStatus::Completed]);
+        $open = $this->appointments($first, $after, [AppointmentStatus::Pending, AppointmentStatus::Confirmed]);
+
+        $paidExpenses = $this->expenses($first, $after, ExpenseStatus::Paid);
+        $allExpenses = $this->expenses($first, $after);
+        $purchases = $this->purchases($first, $after);
+
+        $despesas = $paidExpenses + $purchases;
+
+        return [
+            'revenue' => $revenue,
+            'payments_received' => $this->paymentsReceived($first, $after),
+            'expenses' => $despesas,
+            'profit' => $revenue - $despesas,
+            'expected_balance' => $revenue + $open - $allExpenses - $purchases,
+        ];
+    }
+
+    /**
+     * The price of the Appointments with one of the statuses that start in the period.
+     *
+     * @param  list<AppointmentStatus>  $statuses
+     */
+    private function appointments(CarbonImmutable $from, CarbonImmutable $to, array $statuses): int
+    {
+        return (int) Appointment::query()
+            ->whereIn('status', array_map(fn (AppointmentStatus $status) => $status->value, $statuses))
+            ->where('starts_at', '>=', $from)
+            ->where('starts_at', '<', $to)
+            ->sum('price');
+    }
+
+    private function paymentsReceived(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        return (int) Payment::query()
+            ->where('received_on', '>=', $from->toDateString())
+            ->where('received_on', '<', $to->toDateString())
+            ->sum('amount');
+    }
+
+    /** The Expenses on their own date, all of them or only those with the status. */
+    private function expenses(CarbonImmutable $from, CarbonImmutable $to, ?ExpenseStatus $status = null): int
+    {
+        return (int) Expense::query()
+            ->when($status, fn ($query) => $query->where('status', $status->value))
+            ->where('date', '>=', $from->toDateString())
+            ->where('date', '<', $to->toDateString())
+            ->sum('amount');
+    }
+
+    /** The line totals of confirmed Purchases on their purchase date. */
+    private function purchases(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        return (int) PurchaseLine::query()
+            ->whereHas('purchase', fn ($query) => $query
+                ->confirmed()
+                ->where('purchase_date', '>=', $from->toDateString())
+                ->where('purchase_date', '<', $to->toDateString()))
+            ->sum('total_paid');
+    }
+}

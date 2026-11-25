@@ -4,7 +4,7 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import { cn } from '@/lib/utils';
 import { type NavGroup, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { CalendarDays, ChevronsUpDown, LayoutGrid, Package, Scissors, Settings, Truck, Users } from 'lucide-react';
+import { CalendarDays, ChevronsUpDown, Landmark, LayoutGrid, Package, Scissors, Settings, Truck, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 // Only the modules that exist so far. Add each module here when it ships.
@@ -28,7 +28,10 @@ const navGroups: NavGroup[] = [
     },
     {
         title: 'Negócio',
-        items: [{ title: 'Definições', url: '/definicoes', icon: Settings }],
+        items: [
+            { title: 'Financeiro', url: '/financeiro', icon: Landmark },
+            { title: 'Definições', url: '/definicoes', icon: Settings },
+        ],
     },
 ];
 
