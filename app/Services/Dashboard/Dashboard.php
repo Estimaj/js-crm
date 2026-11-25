@@ -3,17 +3,19 @@
 namespace App\Services\Dashboard;
 
 use App\Enums\AppointmentStatus;
-use App\Enums\PurchaseStatus;
+use App\Enums\ObligationStatus;
 use App\Enums\QuantityUnit;
 use App\Enums\StockMovementType;
 use App\Enums\Weekday;
 use App\Models\Appointment;
+use App\Models\Obligation;
 use App\Models\Product;
-use App\Models\PurchaseLine;
 use App\Models\Service;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\Agenda\AppointmentRow;
+use App\Services\Business\Balance;
+use App\Services\Business\Obligations;
 use App\Support\Format;
 use App\Support\Rounding;
 use Carbon\CarbonImmutable;
@@ -194,13 +196,36 @@ final class Dashboard
             + (int) ($stockCost[$visit->id] ?? 0)); // outbound costs are stored negative
     }
 
-    /** The totals of the confirmed Purchases made on the day. */
+    /** The Despesas of the day from the Balance service: paid Expenses on their date plus confirmed Purchases. */
     private function expenses(CarbonImmutable $day): int
     {
-        return (int) PurchaseLine::query()
-            ->whereHas('purchase', fn ($query) => $query
-                ->where('status', PurchaseStatus::Confirmed->value)
-                ->whereDate('purchase_date', $day->toDateString()))
-            ->sum('total_paid');
+        return (new Balance)->between($day, $day)['expenses'];
+    }
+
+    /**
+     * The to-do Obligations that are overdue or due within one calendar month
+     * from today, by due date, each with its tone from the Obligations service.
+     *
+     * @return Collection<int, array{id: int, type: string, description: string, due_date: string, amount: string, tone: string}>
+     */
+    public function obligations(): Collection
+    {
+        $obligations = new Obligations;
+
+        return Obligation::query()
+            ->where('status', ObligationStatus::Todo->value)
+            ->where('due_date', '<=', $this->today->addMonthNoOverflow()->toDateString())
+            ->orderBy('due_date')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Obligation $obligation) => [
+                'id' => $obligation->id,
+                'type' => $obligation->type->label(),
+                'description' => $obligation->description,
+                'due_date' => Format::date($obligation->due_date),
+                'amount' => $obligation->amount === null ? 'a confirmar' : Format::money($obligation->amount),
+                'tone' => $obligations->tone($obligation)->value,
+            ])
+            ->values();
     }
 }
