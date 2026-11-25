@@ -84,7 +84,7 @@ _Avoid_: Vendor, provider
 _Portuguese_: Fornecedor
 
 **Purchase**:
-A delivery of Products from one Supplier, recorded with the units received and the total paid for each Product. A Purchase is reviewed before its Products enter stock. Deleting a confirmed Purchase reverses the stock it added. The Dashboard shows confirmed Purchases, counted on their purchase date, as the salon's expenses (_Despesas_).
+A delivery of Products from one Supplier, recorded with the units received and the total paid for each Product. A Purchase is reviewed before its Products enter stock. Deleting a confirmed Purchase reverses the stock it added. Confirmed Purchases are already paid and count, on their purchase date, among the salon's expenses (_Despesas_) together with paid Expenses.
 _Avoid_: Order, bill
 _Portuguese_: Compra
 
@@ -129,3 +129,32 @@ _Avoid_: Profit, markup
 What a Visit earned after its costs: its price, minus its duration at the Hourly rate the Appointment kept, minus the cost of the stock its completion used (net of Reversals). Unlike the Estimated margin, it uses the costs that applied to that Visit.
 _Avoid_: Profit, takings
 _Portuguese_: Margem da visita
+
+### Expenses
+
+**Expense**:
+A cost the salon records by hand that is not a Purchase, such as rent or software, with a description, amount, date, VAT rate (23% or 0%), kind (fixed, variable or other) and status (paid or pending). A pending Expense is a cost still to pay and does not count in the salon's figures until it is paid. Once paid, it counts on its own date, not on the day it was marked paid, and it keeps when it was marked paid.
+_Avoid_: Cost, bill, outgoing
+_Portuguese_: Despesa
+
+**Obligation**:
+A task the salon must do for the tax or social-security authorities by a due date, such as an IVA declaration or a Segurança Social contribution. It has a type (IVA, Segurança Social, IRS or other), a description, an optional amount and a status (to do or done). An Obligation with no amount yet is still to be confirmed. It is a reminder: its amount never counts in the salon's figures, and money paid to the authorities is recorded as an Expense.
+_Avoid_: Tax, deadline, reminder
+_Portuguese_: Obrigação
+
+**VAT**:
+The 23% tax included in the salon's prices and in most of its costs (some costs, such as government fees, have none). The salon is outside the VAT regime, so VAT is shown for reference only and never counts in its figures: the VAT in its Revenue, the VAT in its paid Expenses and confirmed Purchases, and the difference, which the salon would owe if its Revenue holds more.
+_Avoid_: Tax
+_Portuguese_: IVA
+
+### Results
+
+**Profit**:
+What the salon keeps over a period: its Revenue minus its paid Expenses and its confirmed Purchases. Only confirmed figures count, so pending Expenses, Appointments not yet Completed, Obligations and VAT are left out.
+_Avoid_: Margin, earnings, balance
+_Portuguese_: Lucro
+
+**Expected balance**:
+What the salon expects to keep over a period: its Revenue plus the price of its Pending and Confirmed Appointments, minus all its Expenses (paid and pending) and its confirmed Purchases. Unlike Profit, it counts what is not settled yet.
+_Avoid_: Forecast, projection, estimated profit
+_Portuguese_: Saldo estimado
