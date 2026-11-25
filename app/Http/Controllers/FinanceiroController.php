@@ -2,22 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DateRangeRequest;
 use App\Services\Business\Balance;
 use App\Support\Format;
-use Carbon\CarbonImmutable;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Assembles the Financeiro page. The figures come from the Balance service.
+ * Assembles the Financeiro page for the chosen period. The figures come from the Balance service.
  */
 class FinanceiroController extends Controller
 {
-    public function __invoke(Balance $balance): Response
+    public function __invoke(DateRangeRequest $request, Balance $balance): Response
     {
-        $now = CarbonImmutable::now();
-        $start = $now->startOfMonth();
-        $end = $now->endOfMonth();
+        $start = $request->start();
+        $end = $request->end();
         $figures = $balance->between($start, $end);
 
         return Inertia::render('financeiro', [
