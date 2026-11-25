@@ -108,10 +108,14 @@ class RelatoriosTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         Expense::factory()->paid()->fixed()->create(['description' => 'Renda', 'amount' => 30_000, 'date' => '2026-11-01']);
+        $this->purchase(10_000, '2026-11-02');
 
         $this->get('/relatorios')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
+                ->where('sections.2.percent', '—')
+                ->where('sections.2.rows.0.percent', '—')
+                ->where('sections.3.percent', '—')
                 ->where('sections.0.percent', '—')
                 ->where('sections.1.percent', '—')
                 ->where('sections.1.rows.0.percent', '—')
