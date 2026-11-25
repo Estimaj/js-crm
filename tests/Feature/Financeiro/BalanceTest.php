@@ -5,6 +5,7 @@ namespace Tests\Feature\Financeiro;
 use App\Enums\PurchaseStatus;
 use App\Models\Appointment;
 use App\Models\Expense;
+use App\Models\Obligation;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -75,6 +76,19 @@ class BalanceTest extends TestCase
         Expense::factory()->paid()->create(['amount' => 15_000, 'date' => '2026-11-20', 'paid_at' => '2026-12-02 09:00:00']);
 
         $this->assertSame(15_000, $this->november()['expenses']);
+    }
+
+    public function test_obligations_never_change_despesas_profit_or_the_expected_balance(): void
+    {
+        $this->appointment('completed', 100_000, '2026-11-10 10:00:00');
+        Expense::factory()->paid()->create(['amount' => 30_000, 'date' => '2026-11-05']);
+        $before = $this->november();
+
+        Obligation::factory()->create(['amount' => 70_000, 'due_date' => '2026-11-15']);
+        Obligation::factory()->done()->create(['amount' => 80_000, 'due_date' => '2026-11-20']);
+        Obligation::factory()->withoutAmount()->create(['due_date' => '2026-11-25']);
+
+        $this->assertSame($before, $this->november());
     }
 
     public function test_profit_is_revenue_minus_despesas(): void
