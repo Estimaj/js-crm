@@ -34,7 +34,7 @@ class FinanceiroController extends Controller
                 'expected_balance' => Format::money($figures['expected_balance']),
                 'payments_received' => Format::money($figures['payments_received']),
             ],
-            'services_revenue' => Format::money($lines['revenue']),
+            'services_revenue' => Format::money($figures['revenue']),
             'expenses' => array_map(fn (Expense $expense) => [
                 'id' => $expense->id,
                 'description' => $expense->description,

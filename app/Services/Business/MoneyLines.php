@@ -7,21 +7,18 @@ use App\Models\Purchase;
 use Carbon\CarbonImmutable;
 
 /**
- * The lines of Financeiro's money table for a period: the Revenue as one
- * "Serviços" line, every Expense (pending ones too) and every confirmed
- * Purchase. Amounts are thousandths (ADR 0002).
+ * The Expense and confirmed Purchase lines of Financeiro's money table for a
+ * period. Pending Expenses are included; the Revenue line comes from Balance.
+ * Amounts are thousandths (ADR 0002).
  */
 final class MoneyLines
 {
-    public function __construct(private readonly Balance $balance) {}
-
     /**
-     * @return array{revenue: int, expenses: list<Expense>, purchases: list<Purchase>}
+     * @return array{expenses: list<Expense>, purchases: list<Purchase>}
      */
     public function between(CarbonImmutable $start, CarbonImmutable $end): array
     {
         return [
-            'revenue' => $this->balance->between($start, $end)['revenue'],
             'expenses' => Expense::query()
                 ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
                 ->orderByDesc('date')
