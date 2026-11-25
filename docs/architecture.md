@@ -56,7 +56,7 @@ Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). S
 
 ## How a request flows
 
-Route, middleware, controller, form request, service, then an Inertia response that renders a React page.
+Route, middleware, controller, form request, service, then an Inertia response that renders a React page. A write may end in a redirect back to the page instead.
 
 ## Dependency choices
 
