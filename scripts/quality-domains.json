@@ -149,7 +149,10 @@
         "files": [
             "app/Services/Business/Balance.php",
             "app/Http/Controllers/FinanceiroController.php",
-            "resources/js/pages/financeiro.tsx"
+            "resources/js/pages/financeiro.tsx",
+            "app/Http/Requests/DateRangeRequest.php",
+            "resources/js/components/date-range-picker.tsx",
+            "resources/js/lib/date-range.ts"
         ],
         "tests": [
             "tests/Feature/Financeiro/BalanceTest.php",
