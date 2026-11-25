@@ -124,4 +124,35 @@ class RelatoriosTest extends TestCase
                 ->where('cards.profit.percent', '—')
             );
     }
+
+    public function test_the_iva_group_has_its_lines_and_total_and_flags_a_payable_difference(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->revenue(123_000);
+        Expense::factory()->paid()->fixed()->create(['amount' => 61_500, 'vat_rate' => 23, 'date' => '2026-11-02']);
+        Expense::factory()->paid()->fixed()->create(['amount' => 10_000, 'vat_rate' => 0, 'date' => '2026-11-03']);
+
+        $eur = self::EUR;
+
+        $this->get('/relatorios')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('vat', ['sales' => "23,00{$eur}", 'costs' => "11,50{$eur}", 'difference' => "11,50{$eur}", 'payable' => true])
+            ->where('sections.4.description', 'Lucro')
+            ->where('sections.4.amount', "51,50{$eur}"));
+    }
+
+    public function test_a_negative_iva_difference_is_not_flagged_and_lucro_is_unchanged(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->revenue(123_000);
+        Expense::factory()->paid()->fixed()->create(['amount' => 246_000, 'vat_rate' => 23, 'date' => '2026-11-02']);
+
+        $eur = self::EUR;
+
+        $this->get('/relatorios')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('vat.payable', false)
+            ->where('vat.difference', "-23,00{$eur}")
+            ->where('sections.4.amount', "-123,00{$eur}"));
+    }
 }

@@ -12,6 +12,7 @@ interface PurchaseDetail {
     date: string;
     supplier: { id: number; name: string };
     status: 'under_review' | 'confirmed';
+    vat_rate: number;
     confirmed_at: string | null;
     total: string;
     lines: {
@@ -69,8 +70,7 @@ export default function ComprasShow({ purchase }: { purchase: PurchaseDetail }) 
                 <Link href={`/fornecedores/${purchase.supplier.id}`} className="underline">
                     {purchase.supplier.name}
                 </Link>{' '}
-                · {purchase.date}
-                {purchase.confirmed_at && ` · confirmada em ${purchase.confirmed_at}`}
+                · {purchase.date} · IVA {purchase.vat_rate}%{purchase.confirmed_at && ` · confirmada em ${purchase.confirmed_at}`}
             </p>
 
             <InputError message={errors.confirm} />

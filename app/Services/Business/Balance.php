@@ -8,6 +8,7 @@ use App\Enums\ExpenseStatus;
 use App\Models\Appointment;
 use App\Models\Expense;
 use App\Models\Payment;
+use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use Carbon\CarbonImmutable;
 
@@ -19,6 +20,9 @@ use Carbon\CarbonImmutable;
  */
 final class Balance
 {
+    /** The VAT rate of the salon's sales, in percent. Appointments carry no VAT field. */
+    private const SALES_VAT_RATE = 23;
+
     /**
      * The figures from the start day to the end day, both included, as
      * Europe/Lisbon days.
@@ -51,10 +55,11 @@ final class Balance
 
     /**
      * What Relatórios shows: the figures, the paid Expenses grouped by kind
-     * with sub-rows summed by description, the confirmed Purchases' total, and
-     * whether the range ends after today (Europe/Lisbon).
+     * with sub-rows summed by description, the confirmed Purchases' total, the
+     * reference VAT (on sales, on costs and their difference; it never changes
+     * Profit) and whether the range ends after today (Europe/Lisbon).
      *
-     * @return array{figures: array{revenue: int, payments_received: int, expenses: int, profit: int, expected_balance: int}, groups: array<string, array{total: int, rows: list<array{description: string, amount: int}>}>, purchases: int, partial: bool}
+     * @return array{figures: array{revenue: int, payments_received: int, expenses: int, profit: int, expected_balance: int}, groups: array<string, array{total: int, rows: list<array{description: string, amount: int}>}>, purchases: int, vat: array{sales: int, costs: int, difference: int}, partial: bool}
      */
     public function report(CarbonImmutable $start, CarbonImmutable $end): array
     {
@@ -81,10 +86,15 @@ final class Balance
             $groups[$kind->value] = ['total' => array_sum(array_column($rows, 'amount')), 'rows' => $rows];
         }
 
+        $figures = $this->between($start, $end);
+        $onSales = self::vatIn($figures['revenue'], self::SALES_VAT_RATE);
+        $onCosts = $this->vatOnCosts($first, $after);
+
         return [
-            'figures' => $this->between($start, $end),
+            'figures' => $figures,
             'groups' => $groups,
             'purchases' => $this->purchases($first, $after),
+            'vat' => ['sales' => $onSales, 'costs' => $onCosts, 'difference' => $onSales - $onCosts],
             'partial' => $last->toDateString() > CarbonImmutable::now($timezone)->toDateString(),
         ];
     }
@@ -119,6 +129,33 @@ final class Balance
             ->where('date', '>=', $from->toDateString())
             ->where('date', '<', $to->toDateString())
             ->sum('amount');
+    }
+
+    /** The VAT inside each paid Expense and confirmed Purchase at its own rate, worked out per item in thousandths, then summed. */
+    private function vatOnCosts(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        $expenses = Expense::query()
+            ->where('status', ExpenseStatus::Paid->value)
+            ->where('date', '>=', $from->toDateString())
+            ->where('date', '<', $to->toDateString())
+            ->get(['amount', 'vat_rate'])
+            ->sum(fn (Expense $expense) => self::vatIn((int) $expense->amount, $expense->vat_rate));
+
+        $purchases = Purchase::query()
+            ->confirmed()
+            ->where('purchase_date', '>=', $from->toDateString())
+            ->where('purchase_date', '<', $to->toDateString())
+            ->withSum('lines as total', 'total_paid')
+            ->get()
+            ->sum(fn (Purchase $purchase) => self::vatIn((int) $purchase->total, $purchase->vat_rate));
+
+        return (int) $expenses + (int) $purchases;
+    }
+
+    /** The VAT inside a gross amount: amount × rate / (100 + rate), rounded to whole thousandths. */
+    private static function vatIn(int $amount, int $rate): int
+    {
+        return (int) round($amount * $rate / (100 + $rate));
     }
 
     /** The line totals of confirmed Purchases on their purchase date. */

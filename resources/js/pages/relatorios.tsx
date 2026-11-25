@@ -18,11 +18,13 @@ export default function Relatorios({
     partial,
     cards,
     sections,
+    vat,
 }: {
     range: DateRange;
     partial: boolean;
     cards: { revenue: Line; expenses: Line; profit: Line };
     sections: Section[];
+    vat: { sales: string; costs: string; difference: string; payable: boolean };
 }) {
     const pick = (next: DateRange) => {
         router.get('/relatorios', { start: next.from, end: next.to }, { preserveScroll: true, preserveState: true });
@@ -60,6 +62,43 @@ export default function Relatorios({
                         </tbody>
                     </table>
                 </TableCard>
+            </div>
+
+            <div className="mt-6" data-section="vat">
+                <TableCard>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>IVA (referência)</th>
+                                <th className="text-right">Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td className="pl-8">IVA nas vendas</td>
+                                <td className="text-right">{vat.sales}</td>
+                            </tr>
+                            <tr>
+                                <td className="pl-8">IVA nas despesas e compras</td>
+                                <td className="text-right">{vat.costs}</td>
+                            </tr>
+                            <tr data-section="vat-total">
+                                <td>
+                                    <strong>Diferença</strong>
+                                    {vat.payable && (
+                                        <span className="ml-2 rounded bg-[#f4eee8] px-2 py-0.5 text-xs font-semibold text-[#7b5f46]">a pagar</span>
+                                    )}
+                                </td>
+                                <td className="text-right">
+                                    <strong>{vat.difference}</strong>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </TableCard>
+                <p className="text-muted-foreground mt-2 text-xs">
+                    Valores de referência. Confirme com o seu contabilista antes de os usar em qualquer declaração.
+                </p>
             </div>
         </AppLayout>
     );

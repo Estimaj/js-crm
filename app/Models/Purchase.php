@@ -28,7 +28,7 @@ class Purchase extends Model
 
     use SoftDeletes;
 
-    protected $fillable = ['supplier_id', 'purchase_date'];
+    protected $fillable = ['supplier_id', 'purchase_date', 'vat_rate'];
 
     protected function casts(): array
     {

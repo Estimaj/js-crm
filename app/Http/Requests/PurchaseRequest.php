@@ -9,6 +9,7 @@ use App\Rules\MoneyFormat;
 use App\Support\Format;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PurchaseRequest extends FormRequest
 {
@@ -20,6 +21,7 @@ class PurchaseRequest extends FormRequest
         return [
             'supplier_id' => ['required', 'integer', Supplier::selectableExists($this->purchase()?->supplier_id)],
             'purchase_date' => ['required', 'date_format:Y-m-d'],
+            'vat_rate' => ['required', 'integer', Rule::in([23, 0])],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'integer', Product::selectableExists($this->purchase()?->lines()->pluck('product_id')->all())],
             'lines.*.packages' => ['required', 'string', 'regex:/^(?!0+$)\d{1,6}$/'],
@@ -45,6 +47,7 @@ class PurchaseRequest extends FormRequest
         return [
             'supplier_id' => 'fornecedor',
             'purchase_date' => 'data',
+            'vat_rate' => 'IVA',
             'lines' => 'linhas',
             'lines.*.product_id' => 'produto',
             'lines.*.packages' => 'embalagens recebidas',

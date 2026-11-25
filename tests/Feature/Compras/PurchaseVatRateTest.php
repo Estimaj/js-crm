@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Compras;
 
+use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Supplier;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PurchaseVatRateTest extends TestCase
@@ -42,5 +45,64 @@ class PurchaseVatRateTest extends TestCase
         $migration->up();
 
         $this->assertSame(23, Purchase::query()->findOrFail($id)->vat_rate);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'supplier_id' => Supplier::factory()->create()->id,
+            'purchase_date' => '2026-11-20',
+            'lines' => [['product_id' => Product::factory()->create()->id, 'packages' => '1', 'total_paid' => '12,30']],
+        ], $overrides);
+    }
+
+    public function test_a_new_purchase_is_saved_with_the_default_23(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/compras/create')->assertOk();
+        $this->post('/compras', $this->payload(['vat_rate' => 23]))->assertRedirect();
+
+        $this->assertSame(23, Purchase::query()->latest('id')->firstOrFail()->vat_rate);
+    }
+
+    public function test_zero_can_be_set_and_edited(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->post('/compras', $this->payload(['vat_rate' => 0]))->assertRedirect();
+        $purchase = Purchase::query()->latest('id')->firstOrFail();
+        $this->assertSame(0, $purchase->vat_rate);
+
+        $this->get("/compras/{$purchase->id}/edit")->assertInertia(fn (Assert $page) => $page->where('purchase.vat_rate', 0));
+
+        $this->put("/compras/{$purchase->id}", $this->payload(['vat_rate' => 23, 'supplier_id' => $purchase->supplier_id]))->assertRedirect();
+        $this->assertSame(23, $purchase->fresh()->vat_rate);
+
+        $this->put("/compras/{$purchase->id}", $this->payload(['vat_rate' => 0, 'supplier_id' => $purchase->supplier_id]))->assertRedirect();
+        $this->assertSame(0, $purchase->fresh()->vat_rate);
+    }
+
+    public function test_other_rates_are_rejected(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        foreach ([6, 13, -1, 'abc', ''] as $rate) {
+            $this->post('/compras', $this->payload(['vat_rate' => $rate]))->assertSessionHasErrors('vat_rate');
+        }
+
+        $this->assertSame(0, Purchase::query()->count());
+    }
+
+    public function test_the_purchase_page_shows_its_rate(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $purchase = Purchase::factory()->create(['vat_rate' => 0]);
+
+        $this->get("/compras/{$purchase->id}")->assertInertia(fn (Assert $page) => $page->where('purchase.vat_rate', 0));
     }
 }

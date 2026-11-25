@@ -71,7 +71,7 @@ class ComprasController extends Controller
 
     public function store(PurchaseRequest $request): RedirectResponse
     {
-        $purchase = $this->desk->create($request->safe()->only(['supplier_id', 'purchase_date']), $request->lineAttributes());
+        $purchase = $this->desk->create($request->safe()->only(['supplier_id', 'purchase_date', 'vat_rate']), $request->lineAttributes());
 
         return to_route('compras.show', $purchase);
     }
@@ -86,6 +86,7 @@ class ComprasController extends Controller
                 'date' => Format::date($compra->purchase_date),
                 'supplier' => ['id' => $compra->supplier->id, 'name' => $compra->supplier->name],
                 'status' => $compra->status,
+                'vat_rate' => $compra->vat_rate,
                 'confirmed_at' => $compra->confirmed_at === null ? null : Format::date($compra->confirmed_at),
                 'total' => Format::money(PurchaseTotals::of($compra)),
                 'lines' => $compra->lines->map(function (PurchaseLine $line) {
@@ -116,6 +117,7 @@ class ComprasController extends Controller
                 'id' => $compra->id,
                 'supplier_id' => $compra->supplier_id,
                 'purchase_date' => $compra->purchase_date->toDateString(),
+                'vat_rate' => $compra->vat_rate,
                 'lines' => $compra->lines->map(fn (PurchaseLine $line) => [
                     'product_id' => $line->product_id,
                     'packages' => (string) intdiv((int) $line->units_received, $line->product->content_quantity),
@@ -132,7 +134,7 @@ class ComprasController extends Controller
      */
     public function update(PurchaseRequest $request, Purchase $compra): RedirectResponse
     {
-        $this->desk->update($compra, $request->safe()->only(['supplier_id', 'purchase_date']), $request->lineAttributes());
+        $this->desk->update($compra, $request->safe()->only(['supplier_id', 'purchase_date', 'vat_rate']), $request->lineAttributes());
 
         return to_route('compras.show', $compra);
     }
