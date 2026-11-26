@@ -25,7 +25,7 @@ use Illuminate\Support\Collection;
  * The Salon's Revenue, margin and Despesas, the week, what to reorder and the
  * Staff member's Today list. Every figure is calculated from the data.
  */
-final class Dashboard
+final class DashboardService
 {
     /** The statuses the Today list shows; Cancelled and No-show are left out. */
     private const TODAY_STATUSES = [AppointmentStatus::Pending, AppointmentStatus::Confirmed, AppointmentStatus::Completed];
