@@ -10,7 +10,7 @@ use App\Support\Rounding;
  * The cost and estimated margin of a Service, as the Services page shows them.
  * Product cost stays on the models.
  */
-final class ServiceFigures
+final class ServiceFiguresService
 {
     /**
      * Needs `serviceProducts.product` loaded.

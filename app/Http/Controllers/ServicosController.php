@@ -8,8 +8,8 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceProduct;
 use App\Models\Setting;
-use App\Services\Services\ServiceDesk;
-use App\Services\Services\ServiceFigures;
+use App\Services\Services\ServiceDeskService;
+use App\Services\Services\ServiceFiguresService;
 use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -17,7 +17,7 @@ use Inertia\Response;
 
 class ServicosController extends Controller
 {
-    public function index(ServiceFigures $figures): Response
+    public function index(ServiceFiguresService $figures): Response
     {
         $hourlyRate = Setting::current()->hourly_rate;
 
@@ -38,7 +38,7 @@ class ServicosController extends Controller
         ]);
     }
 
-    public function store(ServiceRequest $request, ServiceDesk $desk): RedirectResponse
+    public function store(ServiceRequest $request, ServiceDeskService $desk): RedirectResponse
     {
         $desk->create($request->serviceAttributes(), $request->productAttributes());
 
@@ -65,7 +65,7 @@ class ServicosController extends Controller
         ]);
     }
 
-    public function update(ServiceRequest $request, Service $servico, ServiceDesk $desk): RedirectResponse
+    public function update(ServiceRequest $request, Service $servico, ServiceDeskService $desk): RedirectResponse
     {
         $desk->update($servico, $request->serviceAttributes(), $request->productAttributes());
 
