@@ -13,7 +13,7 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\Services\Agenda\AppointmentRow;
+use App\Services\Agenda\AppointmentRowService;
 use App\Services\Business\BalanceService;
 use App\Services\Business\ObligationsService;
 use App\Support\Format;
@@ -75,7 +75,7 @@ final class Dashboard
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get()
-            ->map(fn (Appointment $appointment) => (new AppointmentRow)->today($appointment))
+            ->map(fn (Appointment $appointment) => (new AppointmentRowService)->today($appointment))
             ->values();
     }
 

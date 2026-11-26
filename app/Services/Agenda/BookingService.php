@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Service's price and duration and the current Hourly rate. A new Client can be
  * created in the same step.
  */
-final class Booking
+final class BookingService
 {
     public function book(
         User $by,
