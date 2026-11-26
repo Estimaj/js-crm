@@ -59,7 +59,7 @@ This downloads the matching driver into `vendor/laravel/dusk/bin/`. Set it up ag
 ## Start a worktree's own stack
 
 ```bash
-scripts/stack-up.sh
+bash scripts/stack-up.sh
 ```
 
 This starts the worktree's Sail stack (app and MySQL) on ports nothing else on the host is using, then migrates and seeds its database and waits for `/login` to answer. It stops with a message when `APP_ENV` in `.env` is not `local` or `testing`, when Docker is not running, or when the GitHub CLI is older than `MIN_GH_VERSION` (set at the top of the script).
