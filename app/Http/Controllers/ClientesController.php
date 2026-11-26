@@ -9,7 +9,7 @@ use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Services\Agenda\AppointmentRowService;
-use App\Services\Clients\ClientFigures;
+use App\Services\Clients\ClientFiguresService;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +23,7 @@ class ClientesController extends Controller
 
     public function __construct(
         private readonly AppointmentRowService $rows,
-        private readonly ClientFigures $figures,
+        private readonly ClientFiguresService $figures,
     ) {}
 
     public function index(Request $request): Response
