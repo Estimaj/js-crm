@@ -8,7 +8,7 @@ use App\Http\Requests\ClientRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
-use App\Services\Agenda\AppointmentRow;
+use App\Services\Agenda\AppointmentRowService;
 use App\Services\Clients\ClientFigures;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
@@ -22,7 +22,7 @@ class ClientesController extends Controller
     private const PER_PAGE = 15;
 
     public function __construct(
-        private readonly AppointmentRow $rows,
+        private readonly AppointmentRowService $rows,
         private readonly ClientFigures $figures,
     ) {}
 

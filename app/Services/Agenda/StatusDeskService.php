@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * the Service's Products and saves the Colour formula on the Client; leaving it
  * undoes both (ADR 0003).
  */
-final class StatusDesk
+final class StatusDeskService
 {
     public function __construct(private readonly StockLedger $ledger) {}
 

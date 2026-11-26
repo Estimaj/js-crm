@@ -11,7 +11,7 @@ use App\Support\Format;
  * The one place an Appointment becomes a row for a page. The Agenda, the
  * Dashboard's Today list and the Client's Ficha each add what they show.
  */
-final class AppointmentRow
+final class AppointmentRowService
 {
     /** @return array<string, mixed> */
     public function agenda(Appointment $appointment, int $lane, int $lanes): array

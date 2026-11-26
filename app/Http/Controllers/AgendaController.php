@@ -9,9 +9,9 @@ use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
 use App\Models\TimeBlock;
-use App\Services\Agenda\AppointmentRow;
-use App\Services\Agenda\Booking;
-use App\Services\Agenda\StatusDesk;
+use App\Services\Agenda\AppointmentRowService;
+use App\Services\Agenda\BookingService;
+use App\Services\Agenda\StatusDeskService;
 use App\Support\Format;
 use App\Support\Lanes;
 use Carbon\CarbonImmutable;
@@ -27,9 +27,9 @@ use Inertia\Response;
 class AgendaController extends Controller
 {
     public function __construct(
-        private readonly StatusDesk $statusDesk,
-        private readonly Booking $booking,
-        private readonly AppointmentRow $rows,
+        private readonly StatusDeskService $statusDesk,
+        private readonly BookingService $booking,
+        private readonly AppointmentRowService $rows,
     ) {}
 
     public function index(Request $request): Response
@@ -78,7 +78,7 @@ class AgendaController extends Controller
         ]);
     }
 
-    /** Books an Appointment for the logged-in Staff member (see the Booking service). */
+    /** Books an Appointment for the logged-in Staff member (see the BookingService). */
     public function store(AppointmentRequest $request): RedirectResponse
     {
         $appointment = $this->booking->book(
