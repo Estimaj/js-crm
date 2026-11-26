@@ -105,6 +105,36 @@ final class StackDownTest extends TestCase
         $this->assertStringContainsString('could not stop the stack', $p->getErrorOutput());
     }
 
+    public function test_run_keeps_the_checks_status_when_docker_is_not_running(): void
+    {
+        $p = $this->down(['run', '--', 'sh', '-c', 'exit 3'], ['FAKE_DOCKER_INFO_EXIT' => '1']);
+
+        $this->assertSame(3, $p->getExitCode());
+        $this->assertStringContainsString('could not stop the stack', $p->getErrorOutput());
+    }
+
+    public function test_run_keeps_the_checks_status_when_the_checkout_is_primary(): void
+    {
+        mkdir($this->dir.'/My Tree/.git');
+
+        $p = $this->down(['run', '--', 'sh', '-c', 'exit 3']);
+
+        $this->assertSame(3, $p->getExitCode());
+        $this->assertStringContainsString('could not stop the stack', $p->getErrorOutput());
+    }
+
+    public function test_sweep_continues_past_a_failed_removal_and_exits_non_zero(): void
+    {
+        $gone = $this->dir.'/gone';
+        $ps = "js-crm-a\\t$gone\\njs-crm-b\\t$gone\\n";
+
+        $p = $this->down(['sweep'], ['FAKE_PS' => $ps, 'FAKE_DOWN_EXIT' => '1']);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('compose -p js-crm-b down', $this->calls());
+        $this->assertStringContainsString('Swept 0 stack(s).', $p->getOutput());
+    }
+
     public function test_sweep_removes_stacks_whose_worktree_is_gone_and_keeps_the_rest(): void
     {
         $gone = $this->dir.'/gone';

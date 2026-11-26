@@ -44,17 +44,22 @@ known_stacks() {
 
 sweep_stacks() {
     check_docker
-    local project dir removed=0
+    local project dir removed=0 failed=0
     while IFS=$'\t' read -r project dir; do
         [ -n "$project" ] || continue
         if [ -n "$dir" ] && [ -d "$dir" ]; then
             echo "keeping $project: $dir exists"
             continue
         fi
-        remove_stack "$project"
-        removed=$((removed + 1))
+        if remove_stack "$project"; then
+            removed=$((removed + 1))
+        else
+            printf 'error: could not remove %s.\n' "$project" >&2
+            failed=1
+        fi
     done < <(known_stacks)
     echo "Swept $removed stack(s)."
+    return "$failed"
 }
 
 run_check() {
@@ -62,7 +67,8 @@ run_check() {
     [ "$#" -gt 0 ] || die "run needs a command: stack-down.sh run -- <command>"
     local status=0
     "$@" || status=$?
-    stop_stack || {
+    # A subshell, so die's exit in the checks cannot skip the status handling.
+    (stop_stack) || {
         [ "$status" -ne 0 ] || status=1
         printf 'error: could not stop the stack.\n' >&2
     }
