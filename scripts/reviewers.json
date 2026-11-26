@@ -1,0 +1,27 @@
+{
+    "models": {
+        "standard": "sonnet",
+        "strongest": "opus"
+    },
+    "reviewers": {
+        "standards": {
+            "model": "standard",
+            "allow": ["Bash(scripts/post-review-comment.sh:*)"]
+        },
+        "spec": {
+            "model": "standard",
+            "allow": ["Bash(scripts/post-review-comment.sh:*)"]
+        },
+        "security": {
+            "model": "strongest",
+            "allow": ["Bash(scripts/post-review-comment.sh:*)"]
+        },
+        "uiux": {
+            "model": "standard",
+            "allow": [
+                "Bash(scripts/post-review-comment.sh:*)",
+                "Bash(php artisan dusk tests/Browser/ReviewScreenshotsTest.php)"
+            ]
+        }
+    }
+}

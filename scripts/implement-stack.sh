@@ -80,6 +80,30 @@ CLAUDE_DENY=(
     'Bash(gh pr edit:*)' 'Bash(gh pr close:*)'
 )
 
+# Reviewer models and allow-lists live in scripts/reviewers.json. The file is
+# read at the start of each run, so a model change needs no code change.
+REVIEWERS_FILE=""
+
+load_reviewers() { # root
+    REVIEWERS_FILE="$1/scripts/reviewers.json"
+    jq -e '.models as $m | (.reviewers | length > 0)
+        and all(.reviewers[]; $m[.model] != null and (.allow | type == "array" and length > 0))' \
+        "$REVIEWERS_FILE" >/dev/null 2>&1 \
+        || die "reviewer configuration is missing or invalid: $REVIEWERS_FILE"
+}
+
+# Prints the model name for a reviewer (standards, spec, security or uiux).
+reviewer_model() {
+    jq -er --arg r "$1" '.models[.reviewers[$r].model]' "$REVIEWERS_FILE" \
+        || die "no model configured for reviewer $1 in $REVIEWERS_FILE"
+}
+
+# Prints a reviewer's allowed tools, one per line.
+reviewer_allow() {
+    jq -er --arg r "$1" '.reviewers[$r].allow[]' "$REVIEWERS_FILE" \
+        || die "no allow-list configured for reviewer $1 in $REVIEWERS_FILE"
+}
+
 usage() {
     awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
 }
@@ -473,6 +497,7 @@ main() {
     local root parent branch n title count=0 queue tip
     root=$(git rev-parse --show-toplevel)
     cd "$root"
+    load_reviewers "$root"
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
     STATE_DIR="$(cd "$root/.." && pwd)/$(basename "$root")-implement-stack"
     STATE_FILE="$STATE_DIR/state.tsv"
