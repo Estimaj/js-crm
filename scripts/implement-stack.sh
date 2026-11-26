@@ -502,17 +502,116 @@ finish_round() { # issue round ci reviewers-file
         printf '## Review round %s: index\n\n- CI: %s\n\n' "$2" "$3"
         while IFS=$'\t' read -r name status url; do
             [ -n "$name" ] || continue
-            printf -- '- %s: %s ([comment](%s))\n' "$name" "$status" "$url"
+            case "$url" in
+                http*) printf -- '- %s: %s ([comment](%s))\n' "$name" "$status" "$url" ;;
+                *) printf -- '- %s: %s %s\n' "$name" "$status" "$url" ;;
+            esac
         done <"$4"
     } >"$body"
     edit_comment "$1" "$2" "$(cat "$dir/start-comment-id")" "$body"
+}
+
+# ---------------------------------------------------------------- reviewer comments
+
+# The Standards, Spec and Security reviewers run on every ticket, in parallel,
+# and do not wait for CI. Each posts one comment through
+# scripts/post-review-comment.sh, which enforces the heading, the sections and
+# the verdict line and refuses a second post. The runner reads the verdict from
+# the body the reviewer posted.
+
+REVIEWER_NAMES="Standards Spec Security"
+
+reviewer_key() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# Prints the verdict of a comment body: pass, changes or "human decision <question>".
+read_verdict() { # body-file
+    awk 'NF { line = $0 } END { sub(/^Verdict: /, "", line); print line }' "$1"
+}
+
+reviewer_focus() { # name issue
+    case "$1" in
+        Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md, the ADRs in docs/adr/ and the GLOSSARY.md vocabulary." ;;
+        Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Read it with gh issue view and check every acceptance criterion." ;;
+        Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
+    esac
+}
+
+# Runs one reviewer as its own session, with the model and allow-list from reviewers.json.
+run_reviewer() { # issue pr round parent name
+    local n=$1 pr=$2 round=$3 parent=$4 name=$5 dir key sid prompt log body model tool
+    local -a allow=()
+    dir=$(round_dir "$n" "$round")
+    key=$(reviewer_key "$name")
+    body="$dir/$key-comment.md"
+    prompt="$dir/$key.prompt.md"
+    log="$dir/$key.log"
+    rm -f "$body" "$dir/$key-comment-url"
+    {
+        echo "You are the $name reviewer for round $round of pull request #$pr in $REPO (issue #$n)."
+        reviewer_focus "$name" "$n"
+        echo
+        echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
+        echo
+        echo "Write your comment to $body, then post it once with:"
+        echo "  scripts/post-review-comment.sh $body"
+        echo
+        echo "The comment must follow this shape exactly:"
+        echo "  Line 1: ## Round $round: $name"
+        echo "  Sections headed ### Passed, ### Failed, ### Wrong and ### Right. Passed: checks that passed. Failed: checks that failed. Wrong: what is wrong in the changes. Right: what is right in them. Write \"Nothing.\" under a section with no entries."
+        echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: human decision <the question a person must answer>"
+        echo "Use \"human decision\" only for a choice an agent cannot make. You post once and never edit. If the post is refused, fix the file and post again."
+    } >"$prompt"
+    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow "$key")
+    model=$(reviewer_model "$key")
+    sid=$(new_session)
+    record_session "$n" "$key reviewer round $round" "$sid" >&2
+    (cd "$WORKTREE" \
+        && REVIEW_REPO="$REPO" REVIEW_PR="$pr" REVIEW_HEADING="## Round $round: $name" \
+            REVIEW_BODY_DIR="$dir" REVIEW_URL_FILE="$dir/$key-comment-url" \
+            claude -p "$(cat "$prompt")" \
+            --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
+            --permission-mode acceptEdits --add-dir "$STATE_DIR" \
+            --disallowedTools "${CLAUDE_DENY[@]}" \
+            --allowedTools "${allow[@]}") >"$log" 2>&1 || true
+}
+
+# Starts the three reviewers in parallel and returns their pids in REVIEWER_PIDS.
+start_reviewers() { # issue pr round parent
+    local name
+    REVIEWER_PIDS=()
+    for name in $REVIEWER_NAMES; do
+        run_reviewer "$1" "$2" "$3" "$4" "$name" &
+        REVIEWER_PIDS+=($!)
+    done
+}
+
+# Waits for the reviewers started by start_reviewers.
+wait_for_reviewers() {
+    local pid
+    for pid in "${REVIEWER_PIDS[@]}"; do wait "$pid" || true; done
+}
+
+# Writes the round's reviewers.tsv: "name<TAB>status<TAB>comment-url", one row per
+# reviewer. A reviewer that posted no valid comment gets the status "no comment".
+collect_reviewers() { # issue round
+    local dir name key
+    dir=$(round_dir "$1" "$2")
+    : >"$dir/reviewers.tsv"
+    for name in $REVIEWER_NAMES; do
+        key=$(reviewer_key "$name")
+        if [ -s "$dir/$key-comment-url" ] && [ -s "$dir/$key-comment.md" ]; then
+            printf '%s\t%s\t%s\n' "$name" "$(read_verdict "$dir/$key-comment.md")" "$(cat "$dir/$key-comment-url")" >>"$dir/reviewers.tsv"
+        else
+            printf '%s\tno comment\t(see %s)\n' "$name" "$dir/$key.log" >>"$dir/reviewers.tsv"
+        fi
+    done
 }
 
 # ---------------------------------------------------------------- the loop
 
 stack_issue() { # issue title branch parent
     local n=$1 title=$2 branch=$3 parent=$4
-    local dir attempt=1 feedback="" url pr ci imp ci_log
+    local dir attempt=1 feedback="" url pr ci imp ci_log rdir rev human
     dir=$(issue_dir "$n")
 
     log "#$n $title -> $branch (stacked on $parent)"
@@ -535,21 +634,29 @@ stack_issue() { # issue title branch parent
         # The UI decision is made before any reviewer starts.
         post_start_comment "$n" "$pr" "$attempt" review pending "$(ui_files "$parent")"
 
+        # The reviewers start without waiting for CI, which runs alongside them.
+        start_reviewers "$n" "$pr" "$attempt" "$parent"
         review "$n" "$parent" "$attempt"
         imp=$(important_count "$dir/review-$attempt.json")
         ci=$(wait_for_ci "$pr")
+        wait_for_reviewers
+        collect_reviewers "$n" "$attempt"
+        rdir=$(round_dir "$n" "$attempt")
+        # The index is written after the last reviewer has posted.
+        finish_round "$n" "$attempt" "$ci" "$rdir/reviewers.tsv"
         echo "CI: $ci. Important review findings: $imp."
-        # Reviewer rows (name, status, comment link) are added as each reviewer gains its own comment.
-        : >"$(round_dir "$n" "$attempt")/reviewers.tsv"
-        finish_round "$n" "$attempt" "$ci" "$(round_dir "$n" "$attempt")/reviewers.tsv"
 
-        if [ "$ci" = pass ] && [ "$imp" -eq 0 ]; then
+        human=$(awk -F'\t' '$2 ~ /^human decision/ { print $1 ": " $2 }' "$rdir/reviewers.tsv")
+        [ -z "$human" ] || die "a reviewer needs a human decision on #$n ($url): $human"
+        rev=$(awk -F'\t' '$2 != "pass" { c++ } END { print c + 0 }' "$rdir/reviewers.tsv")
+
+        if [ "$ci" = pass ] && [ "$imp" -eq 0 ] && [ "$rev" -eq 0 ]; then
             break
         fi
         [ "$ci" != error ] || die "could not read the CI status of $url. Run the script again to resume from #$n."
         [ "$ci" != none ] || die "no CI checks ran on $url. Check the workflow triggers, then run the script again."
         [ "$attempt" -lt "$MAX_ROUNDS" ] \
-            || die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp). Branch $branch, PR $url. Fix it by hand, then run the script again."
+            || die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp, reviewers not passing: $rev). Branch $branch, PR $url. Fix it by hand, then run the script again."
 
         feedback=""
         if [ "$ci" != pass ]; then
@@ -559,6 +666,9 @@ stack_issue() { # issue title branch parent
         fi
         if [ "$imp" -gt 0 ]; then
             feedback="$feedback- The code review has $imp important finding(s). Fix the entries with \"severity\": \"important\" in $dir/review-$attempt.json"$'\n'
+        fi
+        if [ "$rev" -gt 0 ]; then
+            feedback="$feedback- $rev reviewer(s) asked for changes or posted no comment. $rdir/reviewers.tsv lists name, verdict and link; read the comments with: gh pr view $pr --comments"$'\n'
         fi
         attempt=$((attempt + 1))
     done

@@ -110,6 +110,8 @@ final class ReviewersConfigTest extends TestCase
             'PATH' => $this->dir.':'.getenv('PATH'),
             'REVIEW_REPO' => 'o/r',
             'REVIEW_PR' => '7',
+            'REVIEW_HEADING' => '## Round 1: Spec',
+            'REVIEW_URL_FILE' => $this->dir.'/url',
         ];
         if ($bodyDir !== null) {
             $env['REVIEW_BODY_DIR'] = $bodyDir;
@@ -128,7 +130,7 @@ final class ReviewersConfigTest extends TestCase
 
     public function test_the_post_call_runs_gh_with_only_the_body_file_and_the_runners_target(): void
     {
-        file_put_contents($this->dir.'/round/body.md', 'hello');
+        file_put_contents($this->dir.'/round/body.md', "## Round 1: Spec\n\n### Passed\nx\n\n### Failed\nx\n\n### Wrong\nx\n\n### Right\nx\n\nVerdict: pass\n");
 
         $process = $this->post([$this->dir.'/round/body.md'], $this->dir.'/round');
 
