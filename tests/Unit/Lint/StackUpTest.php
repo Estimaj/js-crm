@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Lint;
+
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+
+/**
+ * Runs scripts/stack-up.sh against fake docker, gh, lsof and curl commands.
+ */
+final class StackUpTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir().'/stack-up-'.bin2hex(random_bytes(4));
+        mkdir($this->dir.'/bin', 0777, true);
+        mkdir($this->dir.'/My Tree');
+        $this->env("APP_ENV=local\nAPP_URL=http://localhost\n");
+        $this->fake('docker', 'echo "docker $*" >> "$FAKE_DIR/calls"; [ "$1" = info ] && exit ${FAKE_DOCKER_INFO_EXIT:-0}; exit 0');
+        $this->fake('gh', 'echo "gh version ${FAKE_GH_VERSION:-2.60.1} (2025-01-01)"');
+        $this->fake('curl', 'echo "curl $*" >> "$FAKE_DIR/calls"');
+        $this->fake('lsof', 'for p in ${FAKE_BUSY:-}; do echo "n*:$p"; done');
+    }
+
+    protected function tearDown(): void
+    {
+        (new Process(['rm', '-rf', $this->dir]))->run();
+    }
+
+    private function fake(string $name, string $body): void
+    {
+        file_put_contents($this->dir.'/bin/'.$name, "#!/bin/sh\n$body\n");
+        chmod($this->dir.'/bin/'.$name, 0755);
+    }
+
+    private function env(string $contents): void
+    {
+        file_put_contents($this->dir.'/My Tree/.env', $contents);
+    }
+
+    private function envValue(string $key): ?string
+    {
+        foreach (file($this->dir.'/My Tree/.env', FILE_IGNORE_NEW_LINES) as $line) {
+            if (str_starts_with($line, $key.'=')) {
+                return substr($line, strlen($key) + 1);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string>  $extra
+     */
+    private function up(array $extra = []): Process
+    {
+        $p = new Process(['bash', realpath(__DIR__.'/../../../scripts/stack-up.sh')], null, $extra + [
+            'PATH' => $this->dir.'/bin:'.getenv('PATH'),
+            'FAKE_DIR' => $this->dir,
+            'STACK_ROOT' => $this->dir.'/My Tree',
+            'STACK_RETRY_SLEEP' => '0',
+        ]);
+        $p->run();
+
+        return $p;
+    }
+
+    private function calls(): string
+    {
+        return is_file($this->dir.'/calls') ? (string) file_get_contents($this->dir.'/calls') : '';
+    }
+
+    public function test_it_stops_when_docker_is_not_running(): void
+    {
+        $p = $this->up(['FAKE_DOCKER_INFO_EXIT' => '1']);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('Docker is not running', $p->getErrorOutput());
+        $this->assertStringNotContainsString('docker compose', $this->calls());
+        $this->assertNull($this->envValue('APP_PORT'));
+    }
+
+    public function test_it_refuses_an_environment_other_than_local_or_testing(): void
+    {
+        $this->env("APP_ENV=production\n");
+
+        $p = $this->up();
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString("APP_ENV is 'production'", $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+    }
+
+    public function test_it_stops_when_the_github_cli_is_older_than_the_minimum(): void
+    {
+        $p = $this->up(['FAKE_GH_VERSION' => '2.39.9']);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('The GitHub CLI is 2.39.9', $p->getErrorOutput());
+        $this->assertStringNotContainsString('docker compose', $this->calls());
+    }
+
+    public function test_it_accepts_a_github_cli_at_the_minimum(): void
+    {
+        $p = $this->up(['FAKE_GH_VERSION' => '2.40.0']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+    }
+
+    public function test_it_picks_ports_that_are_not_listening_and_writes_them(): void
+    {
+        $p = $this->up(['FAKE_BUSY' => '8000 8001 5173 3306 3307']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('8002', $this->envValue('APP_PORT'));
+        $this->assertSame('5174', $this->envValue('VITE_PORT'));
+        $this->assertSame('3308', $this->envValue('FORWARD_DB_PORT'));
+        $this->assertSame('http://localhost:8002', $this->envValue('APP_URL'));
+    }
+
+    public function test_it_skips_ports_already_set_in_the_environment_settings(): void
+    {
+        $this->env("APP_ENV=testing\nAPP_PORT=8000\nVITE_PORT=5173\nFORWARD_DB_PORT=3306\n");
+
+        $p = $this->up();
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('8001', $this->envValue('APP_PORT'));
+        $this->assertSame('5174', $this->envValue('VITE_PORT'));
+        $this->assertSame('3307', $this->envValue('FORWARD_DB_PORT'));
+    }
+
+    public function test_it_names_the_stack_after_the_worktree_and_migrates_and_checks_login(): void
+    {
+        $p = $this->up();
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('js-crm-my-tree', $this->envValue('COMPOSE_PROJECT_NAME'));
+        $calls = $this->calls();
+        $this->assertStringContainsString('docker compose -p js-crm-my-tree', $calls);
+        $this->assertStringContainsString('up -d --build --wait', $calls);
+        $this->assertStringContainsString('php artisan migrate --seed --force', $calls);
+        $this->assertStringContainsString('curl -fsS -o /dev/null http://localhost:8000/login', $calls);
+    }
+
+    public function test_it_fails_when_the_login_page_never_answers(): void
+    {
+        $this->fake('curl', 'exit 22');
+
+        $p = $this->up();
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('The login page did not answer', $p->getErrorOutput());
+    }
+}

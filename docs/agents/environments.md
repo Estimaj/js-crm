@@ -56,6 +56,16 @@ This downloads the matching driver into `vendor/laravel/dusk/bin/`. Set it up ag
 
 **The app must already be running** at `APP_URL`, for example `php artisan serve` with `APP_URL=http://127.0.0.1:8000`. Dusk starts ChromeDriver itself, but not the app. Set `DUSK_DRIVER_URL` to use a ChromeDriver you started yourself, and `DUSK_HEADLESS_DISABLED=1` to watch the browser.
 
+## Start a worktree's own stack
+
+```bash
+scripts/stack-up.sh
+```
+
+This starts the worktree's Sail stack (app and MySQL) on ports nothing else on the host is using, then migrates and seeds its database and waits for `/login` to answer. It stops with a message when `APP_ENV` in `.env` is not `local` or `testing`, when Docker is not running, or when the GitHub CLI is older than `MIN_GH_VERSION` (set at the top of the script).
+
+Ports come from what is listening (`lsof`), counting up from 8000 (`APP_PORT`), 5173 (`VITE_PORT`) and 3306 (`FORWARD_DB_PORT`). Ports already set in `.env` are skipped. The chosen ports, `APP_URL` and `COMPOSE_PROJECT_NAME` are written to this worktree's `.env`. The stack is the Compose project `js-crm-<worktree folder>`, so `docker compose -p js-crm-<folder> down` finds it. Run `scripts/bootstrap.sh` first. Only this worktree's `.env` and Compose project are touched.
+
 ## Git worktrees
 
 A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, `public/build/` and `database/database.sqlite` are gitignored and are not copied, so run the bootstrap in each worktree.
