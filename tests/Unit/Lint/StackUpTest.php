@@ -74,6 +74,27 @@ final class StackUpTest extends TestCase
         return is_file($this->dir.'/calls') ? (string) file_get_contents($this->dir.'/calls') : '';
     }
 
+    public function test_it_refuses_to_run_in_the_primary_checkout(): void
+    {
+        mkdir($this->dir.'/My Tree/.git');
+
+        $p = $this->up();
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('primary checkout', $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+    }
+
+    public function test_it_copes_with_nothing_listening(): void
+    {
+        $this->fake('lsof', 'exit 1');
+
+        $p = $this->up();
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('8000', $this->envValue('APP_PORT'));
+    }
+
     public function test_it_stops_when_docker_is_not_running(): void
     {
         $p = $this->up(['FAKE_DOCKER_INFO_EXIT' => '1']);

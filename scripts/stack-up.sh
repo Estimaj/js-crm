@@ -52,6 +52,14 @@ env_set() {
     rm -f "$tmp"
 }
 
+check_worktree() {
+    # In a linked worktree .git is a file; in the primary checkout it is a folder.
+    if [ -d "$ROOT/.git" ]; then
+        die "$ROOT is the primary checkout. Run this in a git worktree."
+    fi
+    command -v lsof >/dev/null 2>&1 || die "lsof is required to find free ports."
+}
+
 check_env() {
     [ -f "$ENV_FILE" ] || die ".env not found in $ROOT. Run scripts/bootstrap.sh first."
     local app_env
@@ -79,7 +87,8 @@ check_gh() {
 
 # Prints the TCP ports something is listening on, one per line.
 listening_ports() {
-    lsof -nP -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | sort -un
+    # lsof exits 1 when nothing is listening; that is not an error here.
+    { lsof -nP -iTCP -sTCP:LISTEN -Fn 2>/dev/null || true; } | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | sort -un
 }
 
 # Prints the first port from $1 upward that is neither listening nor in the
@@ -151,6 +160,7 @@ start_stack() {
 }
 
 main() {
+    check_worktree
     check_env
     check_docker
     check_gh

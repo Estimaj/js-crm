@@ -72,7 +72,7 @@ A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, 
 
 - **Don't copy `.env` from the main checkout.** It holds local credentials. The bootstrap generates a fresh `APP_KEY` for each worktree, which is enough for tests.
 - **Git hooks** are wired by husky. `core.hooksPath` is stored in the shared `.git/config`, so the first `npm ci` in any worktree sets it for all of them. Each worktree also needs its own `.husky/_`, which `npm ci` creates. Until then, git silently skips the hooks there. The bootstrap fails if `.husky/_` is missing and tells you to run `npx husky`. The pre-commit hook runs lint-staged: ESLint and Prettier on scripts, Pint on PHP, Prettier on Markdown. When covered code is staged without its doc, lint-staged also runs `scripts/docs-agent.php`: a headless `claude -p` run that can read the repo and edit only `docs/` (not `docs/adr/`), `GLOSSARY.md` and `CLAUDE.md`, with no shell. Its edits are staged into the same commit. A run over the timeout (300 s, set `DOCS_AGENT_TIMEOUT` to change it) or a failed run blocks the commit with a message; update the doc by hand and commit again.
-- **Sail port clashes.** If two worktrees run Sail at the same time, set unused `APP_PORT`, `VITE_PORT` and `FORWARD_DB_PORT` values in each `.env`. The defaults are 80, 5173 and 3306.
+- **Sail port clashes.** If two worktrees run Sail at the same time, `bash scripts/stack-up.sh` picks unused `APP_PORT`, `VITE_PORT` and `FORWARD_DB_PORT` values for each. Started by hand with `sail up`, the defaults are 80, 5173 and 3306, so set unused values in each `.env`.
 
 ### Checkout map
 
