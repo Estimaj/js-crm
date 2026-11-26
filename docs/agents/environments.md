@@ -66,6 +66,20 @@ This starts the worktree's Sail stack (app and MySQL) on ports nothing else on t
 
 Ports come from what is listening (`lsof`), counting up from 8000 (`APP_PORT`), 5173 (`VITE_PORT`) and 3306 (`FORWARD_DB_PORT`). Ports already set in `.env` are skipped. The chosen ports, `APP_URL` and `COMPOSE_PROJECT_NAME` are written to this worktree's `.env`. The stack is the Compose project `js-crm-<worktree folder>`, so `docker compose -p js-crm-<folder> down` finds it. Run `scripts/bootstrap.sh` first. Only this worktree's `.env` and Compose project are touched.
 
+## Stop a worktree's stack
+
+```bash
+bash scripts/stack-down.sh stop              # remove this worktree's stack and its volumes
+bash scripts/stack-down.sh run -- <command>  # run a check, then stop the stack
+bash scripts/stack-down.sh sweep             # remove stacks whose worktree folder is gone
+```
+
+`stop` runs `docker compose -p js-crm-<folder> down -v --remove-orphans`. Other stacks and the primary checkout are not touched; it refuses to run in the primary checkout.
+
+`run` is how the runner wraps a check: the stack is stopped whether the command passed or failed, and the script exits with the command's status. If the command passed but the stop failed, it exits 1.
+
+`sweep` lists the `js-crm-*` Compose projects on the host and removes each one whose recorded working directory no longer exists. Stacks whose worktree still exists are kept.
+
 ## Git worktrees
 
 A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, `public/build/` and `database/database.sqlite` are gitignored and are not copied, so run the bootstrap in each worktree.
