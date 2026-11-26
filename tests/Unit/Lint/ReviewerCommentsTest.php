@@ -234,7 +234,7 @@ SH);
         $this->assertStringContainsString("$round/routes.json", $prompt);
         $this->assertStringContainsString("$round/plan.json", $prompt);
         $this->assertStringContainsString('page of the same name', $prompt);
-        $this->assertStringContainsString('pages the changed actions render', $prompt);
+        $this->assertStringContainsString('pages its changed actions render', $prompt);
         $this->assertStringContainsString('at most five pages', $prompt);
         $this->assertStringContainsString('unresolved', $prompt);
         $this->assertStringContainsString('does not create', $prompt);

@@ -561,7 +561,7 @@ Plan the pages that need a visual check. Do not take screenshots yet. List the c
 
 Map each changed file to pages:
 - A changed page file under resources/js/pages maps to the page of the same name.
-- A changed controller or route file maps to the pages the changed actions render (Inertia::render names) and to the routes the changes name.
+- A changed controller maps to the pages its changed actions render (Inertia::render names) and to the routes it names. A changed route maps to the pages that route renders and to the routes it names.
 - Any other changed file under resources/ is a shared file (a component, layout, stylesheet or the root template). Find the pages that use it.
 
 Rules:
