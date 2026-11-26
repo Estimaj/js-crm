@@ -59,6 +59,12 @@ class RelatoriosController extends Controller
                 'profit' => $line('Lucro', $report['figures']['profit']),
             ],
             'sections' => $sections,
+            'vat' => [
+                'sales' => Format::money($report['vat']['sales']),
+                'costs' => Format::money($report['vat']['costs']),
+                'difference' => Format::money($report['vat']['difference']),
+                'payable' => $report['vat']['difference'] > 0,
+            ],
         ]);
     }
 

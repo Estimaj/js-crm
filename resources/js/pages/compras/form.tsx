@@ -19,6 +19,7 @@ interface PurchaseValues {
     id: number;
     supplier_id: number;
     purchase_date: string;
+    vat_rate: number;
     lines: LineValues[];
 }
 
@@ -40,10 +41,12 @@ export default function ComprasForm({
     const { data, setData, post, put, errors, processing } = useForm<{
         supplier_id: number | '';
         purchase_date: string;
+        vat_rate: number;
         lines: LineValues[];
     }>({
         supplier_id: purchase?.supplier_id ?? supplier_id ?? '',
         purchase_date: purchase?.purchase_date ?? new Date().toISOString().slice(0, 10),
+        vat_rate: purchase?.vat_rate ?? 23,
         lines: purchase?.lines ?? [emptyLine],
     });
     const lineErrors = errors as Record<string, string | undefined>;
@@ -118,6 +121,22 @@ export default function ComprasForm({
                                 required
                             />
                             <InputError message={errors.purchase_date} />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label className={labelClass} htmlFor="vat_rate">
+                                IVA
+                            </Label>
+                            <select
+                                id="vat_rate"
+                                value={data.vat_rate}
+                                onChange={(e) => setData('vat_rate', Number(e.target.value))}
+                                className={selectClass}
+                            >
+                                <option value={23}>23%</option>
+                                <option value={0}>0%</option>
+                            </select>
+                            <InputError message={errors.vat_rate} />
                         </div>
                     </div>
 

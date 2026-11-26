@@ -40,6 +40,7 @@ class ComprasTest extends TestCase
         return array_merge([
             'supplier_id' => $this->supplier->id,
             'purchase_date' => '2026-11-20',
+            'vat_rate' => 23,
             'lines' => [['product_id' => $this->product->id, 'packages' => '3', 'total_paid' => '18,00']],
         ], $overrides);
     }

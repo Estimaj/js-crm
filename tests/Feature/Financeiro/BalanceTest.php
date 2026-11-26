@@ -170,7 +170,7 @@ class BalanceTest extends TestCase
         $this->assertSame(6_000, (new Balance)->between($day, $day)['revenue']);
     }
 
-    /** @return array{figures: array<string, int>, groups: array<string, array{total: int, rows: list<array{description: string, amount: int}>}>, purchases: int, partial: bool} */
+    /** @return array{figures: array<string, int>, groups: array<string, array{total: int, rows: list<array{description: string, amount: int}>}>, purchases: int, partial: bool, vat: array{sales: int, costs: int, difference: int}} */
     private function novemberReport(string $end = '2026-11-30'): array
     {
         return (new Balance)->report(
@@ -228,5 +228,53 @@ class BalanceTest extends TestCase
         $this->assertFalse($this->novemberReport('2026-11-23')['partial']);
         $this->assertFalse($this->novemberReport('2026-11-22')['partial']);
         $this->assertTrue($this->novemberReport('2026-12-31')['partial']);
+    }
+
+    public function test_vat_on_sales_is_the_revenue_at_23_over_123(): void
+    {
+        $this->appointment('completed', 123_000, '2026-11-10 10:00:00');
+        $this->appointment('confirmed', 999_000, '2026-11-11 10:00:00');
+
+        $this->assertSame(23_000, $this->novemberReport()['vat']['sales']);
+    }
+
+    public function test_vat_on_costs_uses_each_expenses_own_rate_and_only_paid_ones(): void
+    {
+        Expense::factory()->paid()->fixed()->create(['amount' => 123_000, 'vat_rate' => 23, 'date' => '2026-11-02']);
+        Expense::factory()->paid()->fixed()->create(['amount' => 50_000, 'vat_rate' => 0, 'date' => '2026-11-03']);
+        Expense::factory()->pending()->fixed()->create(['amount' => 999_000, 'vat_rate' => 23, 'date' => '2026-11-04']);
+
+        $this->assertSame(23_000, $this->novemberReport()['vat']['costs']);
+    }
+
+    public function test_vat_on_costs_uses_each_confirmed_purchases_own_rate_and_leaves_out_those_under_review(): void
+    {
+        $this->purchase(246_000, '2026-11-05');
+        $zero = $this->purchase(80_000, '2026-11-06');
+        $zero->forceFill(['vat_rate' => 0])->save();
+        $this->purchase(999_000, '2026-11-07', confirmed: false);
+
+        $this->assertSame(46_000, $this->novemberReport()['vat']['costs']);
+    }
+
+    public function test_vat_is_worked_out_per_item_in_whole_thousandths_then_summed(): void
+    {
+        Expense::factory()->paid()->fixed()->create(['amount' => 1_000, 'vat_rate' => 23, 'date' => '2026-11-02']);
+        Expense::factory()->paid()->fixed()->create(['amount' => 1_000, 'vat_rate' => 23, 'date' => '2026-11-03']);
+
+        // 1000 x 23 / 123 = 186.99 -> 187 each.
+        $this->assertSame(374, $this->novemberReport()['vat']['costs']);
+    }
+
+    public function test_the_vat_difference_is_sales_minus_costs_and_never_changes_profit(): void
+    {
+        $this->appointment('completed', 123_000, '2026-11-10 10:00:00');
+        Expense::factory()->paid()->fixed()->create(['amount' => 246_000, 'vat_rate' => 23, 'date' => '2026-11-02']);
+        $before = $this->november();
+
+        $report = $this->novemberReport();
+
+        $this->assertSame(['sales' => 23_000, 'costs' => 46_000, 'difference' => -23_000], $report['vat']);
+        $this->assertSame($before, $report['figures']);
     }
 }
