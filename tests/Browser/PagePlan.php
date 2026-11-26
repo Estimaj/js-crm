@@ -40,6 +40,7 @@ final class PagePlan
         }
 
         $pages = [];
+        $slugs = [];
 
         foreach ($data['pages'] as $index => $entry) {
             $n = $index + 1;
@@ -60,6 +61,13 @@ final class PagePlan
                 throw new InvalidArgumentException("In the plan at {$file}, page {$n} needs a \"path\" that starts with / on this app.");
             }
 
+            $slug = self::imageName($entry['page'], 'x');
+
+            if (isset($slugs[$slug])) {
+                throw new InvalidArgumentException("In the plan at {$file}, page {$n} (\"{$entry['page']}\") would overwrite the images of page {$slugs[$slug]}. Give each page a distinct label.");
+            }
+
+            $slugs[$slug] = $n;
             $pages[] = ['page' => $entry['page'], 'path' => $entry['path']];
         }
 

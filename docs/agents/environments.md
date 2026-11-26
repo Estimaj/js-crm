@@ -42,7 +42,7 @@ Browser tests live in `tests/Browser` and run on [Laravel Dusk](https://laravel.
 ./vendor/bin/phpunit --testsuite Browser
 ```
 
-Today it holds one test: it screenshots the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844.
+It holds two tests. One screenshots the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844. The other screenshots a plan of pages, described below.
 
 **Screenshot a plan of pages.** `PageScreenshotsTest` reads `plan.json` from `$DUSK_ARTIFACTS_DIR`, signs in with the testing login that seeding creates, and screenshots each listed page at both widths:
 

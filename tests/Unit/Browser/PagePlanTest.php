@@ -78,6 +78,10 @@ class PagePlanTest extends TestCase
             'missing page label' => [['pages' => [['path' => '/dashboard']]], 'page 1 needs a "page" label'],
             'missing path' => [['pages' => [['page' => 'dashboard']]], 'page 1 needs a "path"'],
             'path without a slash' => [['pages' => [['page' => 'dashboard', 'path' => 'dashboard']]], 'page 1 needs a "path" that starts with /'],
+            'labels that share an image name' => [['pages' => [
+                ['page' => 'Clientes/Show', 'path' => '/a'],
+                ['page' => 'clientes-show', 'path' => '/b'],
+            ]], 'page 2 ("clientes-show") would overwrite the images of page 1'],
             'path to another host' => [['pages' => [['page' => 'x', 'path' => '//evil.test/x']]], 'page 1 needs a "path" that starts with /'],
         ];
     }
