@@ -1,0 +1,158 @@
+<?php
+
+namespace Tests\Feature\Financeiro;
+
+use App\Enums\PurchaseStatus;
+use App\Models\Appointment;
+use App\Models\Expense;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Purchase;
+use App\Services\Business\Balance;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BalanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @return array{revenue: int, payments_received: int, expenses: int, profit: int, expected_balance: int} */
+    private function november(): array
+    {
+        return (new Balance)->between(
+            CarbonImmutable::parse('2026-11-01', 'Europe/Lisbon'),
+            CarbonImmutable::parse('2026-11-30', 'Europe/Lisbon'),
+        );
+    }
+
+    private function appointment(string $status, int $price, string $startsAt): Appointment
+    {
+        return Appointment::factory()->create(['status' => $status, 'price' => $price, 'starts_at' => $startsAt, 'ends_at' => $startsAt]);
+    }
+
+    private function purchase(int $total, string $date, bool $confirmed = true): Purchase
+    {
+        $purchase = Purchase::factory()->create(['purchase_date' => $date]);
+        $purchase->forceFill(['status' => $confirmed ? PurchaseStatus::Confirmed->value : PurchaseStatus::UnderReview->value])->save();
+        $purchase->lines()->create(['product_id' => Product::factory()->create()->id, 'units_received' => 1_000, 'total_paid' => $total]);
+
+        return $purchase;
+    }
+
+    public function test_an_empty_range_is_all_zeros(): void
+    {
+        $this->assertSame(
+            ['revenue' => 0, 'payments_received' => 0, 'expenses' => 0, 'profit' => 0, 'expected_balance' => 0],
+            $this->november(),
+        );
+    }
+
+    public function test_revenue_counts_only_completed_appointments(): void
+    {
+        $this->appointment('completed', 50_000, '2026-11-10 10:00:00');
+        $this->appointment('pending', 20_000, '2026-11-11 10:00:00');
+        $this->appointment('confirmed', 10_000, '2026-11-12 10:00:00');
+        $this->appointment('cancelled', 7_000, '2026-11-13 10:00:00');
+        $this->appointment('no_show', 3_000, '2026-11-14 10:00:00');
+
+        $this->assertSame(50_000, $this->november()['revenue']);
+    }
+
+    public function test_despesas_count_paid_expenses_and_confirmed_purchases_but_not_pending_expenses(): void
+    {
+        Expense::factory()->paid()->create(['amount' => 40_000, 'date' => '2026-11-05']);
+        Expense::factory()->pending()->create(['amount' => 90_000, 'date' => '2026-11-06']);
+        $this->purchase(25_000, '2026-11-07');
+        $this->purchase(60_000, '2026-11-08', confirmed: false);
+
+        $this->assertSame(65_000, $this->november()['expenses']);
+    }
+
+    public function test_a_paid_expense_counts_on_its_own_date_not_the_day_it_was_marked_paid(): void
+    {
+        Expense::factory()->paid()->create(['amount' => 40_000, 'date' => '2026-10-20', 'paid_at' => '2026-11-10 09:00:00']);
+        Expense::factory()->paid()->create(['amount' => 15_000, 'date' => '2026-11-20', 'paid_at' => '2026-12-02 09:00:00']);
+
+        $this->assertSame(15_000, $this->november()['expenses']);
+    }
+
+    public function test_profit_is_revenue_minus_despesas(): void
+    {
+        $this->appointment('completed', 100_000, '2026-11-10 10:00:00');
+        Expense::factory()->paid()->create(['amount' => 30_000, 'date' => '2026-11-05']);
+        $this->purchase(20_000, '2026-11-07');
+        Expense::factory()->pending()->create(['amount' => 500_000, 'date' => '2026-11-06']);
+
+        $this->assertSame(50_000, $this->november()['profit']);
+    }
+
+    public function test_profit_can_be_negative(): void
+    {
+        Expense::factory()->paid()->create(['amount' => 30_000, 'date' => '2026-11-05']);
+
+        $this->assertSame(-30_000, $this->november()['profit']);
+    }
+
+    public function test_expected_balance_adds_open_appointments_and_takes_off_every_expense_and_confirmed_purchase(): void
+    {
+        $this->appointment('completed', 100_000, '2026-11-10 10:00:00');
+        $this->appointment('pending', 20_000, '2026-11-20 10:00:00');
+        $this->appointment('confirmed', 30_000, '2026-11-21 10:00:00');
+        $this->appointment('cancelled', 9_000, '2026-11-22 10:00:00');
+        $this->appointment('no_show', 8_000, '2026-11-23 10:00:00');
+        Expense::factory()->paid()->create(['amount' => 10_000, 'date' => '2026-11-05']);
+        Expense::factory()->pending()->create(['amount' => 40_000, 'date' => '2026-11-25']);
+        $this->purchase(5_000, '2026-11-07');
+        $this->purchase(70_000, '2026-11-08', confirmed: false);
+
+        $this->assertSame(100_000 + 20_000 + 30_000 - 10_000 - 40_000 - 5_000, $this->november()['expected_balance']);
+    }
+
+    public function test_deleted_purchases_do_not_count(): void
+    {
+        $this->purchase(25_000, '2026-11-07')->delete();
+
+        $this->assertSame(0, $this->november()['expenses']);
+    }
+
+    public function test_payments_are_counted_by_their_received_date(): void
+    {
+        $appointment = $this->appointment('completed', 100_000, '2026-10-31 10:00:00');
+        Payment::factory()->for($appointment)->create(['amount' => 30_000, 'received_on' => '2026-11-02']);
+        Payment::factory()->for($appointment)->create(['amount' => 20_000, 'received_on' => '2026-10-31']);
+        Payment::factory()->for($appointment)->create(['amount' => 10_000, 'received_on' => '2026-12-01']);
+        Payment::factory()->for($appointment)->create(['amount' => 5_000, 'received_on' => '2026-11-15'])->delete();
+
+        $this->assertSame(30_000, $this->november()['payments_received']);
+    }
+
+    public function test_the_range_includes_both_days_and_ends_at_midnight_in_lisbon(): void
+    {
+        $this->appointment('completed', 1_000, '2026-10-31 23:59:59');
+        $this->appointment('completed', 2_000, '2026-11-01 00:00:00');
+        $this->appointment('completed', 4_000, '2026-11-30 23:59:59');
+        $this->appointment('completed', 8_000, '2026-12-01 00:00:00');
+        Expense::factory()->paid()->create(['amount' => 100, 'date' => '2026-10-31']);
+        Expense::factory()->paid()->create(['amount' => 200, 'date' => '2026-11-01']);
+        Expense::factory()->paid()->create(['amount' => 400, 'date' => '2026-11-30']);
+        Expense::factory()->paid()->create(['amount' => 800, 'date' => '2026-12-01']);
+
+        $figures = $this->november();
+
+        $this->assertSame(6_000, $figures['revenue']);
+        $this->assertSame(600, $figures['expenses']);
+    }
+
+    public function test_a_single_day_range_in_summer_time_covers_that_lisbon_day(): void
+    {
+        $this->appointment('completed', 1_000, '2026-06-30 23:59:00');
+        $this->appointment('completed', 2_000, '2026-07-01 00:00:00');
+        $this->appointment('completed', 4_000, '2026-07-01 23:59:00');
+        $this->appointment('completed', 8_000, '2026-07-02 00:00:00');
+
+        $day = CarbonImmutable::parse('2026-07-01', 'Europe/Lisbon');
+
+        $this->assertSame(6_000, (new Balance)->between($day, $day)['revenue']);
+    }
+}

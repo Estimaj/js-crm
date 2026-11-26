@@ -131,5 +131,29 @@
         "tests": [
             "tests/Feature/Definicoes/**"
         ]
+    },
+    "Expenses": {
+        "files": [
+            "app/Models/Expense.php",
+            "app/Enums/ExpenseKind.php",
+            "app/Enums/ExpenseStatus.php",
+            "database/migrations/*_create_expenses_table.php",
+            "database/migrations/*_add_vat_rate_to_purchases_table.php"
+        ],
+        "tests": [
+            "tests/Feature/Financeiro/ExpenseTest.php",
+            "tests/Feature/Compras/PurchaseVatRateTest.php"
+        ]
+    },
+    "Results": {
+        "files": [
+            "app/Services/Business/Balance.php",
+            "app/Http/Controllers/FinanceiroController.php",
+            "resources/js/pages/financeiro.tsx"
+        ],
+        "tests": [
+            "tests/Feature/Financeiro/BalanceTest.php",
+            "tests/Feature/Financeiro/FinanceiroTest.php"
+        ]
     }
 }

@@ -46,7 +46,7 @@ final class Structure
      * Service areas, named after sections of the glossary. A service lives in
      * App\Services\<Area>, and a class named after an area lives in that area.
      */
-    public const SERVICE_AREAS = ['Agenda', 'Clients', 'Dashboard', 'Payments', 'Services', 'Stock'];
+    public const SERVICE_AREAS = ['Agenda', 'Business', 'Clients', 'Dashboard', 'Payments', 'Services', 'Stock'];
 
     /**
      * What each folder may not import, and the fix to name when it does. Each

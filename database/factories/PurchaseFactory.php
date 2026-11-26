@@ -19,6 +19,7 @@ class PurchaseFactory extends Factory
         return [
             'supplier_id' => Supplier::factory(),
             'purchase_date' => now()->toDateString(),
+            'vat_rate' => 23,
         ];
     }
 }

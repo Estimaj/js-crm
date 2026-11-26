@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  *
  * @property Carbon $purchase_date
  * @property Carbon|null $confirmed_at
+ * @property int $vat_rate 23 or 0
  * @property-read numeric-string|int|null $total Sum of the lines, from withSum('lines as total', 'total_paid')
  */
 class Purchase extends Model
@@ -34,6 +35,7 @@ class Purchase extends Model
         return [
             'purchase_date' => 'date',
             'confirmed_at' => 'datetime',
+            'vat_rate' => 'integer',
         ];
     }
 
