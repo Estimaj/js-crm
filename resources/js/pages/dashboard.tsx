@@ -38,6 +38,16 @@ interface Props {
         change: number | null;
     };
     low_stock: LowStockProduct[];
+    obligations: UpcomingObligation[];
+}
+
+interface UpcomingObligation {
+    id: number;
+    type: string;
+    description: string;
+    due_date: string;
+    amount: string;
+    tone: 'danger' | 'warning' | 'neutral';
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -99,7 +109,7 @@ function FinanceChart({ days }: { days: Props['finance']['days'] }) {
     );
 }
 
-export default function Dashboard({ date_label, greeting, first_name, today, today_date, revenue, margin, finance, low_stock }: Props) {
+export default function Dashboard({ date_label, greeting, first_name, today, today_date, revenue, margin, finance, low_stock, obligations }: Props) {
     const { pendingCount } = usePage<SharedData>().props;
 
     return (
@@ -202,6 +212,36 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                     >
                         <Plus className="size-3.5" /> Adicionar marcação
                     </Link>
+                </Panel>
+            </div>
+
+            <div className="mb-4">
+                <Panel
+                    title="Próximas obrigações"
+                    subtitle="Por tratar, em atraso ou a vencer em um mês"
+                    href="/obrigacoes"
+                    linkLabel="Ver obrigações"
+                >
+                    {obligations.length === 0 ? (
+                        <p className="text-muted-foreground py-2 text-sm">Sem obrigações por tratar.</p>
+                    ) : (
+                        <ul className="divide-y divide-[#f0ece8]">
+                            {obligations.map((obligation) => (
+                                <li key={obligation.id} className="flex items-center gap-3 py-2.5 text-sm">
+                                    <StatusPill status={obligation.tone}>{obligation.type}</StatusPill>
+                                    <span className="min-w-0 flex-1 truncate font-medium">{obligation.description}</span>
+                                    <span
+                                        className={
+                                            obligation.tone === 'danger' ? 'text-destructive text-xs font-semibold' : 'text-muted-foreground text-xs'
+                                        }
+                                    >
+                                        {obligation.due_date}
+                                    </span>
+                                    <span className="w-24 shrink-0 text-right text-xs">{obligation.amount}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </Panel>
             </div>
 

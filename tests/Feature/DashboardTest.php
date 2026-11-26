@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Enums\PurchaseStatus;
 use App\Models\Appointment;
+use App\Models\Expense;
+use App\Models\Obligation;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\StockMovement;
@@ -179,6 +181,49 @@ class DashboardTest extends TestCase
             ->where('finance.days.6.label', 'Dom')
             ->where('finance.month_revenue', "50,00\u{00A0}€") // so far: the 25th has not happened yet
         );
+    }
+
+    public function test_the_week_chart_expenses_include_paid_expenses_on_their_date_and_leave_out_pending_ones(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->purchase('2026-11-23', 5_000, confirmed: true);
+        Expense::factory()->create(['date' => '2026-11-23', 'amount' => 3_000, 'status' => 'paid']);
+        Expense::factory()->create(['date' => '2026-11-23', 'amount' => 90_000, 'status' => 'pending']);
+        Expense::factory()->create(['date' => '2026-11-24', 'amount' => 4_000, 'status' => 'paid']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('finance.days.0.expenses', 8_000)
+            ->where('finance.days.1.expenses', 4_000)
+            ->where('finance.days.2.expenses', 0)
+        );
+    }
+
+    public function test_proximas_obrigacoes_lists_overdue_and_soon_due_todo_obligations_with_tones(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $soon = Obligation::factory()->iva()->create(['description' => 'Soon', 'due_date' => '2026-12-10', 'amount' => 50_000]);
+        $overdue = Obligation::factory()->irs()->withoutAmount()->create(['description' => 'Late', 'due_date' => '2026-11-20']);
+        Obligation::factory()->done()->create(['due_date' => '2026-11-25']);
+        Obligation::factory()->create(['due_date' => '2026-12-24']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->has('obligations', 2)
+            ->where('obligations.0.id', $overdue->id)
+            ->where('obligations.0.type', 'IRS')
+            ->where('obligations.0.amount', 'a confirmar')
+            ->where('obligations.0.tone', 'danger')
+            ->where('obligations.1.id', $soon->id)
+            ->where('obligations.1.tone', 'warning')
+        );
+    }
+
+    public function test_proximas_obrigacoes_is_empty_without_obligations_to_handle(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->has('obligations', 0));
     }
 
     public function test_the_week_change_compares_with_the_same_days_of_last_week(): void

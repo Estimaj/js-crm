@@ -29,6 +29,7 @@ class DashboardController extends Controller
             'margin' => $dashboard->margin(),
             'finance' => $dashboard->finance(),
             'low_stock' => $dashboard->lowStock(),
+            'obligations' => $dashboard->obligations(),
         ]);
     }
 }
