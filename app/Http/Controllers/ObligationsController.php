@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ObligationRequest;
 use App\Models\Obligation;
-use App\Services\Business\Obligations;
+use App\Services\Business\ObligationsService;
 use Illuminate\Http\RedirectResponse;
 
 /** Adds, edits, marks done and deletes an Obligation from Obrigações (see the Obligations service). */
 class ObligationsController extends Controller
 {
-    public function __construct(private readonly Obligations $obligations) {}
+    public function __construct(private readonly ObligationsService $obligations) {}
 
     public function store(ObligationRequest $request): RedirectResponse
     {

@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\DateRangeRequest;
 use App\Models\Expense;
 use App\Models\Purchase;
-use App\Services\Business\Balance;
-use App\Services\Business\MoneyLines;
+use App\Services\Business\BalanceService;
+use App\Services\Business\MoneyLinesService;
 use App\Support\Format;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,7 +17,7 @@ use Inertia\Response;
  */
 class FinanceiroController extends Controller
 {
-    public function __invoke(DateRangeRequest $request, Balance $balance, MoneyLines $moneyLines): Response
+    public function __invoke(DateRangeRequest $request, BalanceService $balance, MoneyLinesService $moneyLines): Response
     {
         $start = $request->start();
         $end = $request->end();

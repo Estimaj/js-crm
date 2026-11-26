@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
  * period. Pending Expenses are included; the Revenue line comes from Balance.
  * Amounts are thousandths (ADR 0002).
  */
-final class MoneyLines
+final class MoneyLinesService
 {
     /**
      * @return array{expenses: list<Expense>, purchases: list<Purchase>}

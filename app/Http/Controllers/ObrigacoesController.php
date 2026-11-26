@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Obligation;
-use App\Services\Business\Obligations;
+use App\Services\Business\ObligationsService;
 use App\Support\Format;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -11,7 +11,7 @@ use Inertia\Response;
 /** Assembles the Obrigações page: the Obligation list and its three cards, from the Obligations service. */
 class ObrigacoesController extends Controller
 {
-    public function __invoke(Obligations $obligations): Response
+    public function __invoke(ObligationsService $obligations): Response
     {
         $summary = $obligations->summary();
 

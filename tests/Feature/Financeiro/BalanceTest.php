@@ -9,7 +9,7 @@ use App\Models\Obligation;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
-use App\Services\Business\Balance;
+use App\Services\Business\BalanceService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,7 +21,7 @@ class BalanceTest extends TestCase
     /** @return array{revenue: int, payments_received: int, expenses: int, profit: int, expected_balance: int} */
     private function november(): array
     {
-        return (new Balance)->between(
+        return (new BalanceService)->between(
             CarbonImmutable::parse('2026-11-01', 'Europe/Lisbon'),
             CarbonImmutable::parse('2026-11-30', 'Europe/Lisbon'),
         );
@@ -167,13 +167,13 @@ class BalanceTest extends TestCase
 
         $day = CarbonImmutable::parse('2026-07-01', 'Europe/Lisbon');
 
-        $this->assertSame(6_000, (new Balance)->between($day, $day)['revenue']);
+        $this->assertSame(6_000, (new BalanceService)->between($day, $day)['revenue']);
     }
 
     /** @return array{figures: array<string, int>, groups: array<string, array{total: int, rows: list<array{description: string, amount: int}>}>, purchases: int, partial: bool, vat: array{sales: int, costs: int, difference: int}} */
     private function novemberReport(string $end = '2026-11-30'): array
     {
-        return (new Balance)->report(
+        return (new BalanceService)->report(
             CarbonImmutable::parse('2026-11-01', 'Europe/Lisbon'),
             CarbonImmutable::parse($end, 'Europe/Lisbon'),
         );

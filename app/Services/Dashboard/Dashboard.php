@@ -14,8 +14,8 @@ use App\Models\Service;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\Agenda\AppointmentRow;
-use App\Services\Business\Balance;
-use App\Services\Business\Obligations;
+use App\Services\Business\BalanceService;
+use App\Services\Business\ObligationsService;
 use App\Support\Format;
 use App\Support\Rounding;
 use Carbon\CarbonImmutable;
@@ -199,7 +199,7 @@ final class Dashboard
     /** The Despesas of the day from the Balance service: paid Expenses on their date plus confirmed Purchases. */
     private function expenses(CarbonImmutable $day): int
     {
-        return (new Balance)->between($day, $day)['expenses'];
+        return (new BalanceService)->between($day, $day)['expenses'];
     }
 
     /**
@@ -210,7 +210,7 @@ final class Dashboard
      */
     public function obligations(): Collection
     {
-        $obligations = new Obligations;
+        $obligations = new ObligationsService;
 
         return Obligation::query()
             ->where('status', ObligationStatus::Todo->value)

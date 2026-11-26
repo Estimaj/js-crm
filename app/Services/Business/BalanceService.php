@@ -18,7 +18,7 @@ use Carbon\CarbonImmutable;
  * money counts in Despesas and Profit; the Expected balance also counts what
  * is not settled yet.
  */
-final class Balance
+final class BalanceService
 {
     /** The VAT rate of the salon's sales, in percent. Appointments carry no VAT field. */
     private const SALES_VAT_RATE = 23;

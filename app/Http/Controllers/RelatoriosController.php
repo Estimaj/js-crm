@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\DateRangeRequest;
-use App\Services\Business\Balance;
+use App\Services\Business\BalanceService;
 use App\Support\Format;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,7 +20,7 @@ class RelatoriosController extends Controller
         'other' => 'Outras despesas',
     ];
 
-    public function __invoke(DateRangeRequest $request, Balance $balance): Response
+    public function __invoke(DateRangeRequest $request, BalanceService $balance): Response
     {
         $start = $request->start();
         $end = $request->end();
