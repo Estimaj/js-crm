@@ -1,18 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Service class App\\Services\\Services\\ServiceDesk must end in Service\.$#'
-			identifier: structure.placement
-			count: 1
-			path: app/Services/Services/ServiceDesk.php
-
-		-
-			message: '#^Service class App\\Services\\Services\\ServiceFigures must end in Service\.$#'
-			identifier: structure.placement
-			count: 1
-			path: app/Services/Services/ServiceFigures.php
-
-		-
 			message: '#^Service class App\\Services\\Stock\\ProductFigures must end in Service\.$#'
 			identifier: structure.placement
 			count: 1

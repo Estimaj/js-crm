@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Saving a Service together with its Products, in one transaction.
  */
-final class ServiceDesk
+final class ServiceDeskService
 {
     /**
      * @param  array<string, mixed>  $attributes
