@@ -8,25 +8,21 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the first admin account. Public registration is disabled,
-     * so this is the only way accounts are created.
+     * Seed the testing login in local and testing only, so a local app
+     * works after one seed command. Other environments get no users.
+     * The password matches the user factory default.
      */
     public function run(): void
     {
-        $email = env('ADMIN_EMAIL');
-        $password = env('ADMIN_PASSWORD');
-
-        if (! $email || ! $password) {
-            $this->command->warn('Set ADMIN_EMAIL and ADMIN_PASSWORD in .env, then re-run db:seed.');
-
+        if (! app()->environment(['local', 'testing'])) {
             return;
         }
 
         User::updateOrCreate(
-            ['email' => $email],
+            ['email' => 'test@example.com'],
             [
-                'name' => env('ADMIN_NAME', 'Admin'),
-                'password' => $password,
+                'name' => 'Test User',
+                'password' => 'password',
                 'email_verified_at' => now(),
             ],
         );
