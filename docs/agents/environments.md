@@ -44,6 +44,14 @@ Browser tests live in `tests/Browser` and run on [Laravel Dusk](https://laravel.
 
 Today it holds one test: it screenshots the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844.
 
+**Screenshot a plan of pages.** `PageScreenshotsTest` reads `plan.json` from `$DUSK_ARTIFACTS_DIR`, signs in with the testing login that seeding creates, and screenshots each listed page at both widths:
+
+```json
+{ "pages": [{ "page": "clientes/show", "path": "/clientes/1" }] }
+```
+
+`page` labels the images and `path` is the URL path on the running app. Each page gets `<page>-desktop.png` and `<page>-phone.png` (slashes become dashes, so `clientes-show-desktop.png`). A missing or malformed plan fails the test with a message that says what is wrong. The app must be seeded, or the sign-in fails.
+
 **Where files go.** Screenshots, console logs and page sources are written outside the repository, to `$DUSK_ARTIFACTS_DIR/{screenshots,console,source}`. Without `DUSK_ARTIFACTS_DIR` the folder is `js-crm-dusk` in the system temp directory. The runner sets it to its state folder. The sign-in files are `sign-in-desktop.png` and `sign-in-phone.png`.
 
 **Host setup.** The host needs Google Chrome and a ChromeDriver that matches its major version:
