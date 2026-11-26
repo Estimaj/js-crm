@@ -533,8 +533,46 @@ reviewer_focus() { # name issue issue-file
     case "$1" in
         Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md, the ADRs in docs/adr/ and the GLOSSARY.md vocabulary." ;;
         Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion." ;;
+        UIUX) echo "Judge the user interface of the pages this change affects, at desktop and phone width." ;;
         Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
     esac
+}
+
+# Writes the app's route table to the round's state folder as routes.json. The
+# UI/UX reviewer's allow-list has no PHP command except the browser test, so it
+# reads this file instead of running artisan route:list.
+write_route_table() { # issue round
+    local dir tmp
+    dir=$(round_dir "$1" "$2")
+    tmp="$dir/routes.json.tmp"
+    if (cd "$WORKTREE" && php artisan route:list --json --no-interaction) >"$tmp" 2>"$dir/routes.err" && jq -e 'type == "array"' "$tmp" >/dev/null 2>&1; then
+        mv "$tmp" "$dir/routes.json"
+    else
+        rm -f "$tmp" "$dir/routes.json"
+        return 1
+    fi
+}
+
+# What the UI/UX reviewer does: plan the pages the change affects. The route
+# table and the plan live in the state folder, never in the repository.
+uiux_instructions() { # parent routes-file plan-file
+    cat <<EOF
+Plan the pages that need a visual check. Do not take screenshots yet. List the changed UI files with: git diff --name-only origin/$1...HEAD (only resources/, routes/ and app/Http/Controllers/ matter). The route table of the app is in $2: read it, do not run artisan.
+
+Map each changed file to pages:
+- A changed page file under resources/js/pages maps to the page of the same name.
+- A changed controller or route file maps to the pages the changed actions render (Inertia::render names) and to the routes the changes name.
+- Any other changed file under resources/ is a shared file (a component, layout, stylesheet or the root template). Find the pages that use it.
+
+Rules:
+- Include every page reached directly (the first two cases above).
+- Include at most five pages that are reached only through shared files, and give the reason for each choice in your comment.
+- Give each page a URL path that exists in the route table. Look in database/seeders for what the seed creates: a page that needs a record the seed does not create is left out and named in your comment, with the record it needs.
+- A changed file you cannot trace to any page is named in your comment as unresolved. Do not guess.
+- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "clientes/show", "path": "/clientes/1", "reason": "..."}]}. Each page needs a distinct "page" label.
+- Write nothing into the repository: no file under the worktree is created, edited or deleted.
+- Your comment lists the pages planned with their reasons, then the unresolved files and the pages left out.
+EOF
 }
 
 # Runs one reviewer as its own session, with the model and allow-list from reviewers.json.
@@ -547,6 +585,13 @@ run_reviewer() { # issue pr round parent name
     prompt="$dir/$key.prompt.md"
     log="$dir/$key.log"
     rm -f "$body" "$dir/$key-comment-url"
+    if [ "$key" = uiux ]; then
+        rm -f "$dir/plan.json"
+        write_route_table "$n" "$round" || {
+            echo "could not write the route table: see $dir/routes.err" >"$log"
+            return 0
+        }
+    fi
     # Reviewers may not run gh, so the script fetches the issue for them.
     gh issue view "$n" --repo "$REPO" --json title,body --jq '"# " + .title + "\n\n" + .body' >"$dir/issue.md" 2>/dev/null || true
     {
@@ -554,6 +599,10 @@ run_reviewer() { # issue pr round parent name
         reviewer_focus "$name" "$n" "$dir/issue.md"
         echo
         echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
+        if [ "$key" = uiux ]; then
+            echo
+            uiux_instructions "$parent" "$dir/routes.json" "$dir/plan.json"
+        fi
         echo
         echo "Write your comment to $body, then post it once with:"
         echo "  scripts/post-review-comment.sh $body"

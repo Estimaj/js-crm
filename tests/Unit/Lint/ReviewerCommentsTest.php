@@ -194,6 +194,62 @@ SH);
         $this->assertStringNotContainsString('[comment](', explode('- Security', $index)[1]);
     }
 
+    private function fakePhp(string $body): void
+    {
+        file_put_contents($this->dir.'/php', "#!/bin/sh\necho \"\$@\" > \"\$FAKE_DIR/php-args\"\n".$body);
+        chmod($this->dir.'/php', 0755);
+    }
+
+    public function test_the_route_table_is_written_to_the_state_folder_before_the_uiux_reviewer_starts(): void
+    {
+        $this->fakePhp("echo '[{\"uri\":\"clientes\",\"name\":\"clientes.index\"}]'\n");
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\ncp \"\$(dirname \"\$REVIEW_URL_FILE\")/routes.json\" \"\$FAKE_DIR/seen-by-reviewer.json\"\n");
+        $p = $this->snippet('run_reviewer 5 7 1 main UIUX');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('route:list --json', (string) file_get_contents($this->dir.'/php-args'));
+        $this->assertFileExists($this->dir.'/state/issue-5/round-1/routes.json');
+        $this->assertStringContainsString('clientes.index', (string) file_get_contents($this->dir.'/seen-by-reviewer.json'));
+    }
+
+    public function test_the_uiux_reviewer_does_not_start_when_the_route_table_cannot_be_written(): void
+    {
+        $this->fakePhp("echo boom >&2\nexit 1\n");
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\ntouch \"\$FAKE_DIR/claude-ran\"\n");
+        $p = $this->snippet('run_reviewer 5 7 1 main UIUX');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertFileDoesNotExist($this->dir.'/claude-ran');
+        $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-1/routes.json');
+        $this->assertStringContainsString('could not write the route table', (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux.log'));
+    }
+
+    public function test_the_uiux_prompt_tells_the_reviewer_how_to_plan_its_pages(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_reviewer 5 7 1 main UIUX');
+        $round = $this->dir.'/state/issue-5/round-1';
+        $prompt = (string) file_get_contents($round.'/uiux.prompt.md');
+
+        $this->assertStringContainsString("$round/routes.json", $prompt);
+        $this->assertStringContainsString("$round/plan.json", $prompt);
+        $this->assertStringContainsString('page of the same name', $prompt);
+        $this->assertStringContainsString('pages the changed actions render', $prompt);
+        $this->assertStringContainsString('at most five pages', $prompt);
+        $this->assertStringContainsString('unresolved', $prompt);
+        $this->assertStringContainsString('does not create', $prompt);
+        $this->assertStringContainsString('Write nothing into the repository', $prompt);
+    }
+
+    public function test_the_other_reviewers_get_no_route_table_or_planning_instructions(): void
+    {
+        $this->snippet('run_reviewer 5 7 1 main Standards');
+        $round = $this->dir.'/state/issue-5/round-1';
+
+        $this->assertFileDoesNotExist($round.'/routes.json');
+        $this->assertStringNotContainsString('plan.json', (string) file_get_contents($round.'/standards.prompt.md'));
+    }
+
     public function test_the_reviewer_allow_lists_hold_only_the_post_call_for_the_three_reviewers(): void
     {
         foreach (['standards', 'spec', 'security'] as $key) {
