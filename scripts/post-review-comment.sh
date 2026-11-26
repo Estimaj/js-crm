@@ -47,7 +47,7 @@ want_dir=$(cd "$REVIEW_BODY_DIR" && pwd -P) || fail "REVIEW_BODY_DIR does not ex
 
 [ "$(head -n 1 "$1")" = "$REVIEW_HEADING" ] || fail "the first line must be exactly: $REVIEW_HEADING"
 for section in Passed Failed Wrong Right; do
-    grep -qE "^#{2,4} $section\$" "$1" || fail "the comment needs a section headed \"### $section\""
+    grep -qE "^#{2,4} $section\$" "$1" || fail "the comment needs a section headed \"### $section\" (## to #### all count)"
 done
 last=$(awk 'NF { line = $0 } END { print line }' "$1")
 case "$last" in

@@ -525,7 +525,8 @@ reviewer_key() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
 # Prints the verdict of a comment body: pass, changes or "human decision <question>".
 read_verdict() { # body-file
-    awk 'NF { line = $0 } END { sub(/^Verdict: /, "", line); print line }' "$1"
+    # A tab in the question would break the tab-separated reviewers file.
+    awk 'NF { line = $0 } END { sub(/^Verdict: /, "", line); gsub(/[\t\r]/, " ", line); print line }' "$1"
 }
 
 reviewer_focus() { # name issue
