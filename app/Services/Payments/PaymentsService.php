@@ -15,7 +15,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * who booked it can, and a Payment never takes the total past the Outstanding
  * balance. Payments stay rows (ADR 0004).
  */
-final class Payments
+final class PaymentsService
 {
     /** @param  int  $amount  Thousandths. */
     public function record(Appointment $appointment, User $by, int $amount, string $method, string $receivedOn): Payment

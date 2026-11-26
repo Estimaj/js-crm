@@ -5,7 +5,7 @@ namespace Tests\Feature\Payments;
 use App\Models\Appointment;
 use App\Models\Payment;
 use App\Models\User;
-use App\Services\Payments\Payments;
+use App\Services\Payments\PaymentsService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +20,7 @@ class PaymentsServiceTest extends TestCase
     {
         $user = User::factory()->create();
         $appointment = Appointment::factory()->create(['user_id' => $user->id]);
-        $service = new Payments;
+        $service = new PaymentsService;
 
         $payment = $service->record($appointment, $user, $appointment->price, 'cash', '2026-11-23');
 
@@ -36,7 +36,7 @@ class PaymentsServiceTest extends TestCase
 
         $this->expectException(ValidationException::class);
 
-        (new Payments)->record($appointment, $user, $appointment->price + 1, 'cash', '2026-11-23');
+        (new PaymentsService)->record($appointment, $user, $appointment->price + 1, 'cash', '2026-11-23');
     }
 
     public function test_only_the_booker_can_record_or_remove(): void
@@ -44,16 +44,16 @@ class PaymentsServiceTest extends TestCase
         $user = User::factory()->create();
         $other = User::factory()->create();
         $appointment = Appointment::factory()->create(['user_id' => $user->id]);
-        $payment = (new Payments)->record($appointment, $user, 1000, 'cash', '2026-11-23');
+        $payment = (new PaymentsService)->record($appointment, $user, 1000, 'cash', '2026-11-23');
 
         try {
-            (new Payments)->record($appointment, $other, 1000, 'cash', '2026-11-23');
+            (new PaymentsService)->record($appointment, $other, 1000, 'cash', '2026-11-23');
             $this->fail('A different Staff member recorded a Payment.');
         } catch (AuthorizationException) {
         }
 
         try {
-            (new Payments)->remove($appointment, $payment, $other);
+            (new PaymentsService)->remove($appointment, $payment, $other);
             $this->fail('A different Staff member removed a Payment.');
         } catch (AuthorizationException) {
         }
@@ -69,12 +69,12 @@ class PaymentsServiceTest extends TestCase
         $payment = Payment::factory()->create(['appointment_id' => $elsewhere->id]);
 
         try {
-            (new Payments)->remove($appointment, $payment, $user);
+            (new PaymentsService)->remove($appointment, $payment, $user);
             $this->fail('Removed a Payment of another Appointment.');
         } catch (NotFoundHttpException) {
         }
 
-        (new Payments)->remove($elsewhere, $payment, $user);
+        (new PaymentsService)->remove($elsewhere, $payment, $user);
 
         $this->assertSoftDeleted($payment);
     }
