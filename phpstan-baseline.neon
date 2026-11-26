@@ -1,0 +1,109 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Service class App\\Services\\Agenda\\AppointmentRow must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Agenda/AppointmentRow.php
+
+		-
+			message: '#^Service class App\\Services\\Agenda\\Booking must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Agenda/Booking.php
+
+		-
+			message: '#^Service class App\\Services\\Agenda\\StatusDesk must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Agenda/StatusDesk.php
+
+		-
+			message: '#^Service class App\\Services\\Business\\Balance must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Business/Balance.php
+
+		-
+			message: '#^Service class App\\Services\\Business\\Expenses must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Business/Expenses.php
+
+		-
+			message: '#^Service class App\\Services\\Business\\MoneyLines must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Business/MoneyLines.php
+
+		-
+			message: '#^Service class App\\Services\\Business\\Obligations must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Business/Obligations.php
+
+		-
+			message: '#^Service class App\\Services\\Clients\\ClientFigures must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Clients/ClientFigures.php
+
+		-
+			message: '#^Service class App\\Services\\Dashboard\\Dashboard must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Dashboard/Dashboard.php
+
+		-
+			message: '#^Service class App\\Services\\Payments\\Payments must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Payments/Payments.php
+
+		-
+			message: '#^Service class App\\Services\\Services\\ServiceDesk must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Services/ServiceDesk.php
+
+		-
+			message: '#^Service class App\\Services\\Services\\ServiceFigures must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Services/ServiceFigures.php
+
+		-
+			message: '#^Service class App\\Services\\Stock\\ProductFigures must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Stock/ProductFigures.php
+
+		-
+			message: '#^Service class App\\Services\\Stock\\PurchaseDesk must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Stock/PurchaseDesk.php
+
+		-
+			message: '#^Service class App\\Services\\Stock\\PurchaseTotals must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Stock/PurchaseTotals.php
+
+		-
+			message: '#^Service class App\\Services\\Stock\\StockLedger must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Stock/StockLedger.php
+
+		-
+			message: '#^Service class App\\Services\\Stock\\StockSummary must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Stock/StockSummary.php
+
+		-
+			message: '#^Service class App\\Services\\Stock\\SupplierFigures must end in Service\.$#'
+			identifier: structure.placement
+			count: 1
+			path: app/Services/Stock/SupplierFigures.php

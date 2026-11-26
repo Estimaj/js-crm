@@ -6,7 +6,7 @@ namespace App\Services\Stock;
 
 use Illuminate\Http\Request;
 
-final class LintFixtureHttpImport
+final class LintFixtureHttpImportService
 {
     public function handle(Request $request): void {}
 }

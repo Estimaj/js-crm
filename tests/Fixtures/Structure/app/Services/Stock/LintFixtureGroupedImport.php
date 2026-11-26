@@ -6,7 +6,7 @@ namespace App\Services\Stock;
 
 use Illuminate\{Http\Request, Support\Str};
 
-final class LintFixtureGroupedImport
+final class LintFixtureGroupedImportService
 {
     public function handle(Request $request): string
     {
