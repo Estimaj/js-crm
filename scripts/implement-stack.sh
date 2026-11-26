@@ -529,10 +529,10 @@ read_verdict() { # body-file
     awk 'NF { line = $0 } END { sub(/^Verdict: /, "", line); gsub(/[\t\r]/, " ", line); print line }' "$1"
 }
 
-reviewer_focus() { # name issue
+reviewer_focus() { # name issue issue-file
     case "$1" in
         Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md, the ADRs in docs/adr/ and the GLOSSARY.md vocabulary." ;;
-        Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Read it with gh issue view and check every acceptance criterion." ;;
+        Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion." ;;
         Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
     esac
 }
@@ -547,9 +547,11 @@ run_reviewer() { # issue pr round parent name
     prompt="$dir/$key.prompt.md"
     log="$dir/$key.log"
     rm -f "$body" "$dir/$key-comment-url"
+    # Reviewers may not run gh, so the script fetches the issue for them.
+    gh issue view "$n" --repo "$REPO" --json title,body --jq '"# " + .title + "\n\n" + .body' >"$dir/issue.md" 2>/dev/null || true
     {
         echo "You are the $name reviewer for round $round of pull request #$pr in $REPO (issue #$n)."
-        reviewer_focus "$name" "$n"
+        reviewer_focus "$name" "$n" "$dir/issue.md"
         echo
         echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
         echo
