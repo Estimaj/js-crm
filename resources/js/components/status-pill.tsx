@@ -9,6 +9,7 @@ const STATUSES = {
     under_review: { label: 'Em revisão', className: 'bg-amber-soft text-amber' },
     in_stock: { label: 'Em stock', className: 'bg-sage-soft text-sage' },
     below_minimum: { label: 'Abaixo do mínimo', className: 'bg-amber-soft text-amber' },
+    paid: { label: 'Paga', className: 'bg-sage-soft text-sage' },
     neutral: { label: '', className: 'bg-stone-soft text-stone' },
 } as const;
 

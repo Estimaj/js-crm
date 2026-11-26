@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
  * marked paid. Expenses are hard-deleted.
  *
  * @property Carbon $date
+ * @property ExpenseKind $kind
+ * @property ExpenseStatus $status
  * @property Carbon|null $paid_at
  */
 class Expense extends Model

@@ -6,6 +6,7 @@ use App\Http\Controllers\ClientFilesController;
 use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DefinicoesController;
+use App\Http\Controllers\ExpensesController;
 use App\Http\Controllers\FinanceiroController;
 use App\Http\Controllers\FornecedoresController;
 use App\Http\Controllers\PaymentsController;
@@ -63,6 +64,7 @@ Route::middleware(['auth'])->group(function () {
         ->except('show');
 
     Route::get('financeiro', FinanceiroController::class)->name('financeiro');
+    Route::post('financeiro/despesas', [ExpensesController::class, 'store'])->name('financeiro.despesas.store');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');
