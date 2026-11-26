@@ -21,9 +21,25 @@ final class ReviewersConfigTest extends TestCase
     /** @var array{models: array<string, string>, reviewers: array<string, array{model: string, allow: list<string>}>} */
     private array $config;
 
+    /** A throwaway folder per test, holding a fake gh and the runner's round folder. */
+    private string $dir = '';
+
     protected function setUp(): void
     {
         $this->config = json_decode((string) file_get_contents(__DIR__.'/../../../scripts/reviewers.json'), true, flags: JSON_THROW_ON_ERROR);
+
+        $this->dir = sys_get_temp_dir().'/post-review-'.bin2hex(random_bytes(4));
+        mkdir($this->dir.'/round', 0777, true);
+        file_put_contents($this->dir.'/gh', "#!/bin/sh\necho \"\$@\" > \"{$this->dir}/calls\"\n");
+        chmod($this->dir.'/gh', 0755);
+    }
+
+    /** Removes the folder even when an assertion fails. */
+    protected function tearDown(): void
+    {
+        (new Process(['rm', '-rf', $this->dir]))->run();
+
+        parent::tearDown();
     }
 
     public function test_the_four_reviewers_are_configured_with_a_model_each(): void
@@ -83,23 +99,105 @@ final class ReviewersConfigTest extends TestCase
         $this->assertStringNotContainsString('--delete', $code);
     }
 
-    public function test_the_post_call_runs_gh_with_only_the_body_file_and_the_runners_target(): void
+    /**
+     * Runs the post call with the runner's settings. A null $bodyDir leaves REVIEW_BODY_DIR unset.
+     *
+     * @param  list<string>  $args
+     */
+    private function post(array $args, ?string $bodyDir = null): Process
     {
-        $dir = sys_get_temp_dir().'/post-review-'.bin2hex(random_bytes(4));
-        mkdir($dir);
-        file_put_contents($dir.'/gh', "#!/bin/sh\necho \"\$@\" > \"$dir/calls\"\n");
-        chmod($dir.'/gh', 0755);
-        file_put_contents($dir.'/body.md', 'hello');
-
-        $process = new Process(['bash', self::SCRIPT, $dir.'/body.md'], null, [
-            'PATH' => $dir.':'.getenv('PATH'),
+        $env = [
+            'PATH' => $this->dir.':'.getenv('PATH'),
             'REVIEW_REPO' => 'o/r',
             'REVIEW_PR' => '7',
-        ]);
+        ];
+        if ($bodyDir !== null) {
+            $env['REVIEW_BODY_DIR'] = $bodyDir;
+        }
+
+        $process = new Process(['bash', self::SCRIPT, ...$args], null, $env);
         $process->run();
 
+        return $process;
+    }
+
+    private function assertNothingWasPosted(): void
+    {
+        $this->assertFileDoesNotExist($this->dir.'/calls', 'gh must not be called for a refused body');
+    }
+
+    public function test_the_post_call_runs_gh_with_only_the_body_file_and_the_runners_target(): void
+    {
+        file_put_contents($this->dir.'/round/body.md', 'hello');
+
+        $process = $this->post([$this->dir.'/round/body.md'], $this->dir.'/round');
+
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        $this->assertSame("pr comment 7 --repo o/r --body-file $dir/body.md", trim((string) file_get_contents($dir.'/calls')));
-        (new Process(['rm', '-rf', $dir]))->run();
+        $this->assertSame("pr comment 7 --repo o/r --body-file {$this->dir}/round/body.md", trim((string) file_get_contents($this->dir.'/calls')));
+    }
+
+    public function test_the_post_call_refuses_a_body_outside_the_runners_folder(): void
+    {
+        file_put_contents($this->dir.'/elsewhere.md', 'hello');
+
+        $process = $this->post([$this->dir.'/elsewhere.md'], $this->dir.'/round');
+
+        $this->assertSame(2, $process->getExitCode());
+        $this->assertStringContainsString('must sit directly in', $process->getErrorOutput());
+        $this->assertNothingWasPosted();
+    }
+
+    public function test_the_post_call_refuses_a_body_in_a_subfolder_of_the_runners_folder(): void
+    {
+        mkdir($this->dir.'/round/sub');
+        file_put_contents($this->dir.'/round/sub/body.md', 'hello');
+
+        $process = $this->post([$this->dir.'/round/sub/body.md'], $this->dir.'/round');
+
+        $this->assertSame(2, $process->getExitCode());
+        $this->assertNothingWasPosted();
+    }
+
+    public function test_the_post_call_refuses_a_path_that_climbs_out_of_the_runners_folder(): void
+    {
+        file_put_contents($this->dir.'/elsewhere.md', 'hello');
+
+        $process = $this->post([$this->dir.'/round/../elsewhere.md'], $this->dir.'/round');
+
+        $this->assertSame(2, $process->getExitCode());
+        $this->assertNothingWasPosted();
+    }
+
+    public function test_the_post_call_refuses_a_symbolic_link_to_a_file_elsewhere(): void
+    {
+        file_put_contents($this->dir.'/elsewhere.md', 'hello');
+        symlink($this->dir.'/elsewhere.md', $this->dir.'/round/body.md');
+
+        $process = $this->post([$this->dir.'/round/body.md'], $this->dir.'/round');
+
+        $this->assertSame(2, $process->getExitCode());
+        $this->assertStringContainsString('symbolic link', $process->getErrorOutput());
+        $this->assertNothingWasPosted();
+    }
+
+    public function test_the_post_call_refuses_to_run_when_the_runner_has_not_set_its_folder(): void
+    {
+        file_put_contents($this->dir.'/round/body.md', 'hello');
+
+        $process = $this->post([$this->dir.'/round/body.md']);
+
+        $this->assertNotSame(0, $process->getExitCode());
+        $this->assertStringContainsString('REVIEW_BODY_DIR is not set', $process->getErrorOutput());
+        $this->assertNothingWasPosted();
+    }
+
+    public function test_the_post_call_takes_exactly_one_argument(): void
+    {
+        file_put_contents($this->dir.'/round/body.md', 'hello');
+
+        $process = $this->post([$this->dir.'/round/body.md', '--edit-last'], $this->dir.'/round');
+
+        $this->assertSame(2, $process->getExitCode());
+        $this->assertNothingWasPosted();
     }
 }
