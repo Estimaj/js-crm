@@ -21,11 +21,7 @@
             "database/migrations/*_create_clients_table.php",
             "database/migrations/*_create_client_files_table.php"
         ],
-        "tests": [
-            "tests/Feature/Clientes/**",
-            "tests/Feature/Auth/**",
-            "tests/Feature/Settings/**"
-        ]
+        "tests": ["tests/Feature/Clientes/**", "tests/Feature/Auth/**", "tests/Feature/Settings/**"]
     },
     "Scheduling": {
         "files": [
@@ -65,9 +61,7 @@
             "database/migrations/*_create_services_table.php",
             "database/migrations/*_create_service_products_table.php"
         ],
-        "tests": [
-            "tests/Feature/Servicos/**"
-        ]
+        "tests": ["tests/Feature/Servicos/**"]
     },
     "Stock": {
         "files": [
@@ -99,11 +93,7 @@
             "database/migrations/*_create_stock_movements_table.php",
             "database/migrations/*_make_stock_movement_reversals_unique.php"
         ],
-        "tests": [
-            "tests/Feature/Compras/**",
-            "tests/Feature/Fornecedores/**",
-            "tests/Feature/Produtos/**"
-        ]
+        "tests": ["tests/Feature/Compras/**", "tests/Feature/Fornecedores/**", "tests/Feature/Produtos/**"]
     },
     "Payments": {
         "files": [
@@ -114,10 +104,7 @@
             "app/Services/Payments/**",
             "database/migrations/*_create_payments_table.php"
         ],
-        "tests": [
-            "tests/Feature/Agenda/PaymentsTest.php",
-            "tests/Feature/Payments/**"
-        ]
+        "tests": ["tests/Feature/Agenda/PaymentsTest.php", "tests/Feature/Payments/**"]
     },
     "Costs": {
         "files": [
@@ -128,9 +115,7 @@
             "database/migrations/*_create_settings_table.php",
             "database/migrations/*_insert_the_settings_row.php"
         ],
-        "tests": [
-            "tests/Feature/Definicoes/**"
-        ]
+        "tests": ["tests/Feature/Definicoes/**"]
     },
     "Expenses": {
         "files": [
@@ -167,14 +152,17 @@
         "files": [
             "app/Services/Business/Balance.php",
             "app/Http/Controllers/FinanceiroController.php",
+            "app/Http/Controllers/RelatoriosController.php",
             "resources/js/pages/financeiro.tsx",
+            "resources/js/pages/relatorios.tsx",
             "app/Http/Requests/DateRangeRequest.php",
             "resources/js/components/date-range-picker.tsx",
             "resources/js/lib/date-range.ts"
         ],
         "tests": [
             "tests/Feature/Financeiro/BalanceTest.php",
-            "tests/Feature/Financeiro/FinanceiroTest.php"
+            "tests/Feature/Financeiro/FinanceiroTest.php",
+            "tests/Feature/Financeiro/RelatoriosTest.php"
         ]
     }
 }

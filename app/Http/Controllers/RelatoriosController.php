@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\DateRangeRequest;
+use App\Services\Business\Balance;
+use App\Support\Format;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Assembles the Relatórios page for the chosen period: the balance by Expense kind with each line's
+ * share of faturação. The figures come from the Balance service.
+ */
+class RelatoriosController extends Controller
+{
+    private const GROUPS = [
+        'fixed' => 'Despesas fixas',
+        'variable' => 'Despesas variáveis',
+        'other' => 'Outras despesas',
+    ];
+
+    public function __invoke(DateRangeRequest $request, Balance $balance): Response
+    {
+        $start = $request->start();
+        $end = $request->end();
+        $report = $balance->report($start, $end);
+        $revenue = $report['figures']['revenue'];
+
+        $line = fn (string $description, int $amount) => [
+            'description' => $description,
+            'amount' => Format::money($amount),
+            'percent' => $this->share($amount, $revenue),
+        ];
+
+        $sections = [['key' => 'revenue'] + $line('Faturação', $revenue) + ['rows' => []]];
+
+        foreach (self::GROUPS as $kind => $label) {
+            $group = $report['groups'][$kind];
+            $rows = array_map(fn (array $row) => $line($row['description'], $row['amount']), $group['rows']);
+            $total = $group['total'];
+
+            if ($kind === 'variable') {
+                $rows[] = $line('Compras de produtos', $report['purchases']);
+                $total += $report['purchases'];
+            }
+
+            $sections[] = ['key' => $kind] + $line($label, $total) + ['rows' => $rows];
+        }
+
+        $sections[] = ['key' => 'profit'] + $line('Lucro', $report['figures']['profit']) + ['rows' => []];
+
+        return Inertia::render('relatorios', [
+            'range' => ['from' => $start->toDateString(), 'to' => $end->toDateString()],
+            'partial' => $report['partial'],
+            'cards' => [
+                'revenue' => $line('Faturação', $revenue),
+                'expenses' => $line('Despesas', $report['figures']['expenses']),
+                'profit' => $line('Lucro', $report['figures']['profit']),
+            ],
+            'sections' => $sections,
+        ]);
+    }
+
+    /** The amount as a percentage of faturação, or "—" when faturação is zero. */
+    private function share(int $amount, int $revenue): string
+    {
+        return $revenue === 0 ? '—' : number_format($amount * 100 / $revenue, 1, ',', '').'%';
+    }
+}

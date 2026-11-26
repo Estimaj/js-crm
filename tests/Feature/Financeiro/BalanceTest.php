@@ -169,4 +169,64 @@ class BalanceTest extends TestCase
 
         $this->assertSame(6_000, (new Balance)->between($day, $day)['revenue']);
     }
+
+    /** @return array{figures: array<string, int>, groups: array<string, array{total: int, rows: list<array{description: string, amount: int}>}>, purchases: int, partial: bool} */
+    private function novemberReport(string $end = '2026-11-30'): array
+    {
+        return (new Balance)->report(
+            CarbonImmutable::parse('2026-11-01', 'Europe/Lisbon'),
+            CarbonImmutable::parse($end, 'Europe/Lisbon'),
+        );
+    }
+
+    public function test_the_report_groups_paid_expenses_by_kind_and_sums_sub_rows_by_description(): void
+    {
+        Expense::factory()->paid()->fixed()->create(['description' => 'Renda', 'amount' => 30_000, 'date' => '2026-11-01']);
+        Expense::factory()->paid()->fixed()->create(['description' => 'Renda', 'amount' => 5_000, 'date' => '2026-11-15']);
+        Expense::factory()->paid()->fixed()->create(['description' => 'Luz', 'amount' => 8_000, 'date' => '2026-11-03']);
+        Expense::factory()->paid()->variable()->create(['description' => 'Limpeza', 'amount' => 4_000, 'date' => '2026-11-04']);
+        Expense::factory()->paid()->other()->create(['description' => 'Segurança Social', 'amount' => 12_000, 'date' => '2026-11-05']);
+        Expense::factory()->paid()->fixed()->create(['description' => 'Renda', 'amount' => 99_000, 'date' => '2026-10-31']);
+
+        $groups = $this->novemberReport()['groups'];
+
+        $this->assertSame(43_000, $groups['fixed']['total']);
+        $this->assertSame([['description' => 'Renda', 'amount' => 35_000], ['description' => 'Luz', 'amount' => 8_000]], $groups['fixed']['rows']);
+        $this->assertSame(4_000, $groups['variable']['total']);
+        $this->assertSame([['description' => 'Limpeza', 'amount' => 4_000]], $groups['variable']['rows']);
+        $this->assertSame(12_000, $groups['other']['total']);
+        $this->assertSame([['description' => 'Segurança Social', 'amount' => 12_000]], $groups['other']['rows']);
+    }
+
+    public function test_the_report_leaves_pending_expenses_out(): void
+    {
+        Expense::factory()->pending()->fixed()->create(['description' => 'Renda', 'amount' => 30_000, 'date' => '2026-11-01']);
+
+        $groups = $this->novemberReport()['groups'];
+
+        $this->assertSame(0, $groups['fixed']['total']);
+        $this->assertSame([], $groups['fixed']['rows']);
+    }
+
+    public function test_the_report_carries_the_confirmed_purchases_total_and_the_balance_figures(): void
+    {
+        $this->appointment('completed', 100_000, '2026-11-10 10:00:00');
+        $this->purchase(25_000, '2026-11-07');
+        $this->purchase(60_000, '2026-11-08', confirmed: false);
+
+        $report = $this->novemberReport();
+
+        $this->assertSame(25_000, $report['purchases']);
+        $this->assertSame(100_000, $report['figures']['revenue']);
+        $this->assertSame(75_000, $report['figures']['profit']);
+    }
+
+    public function test_the_range_is_partial_when_it_ends_after_today(): void
+    {
+        $this->travelTo('2026-11-23 12:00:00');
+
+        $this->assertFalse($this->novemberReport('2026-11-23')['partial']);
+        $this->assertFalse($this->novemberReport('2026-11-22')['partial']);
+        $this->assertTrue($this->novemberReport('2026-12-31')['partial']);
+    }
 }
