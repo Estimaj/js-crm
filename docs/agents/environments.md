@@ -34,6 +34,28 @@ Coverage is collected with `./vendor/bin/phpunit --coverage-text`. CI runs that 
 
 After you move, rename or add classes, run `composer dump-autoload` before the tests. If the Structure tests fail and you changed no code, look for a stale fixture file in `tests/Structure/`, such as `trait-fixtures.neon`. One session lost six test runs to this.
 
+## Browser tests (Dusk)
+
+Browser tests live in `tests/Browser` and run on [Laravel Dusk](https://laravel.com/docs/dusk) in their own `Browser` PHPUnit suite. The default `./vendor/bin/phpunit` run sets `defaultTestSuite="Unit,Feature"`, so it and CI never need Chrome or ChromeDriver. Run the browser suite on purpose:
+
+```bash
+./vendor/bin/phpunit --testsuite Browser
+```
+
+Today it holds one test: it screenshots the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844.
+
+**Where files go.** Screenshots, console logs and page sources are written outside the repository, to `$DUSK_ARTIFACTS_DIR/{screenshots,console,source}`. Without `DUSK_ARTIFACTS_DIR` the folder is `js-crm-dusk` in the system temp directory. The runner sets it to its state folder. The sign-in files are `sign-in-desktop.png` and `sign-in-phone.png`.
+
+**Host setup.** The host needs Google Chrome and a ChromeDriver that matches its major version:
+
+```bash
+php artisan dusk:chrome-driver --detect
+```
+
+This downloads the matching driver into `vendor/laravel/dusk/bin/`. Set it up again after every Chrome update: a driver from an older Chrome fails with "session not created: This version of ChromeDriver only supports Chrome version N". `vendor/` is gitignored, so each worktree needs its own download.
+
+**The app must already be running** at `APP_URL`, for example `php artisan serve` with `APP_URL=http://127.0.0.1:8000`. Dusk starts ChromeDriver itself, but not the app. Set `DUSK_DRIVER_URL` to use a ChromeDriver you started yourself, and `DUSK_HEADLESS_DISABLED=1` to watch the browser.
+
 ## Git worktrees
 
 A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, `public/build/` and `database/database.sqlite` are gitignored and are not copied, so run the bootstrap in each worktree.
