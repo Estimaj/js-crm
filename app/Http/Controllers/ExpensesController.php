@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ExpenseRequest;
+use App\Models\Expense;
 use App\Services\Business\Expenses;
 use Illuminate\Http\RedirectResponse;
 
@@ -14,6 +15,27 @@ class ExpensesController extends Controller
     public function store(ExpenseRequest $request): RedirectResponse
     {
         $this->expenses->create($request->expenseAttributes());
+
+        return back();
+    }
+
+    public function update(ExpenseRequest $request, Expense $expense): RedirectResponse
+    {
+        $this->expenses->update($expense, $request->expenseAttributes());
+
+        return back();
+    }
+
+    public function pay(Expense $expense): RedirectResponse
+    {
+        $this->expenses->markPaid($expense);
+
+        return back();
+    }
+
+    public function destroy(Expense $expense): RedirectResponse
+    {
+        $this->expenses->delete($expense);
 
         return back();
     }

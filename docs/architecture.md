@@ -33,7 +33,7 @@ Backend, under `app/`:
 
 Frontend, under `resources/js`: `pages` (one per Inertia route), `components`, `layouts`, `hooks`, `lib` and `types`.
 
-Service areas are the folders under `app/Services`: Agenda, Business, Clients, Dashboard, Payments, Services and Stock. Business holds the NEGÓCIO modules: Financeiro, Obrigações and Relatórios. Use the terms in [`GLOSSARY.md`](../GLOSSARY.md) for names inside them.
+Service areas are the folders under `app/Services`: Agenda, Business, Clients, Dashboard, Payments, Services and Stock. Business holds the NEGÓCIO modules: Financeiro, Obrigações and Relatórios. The `Expenses` service there records, edits, marks paid and deletes Expenses, and `ExpensesController` only calls it. Use the terms in [`GLOSSARY.md`](../GLOSSARY.md) for names inside them.
 
 ## Dependency direction
 

@@ -1,10 +1,11 @@
 import { DateRangePicker } from '@/components/date-range-picker';
-import ExpenseDialog from '@/components/expense-dialog';
+import ExpenseDialog, { type EditableExpense } from '@/components/expense-dialog';
 import { NumberCard } from '@/components/number-card';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
-import { TableCard } from '@/components/table-card';
+import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
 import { type DateRange } from '@/lib/date-range';
 import { type BreadcrumbItem } from '@/types';
@@ -22,7 +23,7 @@ type Cards = {
     payments_received: string;
 };
 
-type ExpenseRow = { id: number; description: string; kind: string; amount: string; date: string; status: 'paid' | 'pending' };
+type ExpenseRow = EditableExpense & { kind: string; amount: string; date: string; status: 'paid' | 'pending' };
 type PurchaseRow = { id: number; supplier: string; total: string; date: string };
 
 export default function Financeiro({
@@ -41,6 +42,15 @@ export default function Financeiro({
     purchases: PurchaseRow[];
 }) {
     const [recording, setRecording] = useState(false);
+    const [editing, setEditing] = useState<ExpenseRow | null>(null);
+
+    const markPaid = (expense: ExpenseRow) => router.post(`/financeiro/despesas/${expense.id}/pagar`, {}, { preserveScroll: true });
+
+    const remove = (expense: ExpenseRow) => {
+        if (window.confirm(`Apagar a despesa "${expense.description}"? Esta ação não pode ser desfeita.`)) {
+            router.delete(`/financeiro/despesas/${expense.id}`, { preserveScroll: true });
+        }
+    };
 
     const pick = (next: DateRange) => {
         router.get('/financeiro', { start: next.from, end: next.to }, { preserveScroll: true, preserveState: true });
@@ -75,6 +85,7 @@ export default function Financeiro({
                                 <th className="text-right">Valor</th>
                                 <th>Data</th>
                                 <th>Estado</th>
+                                <th />
                             </tr>
                         </thead>
                         <tbody>
@@ -84,6 +95,7 @@ export default function Financeiro({
                                 </td>
                                 <td>Receita</td>
                                 <td className="text-right">{services_revenue}</td>
+                                <td />
                                 <td />
                                 <td />
                             </tr>
@@ -97,6 +109,15 @@ export default function Financeiro({
                                     <td>{expense.date}</td>
                                     <td>
                                         <StatusPill status={expense.status} />
+                                    </td>
+                                    <td className="text-right">
+                                        <RowMenu label={`Ações da despesa ${expense.description}`}>
+                                            <DropdownMenuItem onSelect={() => setEditing(expense)}>Editar</DropdownMenuItem>
+                                            {expense.status === 'pending' && (
+                                                <DropdownMenuItem onSelect={() => markPaid(expense)}>Marcar como paga</DropdownMenuItem>
+                                            )}
+                                            <DropdownMenuItem onSelect={() => remove(expense)}>Apagar</DropdownMenuItem>
+                                        </RowMenu>
                                     </td>
                                 </tr>
                             ))}
@@ -113,6 +134,7 @@ export default function Financeiro({
                                     <td className="text-right">{purchase.total}</td>
                                     <td>{purchase.date}</td>
                                     <td />
+                                    <td />
                                 </tr>
                             ))}
                         </tbody>
@@ -121,6 +143,7 @@ export default function Financeiro({
             </div>
 
             {recording && <ExpenseDialog today={today} onClose={() => setRecording(false)} />}
+            {editing && <ExpenseDialog key={editing.id} today={today} expense={editing} onClose={() => setEditing(null)} />}
         </AppLayout>
     );
 }
