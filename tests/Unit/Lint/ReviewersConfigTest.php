@@ -14,7 +14,7 @@ final class ReviewersConfigTest extends TestCase
 {
     private const POST = 'Bash(scripts/post-review-comment.sh:*)';
 
-    private const DUSK = 'Bash(php artisan dusk tests/Browser/ReviewScreenshotsTest.php)';
+    private const DUSK = 'Bash(php artisan dusk tests/Browser/PageScreenshotsTest.php)';
 
     private const SCRIPT = __DIR__.'/../../../scripts/post-review-comment.sh';
 

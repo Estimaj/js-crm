@@ -141,6 +141,20 @@ SH);
         $this->assertSame('', $this->calls());
     }
 
+    public function test_extra_sections_the_runner_asks_for_are_required(): void
+    {
+        $env = $this->env() + ['REVIEW_EXTRA_SECTIONS' => "Understanding\nPages left out"];
+
+        $p = $this->post($this->body(), $env);
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('section headed "### Understanding"', $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+
+        $full = str_replace("### Right\n", "### Understanding\nx\n\n### Pages left out\nNone.\n\n### Right\n", $this->body());
+        $p = $this->post($full, $env);
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+    }
+
     public function test_a_human_decision_verdict_needs_its_question(): void
     {
         $this->assertNotSame(0, $this->post($this->body(verdict: 'Verdict: human decision'))->getExitCode());

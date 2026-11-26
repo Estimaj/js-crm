@@ -56,9 +56,9 @@ final class StackUpTest extends TestCase
     /**
      * @param  array<string, string>  $extra
      */
-    private function up(array $extra = []): Process
+    private function up(array $extra = [], string ...$args): Process
     {
-        $p = new Process(['bash', realpath(__DIR__.'/../../../scripts/stack-up.sh')], null, $extra + [
+        $p = new Process(['bash', realpath(__DIR__.'/../../../scripts/stack-up.sh'), ...$args], null, $extra + [
             'PATH' => $this->dir.'/bin:'.getenv('PATH'),
             'FAKE_DIR' => $this->dir,
             'STACK_ROOT' => $this->dir.'/My Tree',
@@ -123,6 +123,23 @@ final class StackUpTest extends TestCase
         $this->assertNotSame(0, $p->getExitCode());
         $this->assertStringContainsString('The GitHub CLI is 2.39.9', $p->getErrorOutput());
         $this->assertStringNotContainsString('docker compose', $this->calls());
+    }
+
+    public function test_preflight_runs_the_checks_and_starts_nothing(): void
+    {
+        $p = $this->up([], 'preflight');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringNotContainsString('docker compose', $this->calls());
+        $this->assertNull($this->envValue('APP_PORT'));
+    }
+
+    public function test_preflight_fails_with_the_same_message_as_a_start(): void
+    {
+        $p = $this->up(['FAKE_DOCKER_INFO_EXIT' => '1'], 'preflight');
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('Docker is not running', $p->getErrorOutput());
     }
 
     public function test_it_accepts_a_github_cli_at_the_minimum(): void

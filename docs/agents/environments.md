@@ -74,6 +74,10 @@ This starts the worktree's Sail stack (app and MySQL) on ports nothing else on t
 
 Ports come from what is listening (`lsof`), counting up from 8000 (`APP_PORT`), 5173 (`VITE_PORT`) and 3306 (`FORWARD_DB_PORT`). Ports already set in `.env` are skipped. The chosen ports, `APP_URL` and `COMPOSE_PROJECT_NAME` are written to this worktree's `.env`. The stack is the Compose project `js-crm-<worktree folder>`, so `docker compose -p js-crm-<folder> down` finds it. Run `scripts/bootstrap.sh` first. Only this worktree's `.env` and Compose project are touched.
 
+`bash scripts/stack-up.sh preflight` runs the three checks and starts nothing.
+
+**The UI/UX review in the stacked runner.** A ticket that changes no file under `resources/`, `routes/` or `app/Http/Controllers/` runs no app and no UI/UX reviewer. For any other ticket the runner runs `stack-up.sh preflight` before the round starts and states a failure in the round's start comment, which also says the browser check is skipped. The UI/UX reviewer starts once CI has finished. With green CI the runner runs `stack-up.sh`, the reviewer runs the browser test against `APP_URL`, and the runner runs `stack-down.sh stop` as soon as the reviewer ends, even if it failed. With CI not green, or after a failed preflight or start, the reviewer runs without the app and its comment says why there are no screenshots. Afterwards the runner resets the worktree to the commit it had before the reviewer started.
+
 ## Stop a worktree's stack
 
 ```bash

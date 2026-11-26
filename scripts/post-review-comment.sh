@@ -18,6 +18,9 @@
 #   REVIEW_URL_FILE  where the posted comment's URL is written. It also makes the
 #                    reviewer post once: a second call refuses when the file exists.
 #
+#   REVIEW_EXTRA_SECTIONS  optional, one section title per line (for example
+#                   "Pages left out"). The body needs each as a heading too.
+#
 # The body must have the sections Passed, Failed, Wrong and Right, and its last
 # line must be one of: "Verdict: pass", "Verdict: changes", or
 # "Verdict: human decision" followed by the question a person must answer.
@@ -49,6 +52,10 @@ want_dir=$(cd "$REVIEW_BODY_DIR" && pwd -P) || fail "REVIEW_BODY_DIR does not ex
 for section in Passed Failed Wrong Right; do
     grep -qE "^#{2,4} $section\$" "$1" || fail "the comment needs a section headed \"### $section\" (## to #### all count)"
 done
+while IFS= read -r section; do
+    [ -n "$section" ] || continue
+    grep -qxE "#{2,4} $section" "$1" || fail "the comment needs a section headed \"### $section\" (## to #### all count)"
+done <<<"${REVIEW_EXTRA_SECTIONS:-}"
 last=$(awk 'NF { line = $0 } END { print line }' "$1")
 case "$last" in
     "Verdict: pass" | "Verdict: changes") ;;
