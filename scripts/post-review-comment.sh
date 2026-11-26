@@ -21,6 +21,14 @@
 #   REVIEW_EXTRA_SECTIONS  optional, one section title per line (for example
 #                   "Pages left out"). The body needs each as a heading too.
 #
+#   REVIEW_SCREENSHOT_DIR  optional, set for the UI/UX reviewer when the app ran: the
+#                   folder the browser test wrote its screenshots to. Each *-desktop.png
+#                   and *-phone.png in it (the sign-in check's files excluded) is
+#                   attached to the comment with `gh pr comment --attach`, so it shows
+#                   inline. An image over 10 MB is left out and the posted comment
+#                   names it. The file the reviewer wrote is not changed, and nothing
+#                   is committed or added to the pull request body.
+#
 # The body must have the sections Passed, Failed, Wrong and Right, and its last
 # line must be one of: "Verdict: pass", "Verdict: changes", or
 # "Verdict: human decision" followed by the question a person must answer.
@@ -63,6 +71,32 @@ case "$last" in
     *) fail "the last line must be \"Verdict: pass\", \"Verdict: changes\" or \"Verdict: human decision <question>\"" ;;
 esac
 
-url=$(gh pr comment "$REVIEW_PR" --repo "$REVIEW_REPO" --body-file "$1")
+body=$1
+attach=()
+if [ -n "${REVIEW_SCREENSHOT_DIR:-}" ] && [ -d "$REVIEW_SCREENSHOT_DIR" ]; then
+    max_bytes=$((10 * 1024 * 1024))
+    skipped=""
+    for image in "$REVIEW_SCREENSHOT_DIR"/*-desktop.png "$REVIEW_SCREENSHOT_DIR"/*-phone.png; do
+        [ -f "$image" ] || continue
+        case "$(basename "$image")" in sign-in-*) continue ;; esac
+        if [ "$(wc -c <"$image" | tr -d ' ')" -gt "$max_bytes" ]; then
+            skipped="$skipped- $(basename "$image")"$'\n'
+        else
+            attach+=(--attach "$image")
+        fi
+    done
+    if [ -n "$skipped" ]; then
+        # The note goes above the verdict line, which stays last.
+        body=$(mktemp)
+        trap 'rm -f "$body"' EXIT
+        NOTE="Not attached, over 10 MB:"$'\n'"$skipped" awk '
+            { lines[NR] = $0; if (NF) last = NR }
+            END { for (i = 1; i <= NR; i++) { if (i == last) printf "%s\n", ENVIRON["NOTE"]; print lines[i] } }
+        ' "$1" >"$body"
+    fi
+fi
+
+# ${attach[@]+...} keeps an empty array from failing under set -u on old bash.
+url=$(gh pr comment "$REVIEW_PR" --repo "$REVIEW_REPO" --body-file "$body" ${attach[@]+"${attach[@]}"})
 printf '%s\n' "$url" >"$REVIEW_URL_FILE"
 echo "$url"

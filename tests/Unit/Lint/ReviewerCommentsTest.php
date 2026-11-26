@@ -104,6 +104,97 @@ SH);
         $this->assertStringContainsString('issuecomment-', (string) file_get_contents($this->dir.'/url'));
     }
 
+    /** @param  array<string, int>  $images file name => size in bytes */
+    private function screenshots(array $images): string
+    {
+        $shots = $this->dir.'/shots';
+        mkdir($shots, 0777, true);
+
+        foreach ($images as $name => $size) {
+            file_put_contents($shots.'/'.$name, str_repeat('x', $size));
+        }
+
+        return $shots;
+    }
+
+    public function test_each_screenshot_is_attached_to_the_comment_one_per_page_and_width(): void
+    {
+        $shots = $this->screenshots([
+            'clientes-index-desktop.png' => 10, 'clientes-index-phone.png' => 10,
+            'sign-in-desktop.png' => 10,
+        ]);
+
+        $p = $this->post($this->body('## Round 1: UI/UX'), ['REVIEW_SCREENSHOT_DIR' => $shots, 'REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env());
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString("--attach $shots/clientes-index-desktop.png", $this->calls());
+        $this->assertStringContainsString("--attach $shots/clientes-index-phone.png", $this->calls());
+        $this->assertStringNotContainsString('sign-in', $this->calls());
+        $this->assertSame(1, substr_count($this->calls(), 'pr comment'));
+        $this->assertStringNotContainsString('pr edit', $this->calls());
+    }
+
+    public function test_an_image_over_10_mb_is_not_attached_and_the_comment_names_it(): void
+    {
+        $shots = $this->screenshots([
+            'big-page-desktop.png' => 10 * 1024 * 1024 + 1, 'big-page-phone.png' => 10 * 1024 * 1024,
+        ]);
+        file_put_contents($this->dir.'/gh', <<<'SH'
+#!/bin/sh
+echo "$@" >> "$FAKE_DIR/calls"
+while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cp "$2" "$FAKE_DIR/posted.md"; shift; done
+echo "https://github.com/o/r/pull/7#issuecomment-901"
+SH);
+        $original = $this->body('## Round 1: UI/UX', 'Verdict: changes');
+
+        $p = $this->post($original, ['REVIEW_SCREENSHOT_DIR' => $shots, 'REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env());
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringNotContainsString('big-page-desktop.png', $this->calls());
+        $this->assertStringContainsString("--attach $shots/big-page-phone.png", $this->calls());
+        $posted = (string) file_get_contents($this->dir.'/posted.md');
+        $this->assertStringContainsString('- big-page-desktop.png', $posted);
+        $this->assertStringNotContainsString('big-page-phone.png', $posted);
+        $this->assertStringEndsWith("Verdict: changes\n", $posted);
+        $this->assertSame($original, file_get_contents($this->dir.'/body.md'));
+    }
+
+    public function test_without_a_screenshot_folder_nothing_is_attached(): void
+    {
+        $this->post($this->body());
+
+        $this->assertStringNotContainsString('--attach', $this->calls());
+    }
+
+    public function test_only_the_uiux_reviewer_with_the_app_running_gets_a_screenshot_folder(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\necho \"[\$REVIEW_HEADING] \$REVIEW_SCREENSHOT_DIR\" >> \"\$FAKE_DIR/seen\"\n");
+        $round = $this->dir.'/state/issue-5/round-1';
+        mkdir($round.'/screenshots', 0777, true);
+        file_put_contents($round.'/screenshots/stale-desktop.png', 'old');
+
+        $this->snippet('run_reviewer 5 7 1 main UIUX app http://x');
+        $this->snippet('run_reviewer 5 7 1 main UIUX none "no app"');
+        $this->snippet('run_reviewer 5 7 1 main Standards');
+
+        $this->assertSame(
+            "[## Round 1: UI/UX] $round/screenshots\n[## Round 1: UI/UX] \n[## Round 1: Standards] \n",
+            (string) file_get_contents($this->dir.'/seen'),
+        );
+        // Screenshots left by an earlier run are removed before the reviewer starts.
+        $this->assertFileDoesNotExist($round.'/screenshots/stale-desktop.png');
+    }
+
+    public function test_the_reviewer_is_told_the_runner_attaches_the_screenshots(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_reviewer 5 7 1 main UIUX app http://x');
+
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux.prompt.md');
+        $this->assertStringContainsString('attaches them to your comment', $prompt);
+    }
+
     public function test_a_reviewer_cannot_post_a_second_comment(): void
     {
         $this->post($this->body());

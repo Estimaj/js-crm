@@ -590,7 +590,7 @@ uiux_browser_instructions() { # mode detail
 
 The app for this ticket is running at $2. Once plan.json is written, run exactly this, with no other arguments:
   php artisan dusk tests/Browser/PageScreenshotsTest.php
-It signs in and screenshots every planned page at desktop and phone width into the round's state folder. Run it at most twice and look at the images with Read. It changes nothing in the repository: if git status shows a change afterwards, say so in your comment.
+It signs in and screenshots every planned page at desktop and phone width into the round's state folder. Run it at most twice and look at the images with Read. The runner attaches them to your comment when you post it, one per page and width, so do not link or embed them yourself. It changes nothing in the repository: if git status shows a change afterwards, say so in your comment.
 EOF
     else
         cat <<EOF
@@ -621,6 +621,8 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     log="$dir/$key.log"
     rm -f "$body" "$dir/$key-comment-url"
     if [ "$key" = uiux ]; then
+        # Screenshots from an earlier round or run must never be attached.
+        rm -rf "$dir/screenshots"
         rm -f "$dir/plan.json"
         write_route_table "$n" "$round" || {
             echo "could not write the route table: see $dir/routes.err" >"$log"
@@ -654,8 +656,11 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     model=$(reviewer_model "$key")
     sid=$(new_session)
     record_session "$n" "$key reviewer round $round" "$sid" >&2
+    # Only a UI/UX reviewer that had the app running attaches screenshots.
+    local shots=""
+    [ "$key" = uiux ] && [ "$mode" = app ] && shots="$dir/screenshots"
     (cd "$WORKTREE" \
-        && REVIEW_REPO="$REPO" REVIEW_PR="$pr" REVIEW_HEADING="## Round $round: $title" \
+        && REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$REPO" REVIEW_PR="$pr" REVIEW_HEADING="## Round $round: $title" \
             REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" DUSK_ARTIFACTS_DIR="$dir" \
             REVIEW_URL_FILE="$dir/$key-comment-url" \
             claude -p "$(cat "$prompt")" \
