@@ -48,6 +48,9 @@ final class Structure
      */
     public const SERVICE_AREAS = ['Agenda', 'Business', 'Clients', 'Dashboard', 'Payments', 'Services', 'Stock'];
 
+    /** The suffix every class in App\Services must end in. The check is exact, so case matters. */
+    public const SERVICE_SUFFIX = 'Service';
+
     /**
      * What each folder may not import, and the fix to name when it does. Each
      * folder sits below the layers listed in 'barred', so importing them would

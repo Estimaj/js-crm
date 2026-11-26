@@ -38,7 +38,7 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
         $errors = $kind === null ? [] : $this->misplaced($fqcn, $kind);
 
         if ($inServices) {
-            $errors = [...$errors, ...$this->serviceArea($fqcn)];
+            $errors = [...$errors, ...$this->serviceArea($fqcn), ...$this->serviceSuffix($fqcn)];
         }
 
         return $errors;
@@ -76,6 +76,20 @@ final class ClassPlacementRule extends AbstractPlacementRule implements Rule
         }
 
         return null;
+    }
+
+    /** @return list<IdentifierRuleError> */
+    private function serviceSuffix(string $fqcn): array
+    {
+        if (str_ends_with($fqcn, Structure::SERVICE_SUFFIX)) {
+            return [];
+        }
+
+        return [$this->error(sprintf(
+            'Service class %s must end in %s.',
+            $fqcn,
+            Structure::SERVICE_SUFFIX,
+        ))];
     }
 
     /** @return list<IdentifierRuleError> */
