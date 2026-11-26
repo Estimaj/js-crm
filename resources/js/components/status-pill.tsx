@@ -10,12 +10,14 @@ const STATUSES = {
     in_stock: { label: 'Em stock', className: 'bg-sage-soft text-sage' },
     below_minimum: { label: 'Abaixo do mínimo', className: 'bg-amber-soft text-amber' },
     paid: { label: 'Paga', className: 'bg-sage-soft text-sage' },
+    danger: { label: '', className: 'bg-[#f8eeeb] text-[#9a4a3e]' },
+    warning: { label: '', className: 'bg-amber-soft text-amber' },
     neutral: { label: '', className: 'bg-stone-soft text-stone' },
 } as const;
 
 export type PillStatus = keyof typeof STATUSES;
 
-/** A soft status pill. Appointment statuses use the schema's values; `neutral` takes its own label as children. */
+/** A soft status pill. Appointment statuses use the schema's values; `danger`, `warning` and `neutral` take their label as children. */
 export function StatusPill({ status, children }: { status: PillStatus; children?: React.ReactNode }) {
     const { label, className } = STATUSES[status];
 

@@ -9,6 +9,8 @@ use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\ExpensesController;
 use App\Http\Controllers\FinanceiroController;
 use App\Http\Controllers\FornecedoresController;
+use App\Http\Controllers\ObligationsController;
+use App\Http\Controllers\ObrigacoesController;
 use App\Http\Controllers\PaymentsController;
 use App\Http\Controllers\ProdutosController;
 use App\Http\Controllers\ServicosController;
@@ -68,6 +70,12 @@ Route::middleware(['auth'])->group(function () {
     Route::put('financeiro/despesas/{expense}', [ExpensesController::class, 'update'])->name('financeiro.despesas.update');
     Route::post('financeiro/despesas/{expense}/pagar', [ExpensesController::class, 'pay'])->name('financeiro.despesas.pay');
     Route::delete('financeiro/despesas/{expense}', [ExpensesController::class, 'destroy'])->name('financeiro.despesas.destroy');
+
+    Route::get('obrigacoes', ObrigacoesController::class)->name('obrigacoes');
+    Route::post('obrigacoes', [ObligationsController::class, 'store'])->name('obrigacoes.store');
+    Route::put('obrigacoes/{obligation}', [ObligationsController::class, 'update'])->name('obrigacoes.update');
+    Route::post('obrigacoes/{obligation}/tratar', [ObligationsController::class, 'done'])->name('obrigacoes.done');
+    Route::delete('obrigacoes/{obligation}', [ObligationsController::class, 'destroy'])->name('obrigacoes.destroy');
 
     Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
     Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');

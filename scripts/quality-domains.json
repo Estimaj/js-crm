@@ -142,9 +142,21 @@
             "app/Http/Requests/ExpenseRequest.php",
             "resources/js/components/expense-dialog.tsx",
             "database/migrations/*_create_expenses_table.php",
-            "database/migrations/*_add_vat_rate_to_purchases_table.php"
+            "database/migrations/*_add_vat_rate_to_purchases_table.php",
+            "app/Models/Obligation.php",
+            "app/Enums/ObligationType.php",
+            "app/Enums/ObligationStatus.php",
+            "app/Enums/ObligationTone.php",
+            "app/Services/Business/Obligations.php",
+            "app/Http/Controllers/ObligationsController.php",
+            "app/Http/Controllers/ObrigacoesController.php",
+            "app/Http/Requests/ObligationRequest.php",
+            "resources/js/pages/obrigacoes.tsx",
+            "resources/js/components/obligation-dialog.tsx",
+            "database/migrations/*_create_obligations_table.php"
         ],
         "tests": [
+            "tests/Feature/Obrigacoes/**",
             "tests/Feature/Financeiro/ExpenseTest.php",
             "tests/Feature/Financeiro/ExpensesTest.php",
             "tests/Feature/Financeiro/ExpenseManagementTest.php",

@@ -1,0 +1,105 @@
+import { NumberCard } from '@/components/number-card';
+import ObligationDialog, { type EditableObligation } from '@/components/obligation-dialog';
+import { PageHeader } from '@/components/page-header';
+import { StatusPill } from '@/components/status-pill';
+import { RowMenu, TableCard } from '@/components/table-card';
+import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import AppLayout from '@/layouts/app-layout';
+import { type BreadcrumbItem } from '@/types';
+import { Head, router } from '@inertiajs/react';
+import { CalendarClock, ListChecks, Plus, Wallet } from 'lucide-react';
+import { useState } from 'react';
+
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Obrigações', href: '/obrigacoes' }];
+
+type Cards = { todo_count: number; next_due: string; todo_amount: string };
+
+type ObligationRow = EditableObligation & {
+    type: string;
+    due_date: string;
+    amount: string;
+    status_label: string;
+    tone: 'danger' | 'warning' | 'neutral';
+};
+
+export default function Obrigacoes({ cards, obligations, today }: { cards: Cards; obligations: ObligationRow[]; today: string }) {
+    const [adding, setAdding] = useState(false);
+    const [editing, setEditing] = useState<ObligationRow | null>(null);
+
+    const markDone = (obligation: ObligationRow) => router.post(`/obrigacoes/${obligation.id}/tratar`, {}, { preserveScroll: true });
+
+    const remove = (obligation: ObligationRow) => {
+        if (window.confirm(`Apagar a obrigação "${obligation.description}"? Esta ação não pode ser desfeita.`)) {
+            router.delete(`/obrigacoes/${obligation.id}`, { preserveScroll: true });
+        }
+    };
+
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title="Obrigações" />
+
+            <PageHeader label="Negócio" title="Obrigações" subtitle="Lembretes do que há a tratar com as autoridades. Não contam em nenhum número.">
+                <Button onClick={() => setAdding(true)}>
+                    <Plus /> Adicionar obrigação
+                </Button>
+            </PageHeader>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+                <NumberCard icon={ListChecks} label="Por tratar" value={String(cards.todo_count)} />
+                <NumberCard icon={CalendarClock} label="Próximo prazo" value={cards.next_due} />
+                <NumberCard icon={Wallet} label="Valor por tratar" value={cards.todo_amount} />
+            </div>
+
+            <div className="mt-6">
+                <TableCard>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tipo</th>
+                                <th>Descrição</th>
+                                <th>Prazo</th>
+                                <th className="text-right">Valor</th>
+                                <th>Estado</th>
+                                <th />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {obligations.map((obligation) => (
+                                <tr key={obligation.id} className="cursor-pointer" onClick={() => setEditing(obligation)}>
+                                    <td>{obligation.type}</td>
+                                    <td>
+                                        <strong>{obligation.description}</strong>
+                                    </td>
+                                    <td>{obligation.due_date}</td>
+                                    <td className="text-right">{obligation.amount}</td>
+                                    <td>
+                                        <StatusPill status={obligation.tone}>{obligation.status_label}</StatusPill>
+                                    </td>
+                                    <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                                        <RowMenu label={`Ações da obrigação ${obligation.description}`}>
+                                            {obligation.status === 'todo' && (
+                                                <DropdownMenuItem onSelect={() => markDone(obligation)}>Marcar como tratada</DropdownMenuItem>
+                                            )}
+                                            <DropdownMenuItem onSelect={() => remove(obligation)}>Apagar</DropdownMenuItem>
+                                        </RowMenu>
+                                    </td>
+                                </tr>
+                            ))}
+                            {obligations.length === 0 && (
+                                <tr>
+                                    <td colSpan={6} className="text-muted-foreground text-center">
+                                        Ainda não há obrigações.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </TableCard>
+            </div>
+
+            {adding && <ObligationDialog today={today} onClose={() => setAdding(false)} />}
+            {editing && <ObligationDialog key={editing.id} today={today} obligation={editing} onClose={() => setEditing(null)} />}
+        </AppLayout>
+    );
+}
