@@ -4,7 +4,7 @@ namespace Tests\Feature\Financeiro;
 
 use App\Models\Expense;
 use App\Models\User;
-use App\Services\Business\Balance;
+use App\Services\Business\BalanceService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -38,7 +38,7 @@ class ExpenseManagementTest extends TestCase
     {
         $start = CarbonImmutable::parse("$month-01", 'Europe/Lisbon');
 
-        return (new Balance)->between($start, $start->endOfMonth())['expenses'];
+        return (new BalanceService)->between($start, $start->endOfMonth())['expenses'];
     }
 
     public function test_guests_cannot_update_mark_paid_or_delete(): void

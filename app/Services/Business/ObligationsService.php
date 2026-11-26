@@ -10,7 +10,7 @@ use App\Models\Obligation;
  * Keeps the salon's Obligation reminders and works out how urgent each one is.
  * Obligations never count in the Balance figures.
  */
-final class Obligations
+final class ObligationsService
 {
     /**
      * @param  array{type: string, description: string, due_date: string, amount: int|null, status: string}  $attributes  Amount in thousandths, or null while to be confirmed.

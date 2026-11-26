@@ -19,30 +19,6 @@ parameters:
 			path: app/Services/Agenda/StatusDesk.php
 
 		-
-			message: '#^Service class App\\Services\\Business\\Balance must end in Service\.$#'
-			identifier: structure.placement
-			count: 1
-			path: app/Services/Business/Balance.php
-
-		-
-			message: '#^Service class App\\Services\\Business\\Expenses must end in Service\.$#'
-			identifier: structure.placement
-			count: 1
-			path: app/Services/Business/Expenses.php
-
-		-
-			message: '#^Service class App\\Services\\Business\\MoneyLines must end in Service\.$#'
-			identifier: structure.placement
-			count: 1
-			path: app/Services/Business/MoneyLines.php
-
-		-
-			message: '#^Service class App\\Services\\Business\\Obligations must end in Service\.$#'
-			identifier: structure.placement
-			count: 1
-			path: app/Services/Business/Obligations.php
-
-		-
 			message: '#^Service class App\\Services\\Clients\\ClientFigures must end in Service\.$#'
 			identifier: structure.placement
 			count: 1

@@ -9,7 +9,7 @@ use App\Models\Expense;
  * Records the salon's Expenses. One created as paid is stamped with when it
  * was paid; a pending one has no paid-at.
  */
-final class Expenses
+final class ExpensesService
 {
     /**
      * @param  array{description: string, amount: int, date: string, vat_rate: int, kind: string, status: string}  $attributes  Amount in thousandths.

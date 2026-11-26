@@ -4,13 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ExpenseRequest;
 use App\Models\Expense;
-use App\Services\Business\Expenses;
+use App\Services\Business\ExpensesService;
 use Illuminate\Http\RedirectResponse;
 
 /** Records an Expense from Financeiro (see the Expenses service). */
 class ExpensesController extends Controller
 {
-    public function __construct(private readonly Expenses $expenses) {}
+    public function __construct(private readonly ExpensesService $expenses) {}
 
     public function store(ExpenseRequest $request): RedirectResponse
     {
