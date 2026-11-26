@@ -44,7 +44,7 @@ Dependencies point down this list. A layer may import the layers below it and ne
 3. Policies, rules, concerns and models
 4. Support and enums (support may import enums, enums never import support)
 
-Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). Support helpers import no models, services, policies or HTTP classes. Enums import no models, services, support or HTTP classes. PHPStan enforces this ([ADR 0006](adr/0006-structure-enforced-by-phpstan.md)). The exact tables are in `lint/PHPStan/Structure.php`.
+Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). Support helpers import no models, services, policies or HTTP classes. Enums import no models, services, support or HTTP classes. PHPStan enforces this ([ADR 0006](adr/0006-structure-enforced-by-phpstan.md)). The exact tables are in `lint/PHPStan/Structure.php`. Every service already ends in `Service`, so `phpstan.neon` has no baseline: a violation fails the analysis.
 
 ## Where new code goes
 

@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 /**
  * The three cards above the Produtos and Compras tabs.
  */
-final class StockSummary
+final class StockSummaryService
 {
     /**
      * @return array{products: int, below_minimum: int, purchases_this_month: string}

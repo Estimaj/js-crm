@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\DB;
  * Saving, confirming and deleting Purchases. Stock enters only when a Purchase
  * is confirmed, and deleting a confirmed one gives it back (ADR 0003).
  */
-final class PurchaseDesk
+final class PurchaseDeskService
 {
-    public function __construct(private readonly StockLedger $ledger) {}
+    public function __construct(private readonly StockLedgerService $ledger) {}
 
     /**
      * Creates a Purchase under review with its lines, in one transaction. No

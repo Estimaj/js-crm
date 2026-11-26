@@ -11,7 +11,7 @@ use App\Support\Format;
  * What the Produtos pages calculate from a Product's Purchases: the last Purchase
  * on the list and the cost history on its page. Only confirmed, undeleted Purchases count.
  */
-final class ProductFigures
+final class ProductFiguresService
 {
     /**
      * The list rows for one page of Products. Needs `stock` summed on each Product.

@@ -6,8 +6,8 @@ use App\Enums\QuantityUnit;
 use App\Http\Requests\ProductRequest;
 use App\Models\Product;
 use App\Models\StockMovement;
-use App\Services\Stock\ProductFigures;
-use App\Services\Stock\StockSummary;
+use App\Services\Stock\ProductFiguresService;
+use App\Services\Stock\StockSummaryService;
 use App\Support\Format;
 use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +19,7 @@ class ProdutosController extends Controller
 {
     private const PER_PAGE = 15;
 
-    public function __construct(private readonly ProductFigures $figures) {}
+    public function __construct(private readonly ProductFiguresService $figures) {}
 
     public function index(Request $request): Response
     {
@@ -39,7 +39,7 @@ class ProdutosController extends Controller
         return Inertia::render('produtos/index', [
             'products' => $products,
             'search' => $search,
-            'summary' => StockSummary::get(),
+            'summary' => StockSummaryService::get(),
         ]);
     }
 

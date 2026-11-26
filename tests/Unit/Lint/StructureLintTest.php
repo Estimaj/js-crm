@@ -43,12 +43,12 @@ final class StructureLintTest extends TestCase
         yield 'a middleware outside app/Http/Middleware' => ['app/Support/LintFixtureMisplaced.php', 'Middleware App\Support\LintFixtureMisplacedMiddleware must live in app/Http/Middleware'];
         yield 'a provider outside app/Providers' => ['app/Support/LintFixtureMisplaced.php', 'Provider App\Support\LintFixtureMisplacedProvider must live in app/Providers'];
         yield 'a rule outside app/Rules' => ['app/Support/LintFixtureMisplaced.php', 'Rule App\Support\LintFixtureMisplacedRule must live in app/Rules'];
-        yield 'an enum importing a service' => ['app/Enums/LintFixtureEnumImport.php', 'app/Enums must not import App\Services\Stock\StockLedger'];
-        yield 'a model importing a service' => ['app/Models/LintFixtureModelServiceImport.php', 'app/Models must not import App\Services\Stock\StockLedger'];
+        yield 'an enum importing a service' => ['app/Enums/LintFixtureEnumImport.php', 'app/Enums must not import App\Services\Stock\StockLedgerService'];
+        yield 'a model importing a service' => ['app/Models/LintFixtureModelServiceImport.php', 'app/Models must not import App\Services\Stock\StockLedgerService'];
         yield 'a policy importing a request' => ['app/Policies/LintFixturePolicyHttpImport.php', 'app/Policies must not import App\Http\Requests\LintFixtureGoodRequest'];
-        yield 'a rule importing a service' => ['app/Rules/LintFixtureRuleServiceImport.php', 'app/Rules must not import App\Services\Stock\StockLedger'];
+        yield 'a rule importing a service' => ['app/Rules/LintFixtureRuleServiceImport.php', 'app/Rules must not import App\Services\Stock\StockLedgerService'];
         yield 'a trait importing a request' => ['app/Concerns/LintFixtureConcernHttpImport.php', 'app/Concerns must not import App\Http\Requests\LintFixtureGoodRequest'];
-        yield 'a contract importing a service' => ['app/Contracts/LintFixtureContractServiceImport.php', 'app/Contracts must not import App\Services\Stock\StockLedger'];
+        yield 'a contract importing a service' => ['app/Contracts/LintFixtureContractServiceImport.php', 'app/Contracts must not import App\Services\Stock\StockLedgerService'];
         yield 'a controller using the DB facade' => ['app/Http/Controllers/LintFixtureBadController.php', 'Controllers must not call DB::transaction()'];
         yield 'a controller taking a row lock' => ['app/Http/Controllers/LintFixtureBadLockController.php', 'Controllers must not take row locks (lockForUpdate)'];
         yield 'a controller branching on the hour with match' => ['app/Http/Controllers/LintFixtureBadMatchController.php', 'Controllers must not branch on the time of day'];
