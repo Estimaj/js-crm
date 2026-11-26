@@ -5,13 +5,13 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StockAdjustmentRequest;
 use App\Models\Product;
 use App\Models\StockMovement;
-use App\Services\Stock\StockLedger;
+use App\Services\Stock\StockLedgerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class StockMovementsController extends Controller
 {
-    public function __construct(private readonly StockLedger $ledger) {}
+    public function __construct(private readonly StockLedgerService $ledger) {}
 
     public function store(StockAdjustmentRequest $request, Product $produto): RedirectResponse
     {

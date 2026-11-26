@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * Writes to the append-only stock ledger (ADR 0003). Movements are only ever
  * inserted: a mistake is undone with a Reversal, never by editing or deleting.
  */
-final class StockLedger
+final class StockLedgerService
 {
     /**
      * Records a manual adjustment. The quantity is signed, in thousandths, and

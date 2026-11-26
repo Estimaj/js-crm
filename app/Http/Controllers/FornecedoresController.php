@@ -4,14 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SupplierRequest;
 use App\Models\Supplier;
-use App\Services\Stock\SupplierFigures;
+use App\Services\Stock\SupplierFiguresService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class FornecedoresController extends Controller
 {
-    public function __construct(private readonly SupplierFigures $figures) {}
+    public function __construct(private readonly SupplierFiguresService $figures) {}
 
     public function index(): Response
     {

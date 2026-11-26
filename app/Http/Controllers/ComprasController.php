@@ -9,9 +9,9 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Models\Supplier;
-use App\Services\Stock\PurchaseDesk;
-use App\Services\Stock\PurchaseTotals;
-use App\Services\Stock\StockSummary;
+use App\Services\Stock\PurchaseDeskService;
+use App\Services\Stock\PurchaseTotalsService;
+use App\Services\Stock\StockSummaryService;
 use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +22,7 @@ class ComprasController extends Controller
 {
     private const PER_PAGE = 15;
 
-    public function __construct(private readonly PurchaseDesk $desk) {}
+    public function __construct(private readonly PurchaseDeskService $desk) {}
 
     /**
      * Purchases under review come first, so they are easy to find; the
@@ -49,14 +49,14 @@ class ComprasController extends Controller
                 'supplier' => $purchase->supplier->name,
                 'status' => $purchase->status,
                 'lines' => $purchase->lines_count,
-                'total' => Format::money(PurchaseTotals::listed($purchase)),
+                'total' => Format::money(PurchaseTotalsService::listed($purchase)),
             ]);
 
         return Inertia::render('compras/index', [
             'purchases' => $purchases,
             'status' => $status,
             'under_review_count' => Purchase::query()->where('status', PurchaseStatus::UnderReview->value)->count(),
-            'summary' => StockSummary::get(),
+            'summary' => StockSummaryService::get(),
         ]);
     }
 
@@ -88,7 +88,7 @@ class ComprasController extends Controller
                 'status' => $compra->status,
                 'vat_rate' => $compra->vat_rate,
                 'confirmed_at' => $compra->confirmed_at === null ? null : Format::date($compra->confirmed_at),
-                'total' => Format::money(PurchaseTotals::of($compra)),
+                'total' => Format::money(PurchaseTotalsService::of($compra)),
                 'lines' => $compra->lines->map(function (PurchaseLine $line) {
                     $unit = QuantityUnit::from($line->product->unit);
 

@@ -8,7 +8,7 @@ use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\Services\Stock\StockLedger;
+use App\Services\Stock\StockLedgerService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class StatusDeskService
 {
-    public function __construct(private readonly StockLedger $ledger) {}
+    public function __construct(private readonly StockLedgerService $ledger) {}
 
     public function change(Appointment $appointment, string $status, User $by): void
     {

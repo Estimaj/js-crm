@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 /**
  * What the Supplier page calculates: its Purchases and what each one cost.
  */
-final class SupplierFigures
+final class SupplierFiguresService
 {
     /**
      * @return Collection<int, array{id: int, date: string, status: string, total: string}>
@@ -26,7 +26,7 @@ final class SupplierFigures
                 'id' => $purchase->id,
                 'date' => Format::date($purchase->purchase_date),
                 'status' => $purchase->status,
-                'total' => Format::money(PurchaseTotals::listed($purchase)),
+                'total' => Format::money(PurchaseTotalsService::listed($purchase)),
             ]);
     }
 }

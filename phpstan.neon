@@ -1,7 +1,6 @@
 includes:
     - vendor/larastan/larastan/extension.neon
     - lint/PHPStan/rules.neon
-    - phpstan-baseline.neon
 
 parameters:
     paths:
@@ -11,6 +10,5 @@ parameters:
 
     level: 5
 
-    # A baseline entry that no longer matches a violation fails the analysis, so
-    # a rename that leaves its entry behind fails CI.
+    # An ignore entry that no longer matches a violation fails the analysis.
     reportUnmatchedIgnoredErrors: true

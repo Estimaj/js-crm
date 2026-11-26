@@ -7,7 +7,7 @@ use App\Models\Purchase;
 /**
  * What a Purchase cost: the sum of what its lines paid, in thousandths.
  */
-final class PurchaseTotals
+final class PurchaseTotalsService
 {
     /**
      * From the lines already loaded on the Purchase.
