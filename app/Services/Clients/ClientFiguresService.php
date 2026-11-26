@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  * What the Clients pages calculate: Visit counts and totals, the Returning client
  * share and the search. A Visit is a Completed Appointment.
  */
-final class ClientFigures
+final class ClientFiguresService
 {
     /** The window that decides who counts as a Returning client. */
     private const RETURNING_DAYS = 90;

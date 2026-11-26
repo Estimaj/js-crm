@@ -1,12 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Service class App\\Services\\Clients\\ClientFigures must end in Service\.$#'
-			identifier: structure.placement
-			count: 1
-			path: app/Services/Clients/ClientFigures.php
-
-		-
 			message: '#^Service class App\\Services\\Dashboard\\Dashboard must end in Service\.$#'
 			identifier: structure.placement
 			count: 1
