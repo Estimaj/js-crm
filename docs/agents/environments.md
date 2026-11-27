@@ -64,6 +64,14 @@ This downloads the matching driver into `vendor/laravel/dusk/bin/`. Set it up ag
 
 **The app must already be running** at `APP_URL`, for example `php artisan serve` with `APP_URL=http://127.0.0.1:8000`. Dusk starts ChromeDriver itself, but not the app. Set `DUSK_DRIVER_URL` to use a ChromeDriver you started yourself, and `DUSK_HEADLESS_DISABLED=1` to watch the browser.
 
+**Chrome in a container.** To keep Chrome off the host, run `selenium/standalone-chrome` on port 4444 and set these in the shell that runs the tests. Replace 8000 with the `APP_PORT` in `.env`:
+
+```bash
+LARAVEL_SAIL=1 DUSK_DRIVER_URL=http://localhost:4444 DUSK_APP_URL=http://host.docker.internal:8000 ./vendor/bin/phpunit --testsuite Browser
+```
+
+`LARAVEL_SAIL=1` stops Dusk from starting a host ChromeDriver. `DUSK_APP_URL` is the address the browser opens. Inside the container `localhost` is the container itself, so the app is reached through the host's published port.
+
 ## Start a worktree's own stack
 
 ```bash

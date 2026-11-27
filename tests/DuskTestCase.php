@@ -9,6 +9,7 @@ use Illuminate\Support\Collection;
 use Laravel\Dusk\Browser;
 use Laravel\Dusk\TestCase as BaseTestCase;
 use PHPUnit\Framework\Attributes\BeforeClass;
+use Tests\Browser\BrowserEnvironment;
 
 abstract class DuskTestCase extends BaseTestCase
 {
@@ -21,6 +22,27 @@ abstract class DuskTestCase extends BaseTestCase
         if (! static::runningInSail()) {
             static::startChromeDriver(['--port=9515']);
         }
+    }
+
+    /**
+     * Whether the browser runs in a container. Dusk's own check reads $_ENV only,
+     * which misses LARAVEL_SAIL set in the shell.
+     */
+    protected static function runningInSail(): bool
+    {
+        return BrowserEnvironment::runningInSail();
+    }
+
+    /**
+     * The address the browser opens: DUSK_APP_URL when a browser in a container
+     * needs a different host, otherwise APP_URL.
+     */
+    protected function baseUrl(): string
+    {
+        return BrowserEnvironment::baseUrl(
+            (string) config('app.url'),
+            $_ENV['DUSK_APP_URL'] ?? getenv('DUSK_APP_URL'),
+        );
     }
 
     /**
