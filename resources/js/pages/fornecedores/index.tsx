@@ -35,7 +35,9 @@ export default function FornecedoresIndex({ suppliers }: { suppliers: SupplierRo
 
             <TableCard>
                 {suppliers.length === 0 ? (
-                    <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há fornecedores.</p>
+                    <p className="text-muted-foreground px-4 py-6 text-sm">
+                        Ainda não há fornecedores. Use «Novo fornecedor» para adicionar o primeiro.
+                    </p>
                 ) : (
                     <table>
                         <thead>
