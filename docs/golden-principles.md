@@ -9,3 +9,4 @@ The rules every change follows.
 5. **Shared utilities over hand-rolled helpers.** Look in `app/Support` and `resources/js/lib` before writing a new helper.
 6. **Validate at the boundary.** Check input in form requests, so services work with values that are already valid.
 7. **Boring, well-known dependencies.** See the dependency choices in [`architecture.md`](architecture.md).
+8. **Code is English, UI is Portuguese.** Names in code, routes, URLs, the database and tests are English. Screen text is Portuguese. NIF is the one Portuguese name kept in code. See [ADR 0007](adr/0007-code-is-english-ui-is-portuguese.md).

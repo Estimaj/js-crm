@@ -20,9 +20,9 @@ A person the salon serves. Only the name is required, and two clients may share 
 _Avoid_: Customer, patient, guest
 _Portuguese_: Cliente
 
-**Client file**:
+**Client history**:
 A Client's history at the salon: their visits, colour formulas, notes and attached files.
-_Avoid_: Profile, record
+_Avoid_: Client file, Profile, record
 _Portuguese_: Ficha de cliente
 
 ### Scheduling
@@ -148,6 +148,8 @@ _Avoid_: Tax
 _Portuguese_: IVA
 
 ### Results
+
+In code, the page for this section is `Finance`.
 
 **Profit**:
 What the salon keeps over a period: its Revenue minus its paid Expenses and its confirmed Purchases. Only confirmed figures count, so pending Expenses, Appointments not yet Completed, Obligations and VAT are left out.
