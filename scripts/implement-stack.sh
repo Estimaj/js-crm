@@ -437,6 +437,77 @@ open_or_get_pr() { # issue title branch parent
     echo "$url"
 }
 
+# ---------------------------------------------------------------- round comments
+
+# Each review round opens with a numbered start comment that only the runner
+# posts. Its identifier is kept in the round's state folder, and edit_comment
+# refuses any other identifier, so the runner never edits a human's comment
+# or a reviewer's.
+
+# Prints the changed files under resources, the controllers folder or routes,
+# one per line, or nothing when the diff touches no UI file.
+ui_files() { # parent-branch
+    git -C "$WORKTREE" diff --name-only "origin/$1...HEAD" \
+        | grep -E '^(resources/|routes/|app/Http/Controllers/)' || true
+}
+
+round_dir() { # issue round
+    mkdir -p "$(issue_dir "$1")/round-$2"
+    printf '%s' "$(issue_dir "$1")/round-$2"
+}
+
+# Writes the start comment body: round, phase, CI result and UI decision.
+start_comment_body() { # round phase ci ui-files
+    printf '## Review round %s\n\n- Phase: %s\n- CI: %s\n' "$1" "$2" "$3"
+    if [ -n "$4" ]; then
+        printf -- '- UI files: yes\n'
+        printf '%s\n' "$4" | sed 's/^/  - `/; s/$/`/'
+    else
+        printf -- '- UI files: none\n'
+    fi
+}
+
+# Posts the round's start comment and keeps its identifier.
+post_start_comment() { # issue pr round phase ci ui-files
+    local n=$1 pr=$2 round=$3 dir body url id
+    dir=$(round_dir "$n" "$round")
+    body="$dir/start-comment.md"
+    start_comment_body "$round" "$4" "$5" "$6" >"$body"
+    url=$(gh pr comment "$pr" --repo "$REPO" --body-file "$body") \
+        || die "could not post the start comment on PR $pr"
+    id=${url##*issuecomment-}
+    case "$id" in '' | *[!0-9]*) die "could not read the comment id from: $url" ;; esac
+    printf '%s\n' "$id" >"$dir/start-comment-id"
+    printf '%s\n' "$url" >"$dir/start-comment-url"
+}
+
+# The only call that edits a comment. It edits the start comment this round
+# created and nothing else.
+edit_comment() { # issue round comment-id body-file
+    local kept
+    kept=$(cat "$(round_dir "$1" "$2")/start-comment-id" 2>/dev/null || true)
+    [ -n "$kept" ] && [ "$kept" = "$3" ] || die "refusing to edit comment $3: the runner did not create it for round $2"
+    gh api --method PATCH "repos/$REPO/issues/comments/$3" -F "body=@$4" >/dev/null \
+        || die "could not edit comment $3"
+}
+
+# Turns the start comment into the index: one status line per reviewer, each
+# linking to that reviewer's comment, and the final CI result. The reviewers
+# file has one "name<TAB>status<TAB>comment-url" row per reviewer.
+finish_round() { # issue round ci reviewers-file
+    local dir body name status url
+    dir=$(round_dir "$1" "$2")
+    body="$dir/index.md"
+    {
+        printf '## Review round %s: index\n\n- CI: %s\n\n' "$2" "$3"
+        while IFS=$'\t' read -r name status url; do
+            [ -n "$name" ] || continue
+            printf -- '- %s: %s ([comment](%s))\n' "$name" "$status" "$url"
+        done <"$4"
+    } >"$body"
+    edit_comment "$1" "$2" "$(cat "$dir/start-comment-id")" "$body"
+}
+
 # ---------------------------------------------------------------- the loop
 
 stack_issue() { # issue title branch parent
@@ -461,10 +532,16 @@ stack_issue() { # issue title branch parent
         pr=${url##*/}
         echo "PR $url (attempt $attempt)"
 
+        # The UI decision is made before any reviewer starts.
+        post_start_comment "$n" "$pr" "$attempt" review pending "$(ui_files "$parent")"
+
         review "$n" "$parent" "$attempt"
         imp=$(important_count "$dir/review-$attempt.json")
         ci=$(wait_for_ci "$pr")
         echo "CI: $ci. Important review findings: $imp."
+        # Reviewer rows (name, status, comment link) are added as each reviewer gains its own comment.
+        : >"$(round_dir "$n" "$attempt")/reviewers.tsv"
+        finish_round "$n" "$attempt" "$ci" "$(round_dir "$n" "$attempt")/reviewers.tsv"
 
         if [ "$ci" = pass ] && [ "$imp" -eq 0 ]; then
             break
