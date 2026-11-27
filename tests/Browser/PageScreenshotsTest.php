@@ -46,8 +46,8 @@ class PageScreenshotsTest extends DuskTestCase
             $browser->resize(...self::WIDTHS['desktop'])
                 ->visit('/login')
                 ->waitFor('form')
-                ->type('email', 'test@example.com')
-                ->type('password', 'password')
+                ->type('#email', 'test@example.com')
+                ->type('#password', 'password')
                 ->press('button[type="submit"]')
                 ->waitUntil("window.location.pathname !== '/login'", 15);
 
