@@ -17,23 +17,23 @@ export default function VerifyEmail({ status }: { status?: string }) {
     };
 
     return (
-        <AuthLayout title="Verify email" description="Please verify your email address by clicking on the link we just emailed to you.">
-            <Head title="Email verification" />
+        <AuthLayout title="Verificar email" description="Verifique o seu endereço de email clicando na ligação que acabámos de lhe enviar.">
+            <Head title="Verificação de email" />
 
             {status === 'verification-link-sent' && (
                 <div className="text-sage mb-4 text-center text-sm font-medium">
-                    A new verification link has been sent to the email address you provided during registration.
+                    Foi enviada uma nova ligação de verificação para o endereço de email que indicou no registo.
                 </div>
             )}
 
             <form onSubmit={submit} className="space-y-6 text-center">
                 <Button disabled={processing} variant="secondary">
                     {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                    Resend verification email
+                    Reenviar email de verificação
                 </Button>
 
                 <TextLink href={route('logout')} method="post" className="mx-auto block text-sm">
-                    Log out
+                    Terminar sessão
                 </TextLink>
             </form>
         </AuthLayout>
