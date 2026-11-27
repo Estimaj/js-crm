@@ -173,6 +173,35 @@ final class StackUpTest extends TestCase
         $this->assertSame('http://localhost:8002', $this->envValue('APP_URL'));
     }
 
+    public function test_it_moves_the_browser_address_with_the_app_port(): void
+    {
+        $this->env("APP_ENV=local\nAPP_URL=http://localhost\nDUSK_APP_URL=http://host.docker.internal:8000\n");
+
+        $p = $this->up(['FAKE_BUSY' => '8000']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('8001', $this->envValue('APP_PORT'));
+        $this->assertSame('http://host.docker.internal:8001', $this->envValue('DUSK_APP_URL'));
+    }
+
+    public function test_it_leaves_a_browser_address_without_a_port_alone(): void
+    {
+        $this->env("APP_ENV=local\nAPP_URL=http://localhost\nDUSK_APP_URL=http://host.docker.internal\n");
+
+        $p = $this->up(['FAKE_BUSY' => '8000']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('http://host.docker.internal', $this->envValue('DUSK_APP_URL'));
+    }
+
+    public function test_it_writes_no_browser_address_unless_one_is_set(): void
+    {
+        $p = $this->up(['FAKE_BUSY' => '8000']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertNull($this->envValue('DUSK_APP_URL'));
+    }
+
     public function test_it_skips_ports_already_set_in_the_environment_settings(): void
     {
         $this->env("APP_ENV=testing\nAPP_PORT=8000\nVITE_PORT=5173\nFORWARD_DB_PORT=3306\n");

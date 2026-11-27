@@ -72,6 +72,8 @@ LARAVEL_SAIL=1 DUSK_DRIVER_URL=http://localhost:4444 DUSK_APP_URL=http://host.do
 
 `LARAVEL_SAIL=1` stops Dusk from starting a host ChromeDriver. `DUSK_APP_URL` is the address the browser opens. Inside the container `localhost` is the container itself, so the app is reached through the host's published port.
 
+To keep the setting in the worktree instead, put `DUSK_APP_URL=http://host.docker.internal:<port>` in its `.env`. `stack-up.sh` then moves the port with `APP_PORT` whenever it starts the stack, so the address stays current.
+
 ## Start a worktree's own stack
 
 ```bash
