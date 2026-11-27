@@ -15,6 +15,11 @@
 #   6. When CI is green and no important findings are left, record the issue
 #      as stacked and take the next one.
 #
+# A reviewer verdict of "human decision" fails the round at once. A ticket that
+# uses all its rounds without passing fails too. Either way the runner adds the
+# failed label, comments on the issue with the round and the reason, records the
+# issue as failed and stops the stack there.
+#
 # The queue is the open child issues labelled ready-for-agent (the ones with a
 # "## Parent" section), lowest number first. An issue is taken only when every
 # open blocker is already in the stack.
@@ -775,11 +780,71 @@ uiux_review() { # issue pr round parent ci preflight-failure
     fi
 }
 
+# ---------------------------------------------------------------- round decision
+
+# A round passes only when CI is green, the code review has no important finding
+# and every reviewer's verdict is pass. A "human decision" verdict fails the
+# round at once. Anything else is a retry. Prints pass, human or retry.
+decide_round() { # ci important-count reviewers-file
+    if awk -F'\t' '$2 ~ /^human decision/ { f = 1 } END { exit !f }' "$3"; then
+        echo human
+    elif [ "$1" = pass ] && [ "$2" -eq 0 ] \
+        && awk -F'\t' '$2 != "pass" { f = 1 } END { exit f }' "$3"; then
+        echo pass
+    else
+        echo retry
+    fi
+}
+
+# Marks a ticket as failed and says why: the failed label and a comment on the
+# issue, and a "failed" row in the state file. The caller stops the stack. The
+# label must exist in the repository (see docs/agents/triage-labels.md).
+fail_ticket() { # issue branch pr-url round reason-file
+    local n=$1 branch=$2 url=$3 round=$4 reason=$5 dir
+    dir=$(issue_dir "$n")
+    {
+        printf '## Ticket failed in round %s\n\n' "$round"
+        cat "$reason"
+        printf '\nPull request: %s\n' "$url"
+    } >"$dir/failed-comment.md"
+    gh issue edit "$n" --repo "$REPO" --add-label failed >/dev/null \
+        || echo "warning: could not add the failed label to #$n (does the label exist?)" >&2
+    gh issue comment "$n" --repo "$REPO" --body-file "$dir/failed-comment.md" >/dev/null \
+        || echo "warning: could not post the failure comment on #$n" >&2
+    state_set "$n" "$branch" failed "$url"
+}
+
+# The reason for a round that needs a person: the reviewer and the question.
+human_reason() { # reviewers-file
+    awk -F'\t' '$2 ~ /^human decision/ {
+        q = $2; sub(/^human decision */, "", q)
+        printf "The %s reviewer needs a human decision. The question a person must answer: %s\n", $1, (q == "" ? "(none given)" : q)
+    }' "$1"
+}
+
+# The reason for a ticket that used all its rounds without passing.
+exhausted_reason() { # round max ci important-count reviewers-file
+    local names
+    names=$(awk -F'\t' '$2 != "pass" { n = n (n ? ", " : "") $1 " (" $2 ")" } END { print n }' "$5")
+    printf 'Round %s was the last of %s allowed, and it did not pass.\n\n- CI: %s\n- Important code review findings: %s\n- Reviewers not passing: %s\n' \
+        "$1" "$2" "$3" "$4" "${names:-none}"
+}
+
+# Collects the reviewers' comments of a round into one file for the implementer.
+gather_reviewer_comments() { # round-dir
+    local f
+    : >"$1/reviewer-comments.md"
+    for f in "$1"/*-comment.md; do
+        [ -s "$f" ] || continue
+        { cat "$f"; printf '\n\n---\n\n'; } >>"$1/reviewer-comments.md"
+    done
+}
+
 # ---------------------------------------------------------------- the loop
 
 stack_issue() { # issue title branch parent
     local n=$1 title=$2 branch=$3 parent=$4
-    local dir attempt=1 feedback="" url pr ci imp ci_log rdir rev human ui pre bstate
+    local dir attempt=1 feedback="" url pr ci imp ci_log rdir rev decision ui pre bstate
     dir=$(issue_dir "$n")
 
     log "#$n $title -> $branch (stacked on $parent)"
@@ -824,18 +889,23 @@ stack_issue() { # issue title branch parent
         finish_round "$n" "$attempt" "$ci" "$rdir/reviewers.tsv"
         echo "CI: $ci. Important review findings: $imp."
 
-        human=$(awk -F'\t' '$2 ~ /^human decision/ { print $1 ": " $2 }' "$rdir/reviewers.tsv")
-        [ -z "$human" ] || die "a reviewer needs a human decision on #$n ($url): $human"
-        rev=$(awk -F'\t' '$2 != "pass" { c++ } END { print c + 0 }' "$rdir/reviewers.tsv")
-
-        if [ "$ci" = pass ] && [ "$imp" -eq 0 ] && [ "$rev" -eq 0 ]; then
-            break
+        decision=$(decide_round "$ci" "$imp" "$rdir/reviewers.tsv")
+        if [ "$decision" = human ]; then
+            human_reason "$rdir/reviewers.tsv" >"$rdir/failed-reason.md"
+            fail_ticket "$n" "$branch" "$url" "$attempt" "$rdir/failed-reason.md"
+            die "#$n failed in round $attempt, so the stack stops here ($url). $(cat "$rdir/failed-reason.md")"
         fi
+        [ "$decision" != pass ] || break
+        rev=$(awk -F'\t' '$2 != "pass" { c++ } END { print c + 0 }' "$rdir/reviewers.tsv")
         [ "$ci" != error ] || die "could not read the CI status of $url. Run the script again to resume from #$n."
         [ "$ci" != none ] || die "no CI checks ran on $url. Check the workflow triggers, then run the script again."
-        [ "$attempt" -lt "$MAX_ROUNDS" ] \
-            || die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp, reviewers not passing: $rev). Branch $branch, PR $url. Fix it by hand, then run the script again."
+        if [ "$attempt" -ge "$MAX_ROUNDS" ]; then
+            exhausted_reason "$attempt" "$MAX_ROUNDS" "$ci" "$imp" "$rdir/reviewers.tsv" >"$rdir/failed-reason.md"
+            fail_ticket "$n" "$branch" "$url" "$attempt" "$rdir/failed-reason.md"
+            die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp, reviewers not passing: $rev). Branch $branch, PR $url. Fix it by hand, then run the script again."
+        fi
 
+        # The implementer gets the CI logs and the reviewers' comments before the next attempt.
         feedback=""
         if [ "$ci" != pass ]; then
             ci_log="$dir/ci-$attempt.log"
@@ -846,7 +916,8 @@ stack_issue() { # issue title branch parent
             feedback="$feedback- The code review has $imp important finding(s). Fix the entries with \"severity\": \"important\" in $dir/review-$attempt.json"$'\n'
         fi
         if [ "$rev" -gt 0 ]; then
-            feedback="$feedback- $rev reviewer(s) asked for changes or posted no comment. $rdir/reviewers.tsv lists name, verdict and link; read the comments with: gh pr view $pr --comments"$'\n'
+            gather_reviewer_comments "$rdir"
+            feedback="$feedback- $rev reviewer(s) asked for changes or posted no comment. Their comments are in $rdir/reviewer-comments.md, and $rdir/reviewers.tsv lists name, verdict and link."$'\n'
         fi
         attempt=$((attempt + 1))
     done
