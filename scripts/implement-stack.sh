@@ -545,7 +545,7 @@ read_verdict() { # body-file
 reviewer_focus() { # name issue issue-file
     case "$1" in
         Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md, the ADRs in docs/adr/ and the GLOSSARY.md vocabulary." ;;
-        Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion." ;;
+        Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion the code can show. CI runs the lint, format, typecheck, test and static analysis commands, so do not try to run them or write about them. A check you did not run is not a point under Wrong." ;;
         UIUX) echo "Judge the user interface of the pages this change affects, at desktop and phone width." ;;
         Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
     esac
