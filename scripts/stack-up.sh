@@ -6,7 +6,12 @@
 # Before it starts anything it checks that:
 #   - APP_ENV in .env is local or testing,
 #   - Docker is running,
-#   - the GitHub CLI is at least MIN_GH_VERSION (the stacked runner needs it).
+#   - the GitHub CLI is at least MIN_GH_VERSION (the stacked runner needs it),
+#   - npm is installed and node_modules is present (scripts/bootstrap.sh).
+#
+# It then builds the frontend from this worktree's sources (npm run build). The
+# app serves public/build through @vite and nothing else rebuilds it, so without
+# this step a stack would show assets from whenever bootstrap last ran.
 #
 # Free ports are picked from what is actually listening (lsof), skipping ports
 # already set in .env. The chosen APP_PORT, VITE_PORT and FORWARD_DB_PORT are
@@ -88,6 +93,11 @@ check_gh() {
     fi
 }
 
+check_frontend() {
+    command -v npm >/dev/null 2>&1 || die "npm is not installed. Install Node 22 and npm, then run this again."
+    [ -d "$ROOT/node_modules" ] || die "node_modules not found in $ROOT. Run scripts/bootstrap.sh first."
+}
+
 # Prints the TCP ports something is listening on, one per line.
 listening_ports() {
     # lsof exits 1 when nothing is listening; that is not an error here.
@@ -133,6 +143,13 @@ compose() {
     docker compose -p "$STACK_NAME" --project-directory "$ROOT" "$@"
 }
 
+# Builds the frontend assets the app serves (public/build) from this worktree's
+# sources, so the stack shows the code at HEAD.
+build_frontend() {
+    log "Building the frontend in $ROOT"
+    (cd "$ROOT" && npm run build) || die "The frontend build failed. Fix it, then run this again."
+}
+
 start_stack() {
     local port=$1 sleep_for=${STACK_RETRY_SLEEP:-2} try
     env_set COMPOSE_PROJECT_NAME "$STACK_NAME"
@@ -167,6 +184,7 @@ preflight() {
     check_env
     check_docker
     check_gh
+    check_frontend
 }
 
 main() {
@@ -174,6 +192,7 @@ main() {
     [ "${1:-}" != preflight ] || return 0
     STACK_NAME=$(stack_name)
     choose_ports
+    build_frontend
     start_stack "$(env_get APP_PORT)"
     log "Stack $STACK_NAME is up at $(env_get APP_URL)"
 }
