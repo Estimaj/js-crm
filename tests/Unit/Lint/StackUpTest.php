@@ -19,9 +19,11 @@ final class StackUpTest extends TestCase
         $this->dir = sys_get_temp_dir().'/stack-up-'.bin2hex(random_bytes(4));
         mkdir($this->dir.'/bin', 0777, true);
         mkdir($this->dir.'/My Tree');
+        mkdir($this->dir.'/My Tree/node_modules');
         $this->env("APP_ENV=local\nAPP_URL=http://localhost\n");
         $this->fake('docker', 'echo "docker $*" >> "$FAKE_DIR/calls"; [ "$1" = info ] && exit ${FAKE_DOCKER_INFO_EXIT:-0}; exit 0');
         $this->fake('gh', 'echo "gh version ${FAKE_GH_VERSION:-2.60.1} (2025-01-01)"');
+        $this->fake('npm', 'echo "npm $*" >> "$FAKE_DIR/calls"');
         $this->fake('curl', 'echo "curl $*" >> "$FAKE_DIR/calls"');
         $this->fake('lsof', 'for p in ${FAKE_BUSY:-}; do echo "n*:$p"; done');
     }
@@ -125,6 +127,17 @@ final class StackUpTest extends TestCase
         $this->assertStringNotContainsString('docker compose', $this->calls());
     }
 
+    public function test_it_stops_when_node_modules_is_missing(): void
+    {
+        rmdir($this->dir.'/My Tree/node_modules');
+
+        $p = $this->up();
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('node_modules not found', $p->getErrorOutput());
+        $this->assertStringNotContainsString('docker compose', $this->calls());
+    }
+
     public function test_preflight_runs_the_checks_and_starts_nothing(): void
     {
         $p = $this->up([], 'preflight');
@@ -181,6 +194,8 @@ final class StackUpTest extends TestCase
         $calls = $this->calls();
         $this->assertStringContainsString('docker compose -p js-crm-my-tree', $calls);
         $this->assertStringContainsString('up -d --build --wait', $calls);
+        $this->assertStringContainsString('npm run build', $calls);
+        $this->assertLessThan(strpos($calls, 'docker compose -p'), strpos($calls, 'npm run build'));
         $this->assertStringContainsString('php artisan migrate --seed --force', $calls);
         $this->assertStringContainsString('curl -fsS -o /dev/null http://localhost:8000/login', $calls);
     }
