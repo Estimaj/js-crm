@@ -15,7 +15,10 @@
 # `docker compose -p <name>`. Only this worktree's .env and its own compose
 # project are touched.
 #
-# Usage: scripts/stack-up.sh
+# Usage: scripts/stack-up.sh [preflight]
+#
+# With "preflight" it runs the checks above and stops, so a caller can learn
+# whether a start would be refused without starting anything.
 #
 # See docs/agents/environments.md.
 
@@ -159,11 +162,16 @@ start_stack() {
     die "The login page did not answer on http://localhost:$port/login"
 }
 
-main() {
+preflight() {
     check_worktree
     check_env
     check_docker
     check_gh
+}
+
+main() {
+    preflight
+    [ "${1:-}" != preflight ] || return 0
     STACK_NAME=$(stack_name)
     choose_ports
     start_stack "$(env_get APP_PORT)"

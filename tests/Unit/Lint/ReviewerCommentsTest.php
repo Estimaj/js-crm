@@ -1,0 +1,365 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Lint;
+
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+
+/**
+ * Runs scripts/post-review-comment.sh and the reviewer functions of scripts/implement-stack.sh
+ * against a fake GitHub CLI and a fake claude.
+ */
+final class ReviewerCommentsTest extends TestCase
+{
+    private string $dir;
+
+    private string $root;
+
+    protected function setUp(): void
+    {
+        $this->root = (string) realpath(__DIR__.'/../../..');
+        $this->dir = sys_get_temp_dir().'/reviewer-comments-'.bin2hex(random_bytes(4));
+        mkdir($this->dir.'/state', 0777, true);
+        file_put_contents($this->dir.'/gh', <<<'SH'
+#!/bin/sh
+echo "$@" >> "$FAKE_DIR/calls"
+case "$1 $2" in
+  "pr comment")
+    n=$(wc -l < "$FAKE_DIR/calls" | tr -d ' ')
+    echo "https://github.com/o/r/pull/7#issuecomment-90$n" ;;
+esac
+SH);
+        // A fake reviewer posts the body that the test places in $FAKE_BODY_DIR/<name>.md, if any.
+        file_put_contents($this->dir.'/claude', <<<'SH'
+#!/bin/sh
+key=$(echo "$REVIEW_HEADING" | sed 's/^## Round [0-9]*: //' | tr '[:upper:]' '[:lower:]')
+if [ -f "$FAKE_DIR/bodies/$key.md" ]; then
+  body="${REVIEW_URL_FILE%-url}.md"
+  cp "$FAKE_DIR/bodies/$key.md" "$body"
+  "$FAKE_ROOT/scripts/post-review-comment.sh" "$body"
+fi
+SH);
+        chmod($this->dir.'/gh', 0755);
+        chmod($this->dir.'/claude', 0755);
+        mkdir($this->dir.'/bodies');
+    }
+
+    protected function tearDown(): void
+    {
+        (new Process(['rm', '-rf', $this->dir]))->run();
+    }
+
+    /** @return array<string, string> */
+    private function env(): array
+    {
+        return [
+            'PATH' => $this->dir.':'.getenv('PATH'),
+            'FAKE_DIR' => $this->dir,
+            'FAKE_ROOT' => $this->root,
+            'REVIEW_REPO' => 'o/r',
+            'REVIEW_PR' => '7',
+            'REVIEW_BODY_DIR' => $this->dir,
+            'REVIEW_HEADING' => '## Round 1: Standards',
+            'REVIEW_URL_FILE' => $this->dir.'/url',
+        ];
+    }
+
+    private function body(string $heading = '## Round 1: Standards', string $verdict = 'Verdict: pass'): string
+    {
+        return "$heading\n\n### Passed\nTests.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nLayout.\n\n$verdict\n";
+    }
+
+    private function post(string $body, ?array $env = null): Process
+    {
+        file_put_contents($this->dir.'/body.md', $body);
+        $p = new Process([$this->root.'/scripts/post-review-comment.sh', $this->dir.'/body.md'], null, $env ?? $this->env());
+        $p->run();
+
+        return $p;
+    }
+
+    private function calls(): string
+    {
+        return (string) @file_get_contents($this->dir.'/calls');
+    }
+
+    private function snippet(string $snippet): Process
+    {
+        $script = $this->root.'/scripts/implement-stack.sh';
+        $p = new Process(['bash', '-c', "source $script; STATE_DIR={$this->dir}/state; WORKTREE={$this->dir}; REPO=o/r; "
+            .'load_reviewers '.$this->root.'; '.$snippet], null, $this->env());
+        $p->run();
+
+        return $p;
+    }
+
+    public function test_a_complete_comment_is_posted_once_and_its_url_is_kept(): void
+    {
+        $p = $this->post($this->body());
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('pr comment 7 --repo o/r --body-file', $this->calls());
+        $this->assertStringContainsString('issuecomment-', (string) file_get_contents($this->dir.'/url'));
+    }
+
+    /** @param  array<string, int>  $images file name => size in bytes */
+    private function screenshots(array $images): string
+    {
+        $shots = $this->dir.'/shots';
+        mkdir($shots, 0777, true);
+
+        foreach ($images as $name => $size) {
+            file_put_contents($shots.'/'.$name, str_repeat('x', $size));
+        }
+
+        return $shots;
+    }
+
+    public function test_each_screenshot_is_attached_to_the_comment_one_per_page_and_width(): void
+    {
+        $shots = $this->screenshots([
+            'clientes-index-desktop.png' => 10, 'clientes-index-phone.png' => 10,
+            'sign-in-desktop.png' => 10,
+        ]);
+
+        $p = $this->post($this->body('## Round 1: UI/UX'), ['REVIEW_SCREENSHOT_DIR' => $shots, 'REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env());
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString("--attach $shots/clientes-index-desktop.png", $this->calls());
+        $this->assertStringContainsString("--attach $shots/clientes-index-phone.png", $this->calls());
+        $this->assertStringNotContainsString('sign-in', $this->calls());
+        $this->assertSame(1, substr_count($this->calls(), 'pr comment'));
+        $this->assertStringNotContainsString('pr edit', $this->calls());
+    }
+
+    public function test_an_image_over_10_mb_is_not_attached_and_the_comment_names_it(): void
+    {
+        $shots = $this->screenshots([
+            'big-page-desktop.png' => 10 * 1024 * 1024 + 1, 'big-page-phone.png' => 10 * 1024 * 1024,
+        ]);
+        file_put_contents($this->dir.'/gh', <<<'SH'
+#!/bin/sh
+echo "$@" >> "$FAKE_DIR/calls"
+while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cp "$2" "$FAKE_DIR/posted.md"; shift; done
+echo "https://github.com/o/r/pull/7#issuecomment-901"
+SH);
+        $original = $this->body('## Round 1: UI/UX', 'Verdict: changes');
+
+        $p = $this->post($original, ['REVIEW_SCREENSHOT_DIR' => $shots, 'REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env());
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringNotContainsString('big-page-desktop.png', $this->calls());
+        $this->assertStringContainsString("--attach $shots/big-page-phone.png", $this->calls());
+        $posted = (string) file_get_contents($this->dir.'/posted.md');
+        $this->assertStringContainsString('- big-page-desktop.png', $posted);
+        $this->assertStringNotContainsString('big-page-phone.png', $posted);
+        $this->assertStringEndsWith("Verdict: changes\n", $posted);
+        $this->assertSame($original, file_get_contents($this->dir.'/body.md'));
+    }
+
+    public function test_without_a_screenshot_folder_nothing_is_attached(): void
+    {
+        $this->post($this->body());
+
+        $this->assertStringNotContainsString('--attach', $this->calls());
+    }
+
+    public function test_only_the_uiux_reviewer_with_the_app_running_gets_a_screenshot_folder(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\necho \"[\$REVIEW_HEADING] \$REVIEW_SCREENSHOT_DIR\" >> \"\$FAKE_DIR/seen\"\n");
+        $round = $this->dir.'/state/issue-5/round-1';
+        mkdir($round.'/screenshots', 0777, true);
+        file_put_contents($round.'/screenshots/stale-desktop.png', 'old');
+
+        $this->snippet('run_reviewer 5 7 1 main UIUX app http://x');
+        $this->snippet('run_reviewer 5 7 1 main UIUX none "no app"');
+        $this->snippet('run_reviewer 5 7 1 main Standards');
+
+        $this->assertSame(
+            "[## Round 1: UI/UX] $round/screenshots\n[## Round 1: UI/UX] \n[## Round 1: Standards] \n",
+            (string) file_get_contents($this->dir.'/seen'),
+        );
+        // Screenshots left by an earlier run are removed before the reviewer starts.
+        $this->assertFileDoesNotExist($round.'/screenshots/stale-desktop.png');
+    }
+
+    public function test_the_reviewer_is_told_the_runner_attaches_the_screenshots(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_reviewer 5 7 1 main UIUX app http://x');
+
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux.prompt.md');
+        $this->assertStringContainsString('attaches them to your comment', $prompt);
+    }
+
+    public function test_a_reviewer_cannot_post_a_second_comment(): void
+    {
+        $this->post($this->body());
+        $p = $this->post($this->body());
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('already posted', $p->getErrorOutput());
+        $this->assertSame(1, substr_count($this->calls(), 'pr comment'));
+    }
+
+    public function test_the_heading_must_name_the_round_and_the_reviewer(): void
+    {
+        $p = $this->post($this->body('## Round 2: Standards'));
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('first line must be exactly: ## Round 1: Standards', $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+    }
+
+    public function test_the_four_sections_are_required(): void
+    {
+        $p = $this->post("## Round 1: Standards\n\n### Passed\nx\n\nVerdict: pass\n");
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('section headed "### Failed"', $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+    }
+
+    public function test_the_last_line_must_be_a_verdict(): void
+    {
+        $p = $this->post($this->body(verdict: 'Looks good to me'));
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('last line must be', $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+    }
+
+    public function test_extra_sections_the_runner_asks_for_are_required(): void
+    {
+        $env = $this->env() + ['REVIEW_EXTRA_SECTIONS' => "Understanding\nPages left out"];
+
+        $p = $this->post($this->body(), $env);
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('section headed "### Understanding"', $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+
+        $full = str_replace("### Right\n", "### Understanding\nx\n\n### Pages left out\nNone.\n\n### Right\n", $this->body());
+        $p = $this->post($full, $env);
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+    }
+
+    public function test_a_human_decision_verdict_needs_its_question(): void
+    {
+        $this->assertNotSame(0, $this->post($this->body(verdict: 'Verdict: human decision'))->getExitCode());
+        $p = $this->post($this->body(verdict: 'Verdict: human decision Should the login exist in staging?'));
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+    }
+
+    public function test_the_post_call_cannot_edit_or_delete(): void
+    {
+        $this->post($this->body());
+
+        $this->assertStringNotContainsString('PATCH', $this->calls());
+        $this->assertStringNotContainsString('--edit', $this->calls());
+        $this->assertStringNotContainsString('delete', $this->calls());
+    }
+
+    public function test_read_verdict_returns_the_last_line_without_its_prefix(): void
+    {
+        file_put_contents($this->dir.'/b.md', $this->body(verdict: 'Verdict: human decision Ship it?')."\n\n");
+        $p = $this->snippet('read_verdict '.$this->dir.'/b.md');
+
+        $this->assertSame("human decision Ship it?\n", $p->getOutput());
+    }
+
+    public function test_three_reviewers_each_post_one_comment_and_the_runner_collects_their_verdicts(): void
+    {
+        file_put_contents($this->dir.'/bodies/standards.md', $this->body('## Round 1: Standards'));
+        file_put_contents($this->dir.'/bodies/spec.md', $this->body('## Round 1: Spec', 'Verdict: changes'));
+        // Security never posts a valid comment.
+        $p = $this->snippet('start_reviewers 5 7 1 main; wait_for_reviewers; collect_reviewers 5 1; cat "$(round_dir 5 1)/reviewers.tsv"');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $rows = explode("\n", trim($p->getOutput()));
+        $this->assertCount(3, $rows);
+        $this->assertMatchesRegularExpression('#^Standards\tpass\thttps://github.com/o/r/pull/7\#issuecomment-#', $rows[0]);
+        $this->assertMatchesRegularExpression('#^Spec\tchanges\thttps://#', $rows[1]);
+        $this->assertStringStartsWith("Security\tno comment\t", $rows[2]);
+        $this->assertSame(2, substr_count($this->calls(), 'pr comment'));
+    }
+
+    public function test_the_index_links_each_reviewer_and_marks_a_missing_comment(): void
+    {
+        file_put_contents($this->dir.'/bodies/standards.md', $this->body('## Round 1: Standards'));
+        $p = $this->snippet('post_start_comment 5 7 1 review pending ""; start_reviewers 5 7 1 main; wait_for_reviewers; collect_reviewers 5 1; finish_round 5 1 pass "$(round_dir 5 1)/reviewers.tsv"');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $index = (string) file_get_contents($this->dir.'/state/issue-5/round-1/index.md');
+        $this->assertMatchesRegularExpression('#- Standards: pass \(\[comment\]\(https://#', $index);
+        $this->assertStringContainsString('- Security: no comment (see ', $index);
+        $this->assertStringNotContainsString('[comment](', explode('- Security', $index)[1]);
+    }
+
+    private function fakePhp(string $body): void
+    {
+        file_put_contents($this->dir.'/php', "#!/bin/sh\necho \"\$@\" > \"\$FAKE_DIR/php-args\"\n".$body);
+        chmod($this->dir.'/php', 0755);
+    }
+
+    public function test_the_route_table_is_written_to_the_state_folder_before_the_uiux_reviewer_starts(): void
+    {
+        $this->fakePhp("echo '[{\"uri\":\"clientes\",\"name\":\"clientes.index\"}]'\n");
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\ncp \"\$(dirname \"\$REVIEW_URL_FILE\")/routes.json\" \"\$FAKE_DIR/seen-by-reviewer.json\"\n");
+        $p = $this->snippet('run_reviewer 5 7 1 main UIUX');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('route:list --json', (string) file_get_contents($this->dir.'/php-args'));
+        $this->assertFileExists($this->dir.'/state/issue-5/round-1/routes.json');
+        $this->assertStringContainsString('clientes.index', (string) file_get_contents($this->dir.'/seen-by-reviewer.json'));
+    }
+
+    public function test_the_uiux_reviewer_does_not_start_when_the_route_table_cannot_be_written(): void
+    {
+        $this->fakePhp("echo boom >&2\nexit 1\n");
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\ntouch \"\$FAKE_DIR/claude-ran\"\n");
+        $p = $this->snippet('run_reviewer 5 7 1 main UIUX');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertFileDoesNotExist($this->dir.'/claude-ran');
+        $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-1/routes.json');
+        $this->assertStringContainsString('could not write the route table', (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux.log'));
+    }
+
+    public function test_the_uiux_prompt_tells_the_reviewer_how_to_plan_its_pages(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_reviewer 5 7 1 main UIUX');
+        $round = $this->dir.'/state/issue-5/round-1';
+        $prompt = (string) file_get_contents($round.'/uiux.prompt.md');
+
+        $this->assertStringContainsString("$round/routes.json", $prompt);
+        $this->assertStringContainsString("$round/plan.json", $prompt);
+        $this->assertStringContainsString('page of the same name', $prompt);
+        $this->assertStringContainsString('pages its changed actions render', $prompt);
+        $this->assertStringContainsString('at most five pages', $prompt);
+        $this->assertStringContainsString('unresolved', $prompt);
+        $this->assertStringContainsString('does not create', $prompt);
+        $this->assertStringContainsString('Write nothing into the repository', $prompt);
+    }
+
+    public function test_the_other_reviewers_get_no_route_table_or_planning_instructions(): void
+    {
+        $this->snippet('run_reviewer 5 7 1 main Standards');
+        $round = $this->dir.'/state/issue-5/round-1';
+
+        $this->assertFileDoesNotExist($round.'/routes.json');
+        $this->assertStringNotContainsString('plan.json', (string) file_get_contents($round.'/standards.prompt.md'));
+    }
+
+    public function test_the_reviewer_allow_lists_hold_only_the_post_call_for_the_three_reviewers(): void
+    {
+        foreach (['standards', 'spec', 'security'] as $key) {
+            $p = $this->snippet("reviewer_allow $key");
+            $this->assertSame("Bash(scripts/post-review-comment.sh:*)\n", $p->getOutput());
+        }
+    }
+}

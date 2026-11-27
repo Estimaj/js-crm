@@ -15,6 +15,11 @@
 #   6. When CI is green and no important findings are left, record the issue
 #      as stacked and take the next one.
 #
+# A reviewer verdict of "human decision" fails the round at once. A ticket that
+# uses all its rounds without passing fails too. Either way the runner adds the
+# failed label, comments on the issue with the round and the reason, records the
+# issue as failed and stops the stack there.
+#
 # The queue is the open child issues labelled ready-for-agent (the ones with a
 # "## Parent" section), lowest number first. An issue is taken only when every
 # open blocker is already in the stack.
@@ -456,23 +461,25 @@ round_dir() { # issue round
     printf '%s' "$(issue_dir "$1")/round-$2"
 }
 
-# Writes the start comment body: round, phase, CI result and UI decision.
-start_comment_body() { # round phase ci ui-files
+# Writes the start comment body: round, phase, CI result, UI decision and, when
+# the ticket has UI files, the state of the browser check.
+start_comment_body() { # round phase ci ui-files [browser-check]
     printf '## Review round %s\n\n- Phase: %s\n- CI: %s\n' "$1" "$2" "$3"
     if [ -n "$4" ]; then
         printf -- '- UI files: yes\n'
         printf '%s\n' "$4" | sed 's/^/  - `/; s/$/`/'
+        [ -z "${5:-}" ] || printf -- '- Browser check: %s\n' "$5"
     else
         printf -- '- UI files: none\n'
     fi
 }
 
 # Posts the round's start comment and keeps its identifier.
-post_start_comment() { # issue pr round phase ci ui-files
+post_start_comment() { # issue pr round phase ci ui-files [browser-check]
     local n=$1 pr=$2 round=$3 dir body url id
     dir=$(round_dir "$n" "$round")
     body="$dir/start-comment.md"
-    start_comment_body "$round" "$4" "$5" "$6" >"$body"
+    start_comment_body "$round" "$4" "$5" "$6" "${7:-}" >"$body"
     url=$(gh pr comment "$pr" --repo "$REPO" --body-file "$body") \
         || die "could not post the start comment on PR $pr"
     id=${url##*issuecomment-}
@@ -499,20 +506,345 @@ finish_round() { # issue round ci reviewers-file
     dir=$(round_dir "$1" "$2")
     body="$dir/index.md"
     {
-        printf '## Review round %s: index\n\n- CI: %s\n\n' "$2" "$3"
+        printf '## Review round %s: index\n\n- CI: %s\n' "$2" "$3"
+        # The edit replaces the whole start comment, so the browser check's outcome is restated here.
+        [ ! -s "$dir/browser-check" ] || printf -- '- Browser check: %s\n' "$(cat "$dir/browser-check")"
+        printf '\n'
         while IFS=$'\t' read -r name status url; do
             [ -n "$name" ] || continue
-            printf -- '- %s: %s ([comment](%s))\n' "$name" "$status" "$url"
+            case "$url" in
+                http*) printf -- '- %s: %s ([comment](%s))\n' "$name" "$status" "$url" ;;
+                *) printf -- '- %s: %s %s\n' "$name" "$status" "$url" ;;
+            esac
         done <"$4"
     } >"$body"
     edit_comment "$1" "$2" "$(cat "$dir/start-comment-id")" "$body"
+}
+
+# ---------------------------------------------------------------- reviewer comments
+
+# The Standards, Spec and Security reviewers run on every ticket, in parallel,
+# and do not wait for CI. Each posts one comment through
+# scripts/post-review-comment.sh, which enforces the heading, the sections and
+# the verdict line and refuses a second post. The runner reads the verdict from
+# the body the reviewer posted.
+
+REVIEWER_NAMES="Standards Spec Security"
+
+reviewer_key() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# The name a reviewer signs its comment with.
+reviewer_title() { if [ "$1" = UIUX ]; then printf 'UI/UX'; else printf '%s' "$1"; fi; }
+
+# Prints the verdict of a comment body: pass, changes or "human decision <question>".
+read_verdict() { # body-file
+    # A tab in the question would break the tab-separated reviewers file.
+    awk 'NF { line = $0 } END { sub(/^Verdict: /, "", line); gsub(/[\t\r]/, " ", line); print line }' "$1"
+}
+
+reviewer_focus() { # name issue issue-file
+    case "$1" in
+        Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md, the ADRs in docs/adr/ and the GLOSSARY.md vocabulary." ;;
+        Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion." ;;
+        UIUX) echo "Judge the user interface of the pages this change affects, at desktop and phone width." ;;
+        Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
+    esac
+}
+
+# Writes the app's route table to the round's state folder as routes.json. The
+# UI/UX reviewer's allow-list has no PHP command except the browser test, so it
+# reads this file instead of running artisan route:list.
+write_route_table() { # issue round
+    local dir tmp
+    dir=$(round_dir "$1" "$2")
+    tmp="$dir/routes.json.tmp"
+    if (cd "$WORKTREE" && php artisan route:list --json --no-interaction) >"$tmp" 2>"$dir/routes.err" && jq -e 'type == "array"' "$tmp" >/dev/null 2>&1; then
+        mv "$tmp" "$dir/routes.json"
+    else
+        rm -f "$tmp" "$dir/routes.json"
+        return 1
+    fi
+}
+
+# What the UI/UX reviewer does: plan the pages the change affects. The route
+# table and the plan live in the state folder, never in the repository.
+uiux_instructions() { # parent routes-file plan-file
+    cat <<EOF
+Plan the pages that need a visual check. Do not take screenshots yet. List the changed UI files with: git diff --name-only origin/$1...HEAD (only resources/, routes/ and app/Http/Controllers/ matter). The route table of the app is in $2: read it, do not run artisan.
+
+Map each changed file to pages:
+- A changed page file under resources/js/pages maps to the page of the same name.
+- A changed controller maps to the pages its changed actions render (Inertia::render names) and to the routes it names. A changed route maps to the pages that route renders and to the routes it names.
+- Any other changed file under resources/ is a shared file (a component, layout, stylesheet or the root template). Find the pages that use it.
+
+Rules:
+- Include every page reached directly (the first two cases above).
+- Include at most five pages that are reached only through shared files, and give the reason for each choice in your comment.
+- Give each page a URL path that exists in the route table. Look in database/seeders for what the seed creates: a page that needs a record the seed does not create is left out and named in your comment, with the record it needs.
+- A changed file you cannot trace to any page is named in your comment as unresolved. Do not guess.
+- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "clientes/show", "path": "/clientes/1", "reason": "..."}]}. Each page needs a distinct "page" label.
+- Write nothing into the repository: no file under the worktree is created, edited or deleted.
+- Your comment lists the pages planned with their reasons, then the unresolved files and the pages left out.
+EOF
+}
+
+# How the UI/UX reviewer checks the pages, given whether the app is running.
+uiux_browser_instructions() { # mode detail
+    if [ "$1" = app ]; then
+        cat <<EOF
+
+The app for this ticket is running at $2. Once plan.json is written, run exactly this, with no other arguments:
+  php artisan dusk tests/Browser/PageScreenshotsTest.php
+It signs in and screenshots every planned page at desktop and phone width into the round's state folder. Run it at most twice and look at the images with Read. The runner attaches them to your comment when you post it, one per page and width, so do not link or embed them yourself. It changes nothing in the repository: if git status shows a change afterwards, say so in your comment.
+EOF
+    else
+        cat <<EOF
+
+The app is not running, so do not run the browser test and take no screenshots. Check the pages by reading the code instead. Your comment must say why there are no screenshots: $2
+EOF
+    fi
+    cat <<'EOF'
+
+Besides Passed, Failed, Wrong and Right, your comment has these sections, each as a ### heading:
+- ### Understanding: what you understood the change to be, and what a person needs to confirm that you cannot.
+- ### Pages left out: every page you left out of the plan (each unresolved file too), and for each one how you checked it anyway, or "not checked".
+EOF
+}
+
+# Runs one reviewer as its own session, with the model and allow-list from reviewers.json.
+# The UI/UX reviewer also gets the browser mode (app or none) and, for the mode
+# none, the reason there are no screenshots.
+run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
+    local n=$1 pr=$2 round=$3 parent=$4 name=$5 mode=${6:-none} detail=${7:-no reason was given}
+    local dir key sid prompt log body model tool title extra=""
+    title=$(reviewer_title "$name")
+    local -a allow=()
+    dir=$(round_dir "$n" "$round")
+    key=$(reviewer_key "$name")
+    body="$dir/$key-comment.md"
+    prompt="$dir/$key.prompt.md"
+    log="$dir/$key.log"
+    rm -f "$body" "$dir/$key-comment-url"
+    if [ "$key" = uiux ]; then
+        # Screenshots from an earlier round or run must never be attached.
+        rm -rf "$dir/screenshots"
+        rm -f "$dir/plan.json"
+        write_route_table "$n" "$round" || {
+            echo "could not write the route table: see $dir/routes.err" >"$log"
+            return 0
+        }
+    fi
+    # Reviewers may not run gh, so the script fetches the issue for them.
+    gh issue view "$n" --repo "$REPO" --json title,body --jq '"# " + .title + "\n\n" + .body' >"$dir/issue.md" 2>/dev/null || true
+    {
+        echo "You are the $title reviewer for round $round of pull request #$pr in $REPO (issue #$n)."
+        reviewer_focus "$name" "$n" "$dir/issue.md"
+        echo
+        echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
+        if [ "$key" = uiux ]; then
+            echo
+            uiux_instructions "$parent" "$dir/routes.json" "$dir/plan.json"
+            uiux_browser_instructions "$mode" "$detail"
+        fi
+        echo
+        echo "Write your comment to $body, then post it once with:"
+        echo "  scripts/post-review-comment.sh $body"
+        echo
+        echo "The comment must follow this shape exactly:"
+        echo "  Line 1: ## Round $round: $title"
+        echo "  Sections headed ### Passed, ### Failed, ### Wrong and ### Right. Passed: checks that passed. Failed: checks that failed. Wrong: what is wrong in the changes. Right: what is right in them. Write \"Nothing.\" under a section with no entries."
+        echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: human decision <the question a person must answer>"
+        echo "Use \"human decision\" only for a choice an agent cannot make. You post once and never edit. If the post is refused, fix the file and post again."
+    } >"$prompt"
+    [ "$key" != uiux ] || extra=$'Understanding\nPages left out'
+    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow "$key")
+    model=$(reviewer_model "$key")
+    sid=$(new_session)
+    record_session "$n" "$key reviewer round $round" "$sid" >&2
+    # Only a UI/UX reviewer that had the app running attaches screenshots.
+    local shots=""
+    [ "$key" = uiux ] && [ "$mode" = app ] && shots="$dir/screenshots"
+    (cd "$WORKTREE" \
+        && REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$REPO" REVIEW_PR="$pr" REVIEW_HEADING="## Round $round: $title" \
+            REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" DUSK_ARTIFACTS_DIR="$dir" \
+            REVIEW_URL_FILE="$dir/$key-comment-url" \
+            claude -p "$(cat "$prompt")" \
+            --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
+            --permission-mode acceptEdits --add-dir "$STATE_DIR" \
+            --disallowedTools "${CLAUDE_DENY[@]}" \
+            --allowedTools "${allow[@]}") >"$log" 2>&1 || true
+}
+
+# Starts the three reviewers in parallel and returns their pids in REVIEWER_PIDS.
+start_reviewers() { # issue pr round parent
+    local name
+    REVIEWER_PIDS=()
+    for name in $REVIEWER_NAMES; do
+        run_reviewer "$1" "$2" "$3" "$4" "$name" &
+        REVIEWER_PIDS+=($!)
+    done
+}
+
+# Waits for the reviewers started by start_reviewers.
+wait_for_reviewers() {
+    local pid
+    for pid in "${REVIEWER_PIDS[@]}"; do wait "$pid" || true; done
+}
+
+# Writes the round's reviewers.tsv: "name<TAB>status<TAB>comment-url", one row per
+# reviewer. A reviewer that posted no valid comment gets the status "no comment".
+collect_reviewers() { # issue round [with-uiux: 1 when the UI/UX reviewer ran]
+    local dir name key names=$REVIEWER_NAMES
+    dir=$(round_dir "$1" "$2")
+    [ "${3:-0}" != 1 ] || names="$names UIUX"
+    : >"$dir/reviewers.tsv"
+    for name in $names; do
+        key=$(reviewer_key "$name")
+        if [ -s "$dir/$key-comment-url" ] && [ -s "$dir/$key-comment.md" ]; then
+            printf '%s\t%s\t%s\n' "$(reviewer_title "$name")" "$(read_verdict "$dir/$key-comment.md")" "$(cat "$dir/$key-comment-url")" >>"$dir/reviewers.tsv"
+        else
+            printf '%s\tno comment\t(see %s)\n' "$(reviewer_title "$name")" "$dir/$key.log" >>"$dir/reviewers.tsv"
+        fi
+    done
+}
+
+# ---------------------------------------------------------------- browser check
+
+# The UI/UX reviewer runs only on tickets with UI files, and only after CI has
+# finished. With green CI the runner starts the ticket's app for it and stops the
+# app as soon as the reviewer is done. Otherwise the reviewer runs without the app
+# and says why there are no screenshots.
+
+# Prints why the app could not be started here, and fails, or prints nothing.
+browser_preflight() {
+    local out
+    ! out=$(cd "$WORKTREE" && scripts/stack-up.sh preflight 2>&1) || return 0
+    out=$(printf '%s\n' "$out" | awk 'NF { l = $0 } END { sub(/^error: /, "", l); gsub(/[\t\r]/, " ", l); print l }')
+    printf '%s' "${out:-the preflight checks failed}"
+    return 1
+}
+
+stop_stack_for() { # round-dir
+    (cd "$WORKTREE" && scripts/stack-down.sh stop) >"$1/stack-down.log" 2>&1
+}
+
+# Puts the worktree back on the commit $1 with a clean tree. Fails when the
+# reviewer had changed either.
+restore_branch() { # commit
+    if [ "$(git -C "$WORKTREE" rev-parse HEAD)" = "$1" ] && [ -z "$(git -C "$WORKTREE" status --porcelain)" ]; then
+        return 0
+    fi
+    git -C "$WORKTREE" reset --quiet --hard "$1"
+    git -C "$WORKTREE" clean --quiet -fd
+    return 1
+}
+
+# Runs the UI/UX reviewer. $5 is the ticket's CI result and $6 the failed
+# preflight message, or empty. Writes the outcome to the round's browser-check file.
+uiux_review() { # issue pr round parent ci preflight-failure
+    local n=$1 pr=$2 round=$3 parent=$4 ci=$5 pre=$6 dir before mode=none detail status started=0 url
+    dir=$(round_dir "$n" "$round")
+    before=$(git -C "$WORKTREE" rev-parse HEAD)
+    if [ -n "$pre" ]; then
+        detail="the preflight checks failed, so the app was not started: $pre"
+        status="skipped, preflight failed: $pre"
+    elif [ "$ci" != pass ]; then
+        detail="CI is $ci, so the app was not started"
+        status="skipped, CI is $ci"
+    else
+        started=1
+        # An interrupt must not leave the stack running.
+        trap 'stop_stack_for "$dir" || true; exit 130' INT TERM
+        if (cd "$WORKTREE" && scripts/stack-up.sh) >"$dir/stack-up.log" 2>&1; then
+            mode=app
+            url=$(sed -n 's/^APP_URL=//p' "$WORKTREE/.env" | tail -n 1)
+            detail=${url:-the APP_URL in .env}
+            status="ran"
+        else
+            detail="the app did not start (log: $dir/stack-up.log)"
+            status="skipped, the app did not start"
+        fi
+    fi
+    printf '%s\n' "$status" >"$dir/browser-check"
+    run_reviewer "$n" "$pr" "$round" "$parent" UIUX "$mode" "$detail" || true
+    if [ "$started" -eq 1 ]; then
+        if ! stop_stack_for "$dir"; then
+            echo "warning: could not stop the stack for #$n, see $dir/stack-down.log" >&2
+            printf '%s (the stack did not stop, see %s)\n' "$status" "$dir/stack-down.log" >"$dir/browser-check"
+        fi
+        trap - INT TERM
+    fi
+    if ! restore_branch "$before"; then
+        echo "warning: the UI/UX reviewer changed the branch of #$n; the runner restored it" >&2
+        printf '%s; the reviewer changed the branch and the runner restored it\n' "$(cat "$dir/browser-check")" >"$dir/browser-check"
+    fi
+}
+
+# ---------------------------------------------------------------- round decision
+
+# A round passes only when CI is green, the code review has no important finding
+# and every reviewer's verdict is pass. A "human decision" verdict fails the
+# round at once. Anything else is a retry. Prints pass, human or retry.
+decide_round() { # ci important-count reviewers-file
+    if awk -F'\t' '$2 ~ /^human decision/ { f = 1 } END { exit !f }' "$3"; then
+        echo human
+    elif [ "$1" = pass ] && [ "$2" -eq 0 ] \
+        && awk -F'\t' '$2 != "pass" { f = 1 } END { exit f }' "$3"; then
+        echo pass
+    else
+        echo retry
+    fi
+}
+
+# Marks a ticket as failed and says why: the failed label and a comment on the
+# issue, and a "failed" row in the state file. The caller stops the stack. The
+# label must exist in the repository (see docs/agents/triage-labels.md).
+fail_ticket() { # issue branch pr-url round reason-file
+    local n=$1 branch=$2 url=$3 round=$4 reason=$5 dir
+    dir=$(issue_dir "$n")
+    {
+        printf '## Ticket failed in round %s\n\n' "$round"
+        cat "$reason"
+        printf '\nPull request: %s\n' "$url"
+    } >"$dir/failed-comment.md"
+    gh issue edit "$n" --repo "$REPO" --add-label failed >/dev/null \
+        || echo "warning: could not add the failed label to #$n (does the label exist?)" >&2
+    gh issue comment "$n" --repo "$REPO" --body-file "$dir/failed-comment.md" >/dev/null \
+        || echo "warning: could not post the failure comment on #$n" >&2
+    state_set "$n" "$branch" failed "$url"
+}
+
+# The reason for a round that needs a person: the reviewer and the question.
+human_reason() { # reviewers-file
+    awk -F'\t' '$2 ~ /^human decision/ {
+        q = $2; sub(/^human decision */, "", q)
+        printf "The %s reviewer needs a human decision. The question a person must answer: %s\n", $1, (q == "" ? "(none given)" : q)
+    }' "$1"
+}
+
+# The reason for a ticket that used all its rounds without passing.
+exhausted_reason() { # round max ci important-count reviewers-file
+    local names
+    names=$(awk -F'\t' '$2 != "pass" { n = n (n ? ", " : "") $1 " (" $2 ")" } END { print n }' "$5")
+    printf 'Round %s was the last of %s allowed, and it did not pass.\n\n- CI: %s\n- Important code review findings: %s\n- Reviewers not passing: %s\n' \
+        "$1" "$2" "$3" "$4" "${names:-none}"
+}
+
+# Collects the reviewers' comments of a round into one file for the implementer.
+gather_reviewer_comments() { # round-dir
+    local f
+    : >"$1/reviewer-comments.md"
+    for f in "$1"/*-comment.md; do
+        [ -s "$f" ] || continue
+        { cat "$f"; printf '\n\n---\n\n'; } >>"$1/reviewer-comments.md"
+    done
 }
 
 # ---------------------------------------------------------------- the loop
 
 stack_issue() { # issue title branch parent
     local n=$1 title=$2 branch=$3 parent=$4
-    local dir attempt=1 feedback="" url pr ci imp ci_log
+    local dir attempt=1 feedback="" url pr ci imp ci_log rdir rev decision ui pre bstate
     dir=$(issue_dir "$n")
 
     log "#$n $title -> $branch (stacked on $parent)"
@@ -532,25 +864,48 @@ stack_issue() { # issue title branch parent
         pr=${url##*/}
         echo "PR $url (attempt $attempt)"
 
-        # The UI decision is made before any reviewer starts.
-        post_start_comment "$n" "$pr" "$attempt" review pending "$(ui_files "$parent")"
+        # The UI decision and the preflight are settled before any reviewer starts.
+        ui=$(ui_files "$parent")
+        rdir=$(round_dir "$n" "$attempt")
+        pre="" bstate=""
+        rm -f "$rdir/browser-check"
+        if [ -n "$ui" ]; then
+            pre=$(browser_preflight) || pre=${pre:-the preflight checks failed}
+            if [ -n "$pre" ]; then bstate="skipped, preflight failed: $pre"; else bstate="waits for CI"; fi
+            printf '%s\n' "$bstate" >"$rdir/browser-check"
+        fi
+        post_start_comment "$n" "$pr" "$attempt" review pending "$ui" "$bstate"
 
+        # Standards, Spec and Security start without waiting for CI, which runs alongside them.
+        start_reviewers "$n" "$pr" "$attempt" "$parent"
         review "$n" "$parent" "$attempt"
         imp=$(important_count "$dir/review-$attempt.json")
         ci=$(wait_for_ci "$pr")
+        # The UI/UX reviewer starts once CI has finished, on tickets with UI files only.
+        [ -z "$ui" ] || uiux_review "$n" "$pr" "$attempt" "$parent" "$ci" "$pre"
+        wait_for_reviewers
+        collect_reviewers "$n" "$attempt" "$([ -n "$ui" ] && echo 1 || echo 0)"
+        # The index is written after the last reviewer has posted.
+        finish_round "$n" "$attempt" "$ci" "$rdir/reviewers.tsv"
         echo "CI: $ci. Important review findings: $imp."
-        # Reviewer rows (name, status, comment link) are added as each reviewer gains its own comment.
-        : >"$(round_dir "$n" "$attempt")/reviewers.tsv"
-        finish_round "$n" "$attempt" "$ci" "$(round_dir "$n" "$attempt")/reviewers.tsv"
 
-        if [ "$ci" = pass ] && [ "$imp" -eq 0 ]; then
-            break
+        decision=$(decide_round "$ci" "$imp" "$rdir/reviewers.tsv")
+        if [ "$decision" = human ]; then
+            human_reason "$rdir/reviewers.tsv" >"$rdir/failed-reason.md"
+            fail_ticket "$n" "$branch" "$url" "$attempt" "$rdir/failed-reason.md"
+            die "#$n failed in round $attempt, so the stack stops here ($url). $(cat "$rdir/failed-reason.md")"
         fi
+        [ "$decision" != pass ] || break
+        rev=$(awk -F'\t' '$2 != "pass" { c++ } END { print c + 0 }' "$rdir/reviewers.tsv")
         [ "$ci" != error ] || die "could not read the CI status of $url. Run the script again to resume from #$n."
         [ "$ci" != none ] || die "no CI checks ran on $url. Check the workflow triggers, then run the script again."
-        [ "$attempt" -lt "$MAX_ROUNDS" ] \
-            || die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp). Branch $branch, PR $url. Fix it by hand, then run the script again."
+        if [ "$attempt" -ge "$MAX_ROUNDS" ]; then
+            exhausted_reason "$attempt" "$MAX_ROUNDS" "$ci" "$imp" "$rdir/reviewers.tsv" >"$rdir/failed-reason.md"
+            fail_ticket "$n" "$branch" "$url" "$attempt" "$rdir/failed-reason.md"
+            die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp, reviewers not passing: $rev). Branch $branch, PR $url. Fix it by hand, then run the script again."
+        fi
 
+        # The implementer gets the CI logs and the reviewers' comments before the next attempt.
         feedback=""
         if [ "$ci" != pass ]; then
             ci_log="$dir/ci-$attempt.log"
@@ -559,6 +914,10 @@ stack_issue() { # issue title branch parent
         fi
         if [ "$imp" -gt 0 ]; then
             feedback="$feedback- The code review has $imp important finding(s). Fix the entries with \"severity\": \"important\" in $dir/review-$attempt.json"$'\n'
+        fi
+        if [ "$rev" -gt 0 ]; then
+            gather_reviewer_comments "$rdir"
+            feedback="$feedback- $rev reviewer(s) asked for changes or posted no comment. Their comments are in $rdir/reviewer-comments.md, and $rdir/reviewers.tsv lists name, verdict and link."$'\n'
         fi
         attempt=$((attempt + 1))
     done

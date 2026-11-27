@@ -20,7 +20,7 @@
             "model": "standard",
             "allow": [
                 "Bash(scripts/post-review-comment.sh:*)",
-                "Bash(php artisan dusk tests/Browser/ReviewScreenshotsTest.php)"
+                "Bash(php artisan dusk tests/Browser/PageScreenshotsTest.php)"
             ]
         }
     }
