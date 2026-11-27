@@ -119,7 +119,7 @@ free_port() {
 }
 
 choose_ports() {
-    local busy skip app vite db
+    local busy skip app vite db dusk
     busy=$(listening_ports | tr '\n' ' ')
     skip=$(for k in APP_PORT VITE_PORT FORWARD_DB_PORT; do env_get "$k"; done | tr '\n' ' ')
 
@@ -131,6 +131,13 @@ choose_ports() {
     env_set VITE_PORT "$vite"
     env_set FORWARD_DB_PORT "$db"
     env_set APP_URL "http://localhost:$app"
+
+    # A browser in a container reaches the app through the host's published
+    # port, so an address set for it moves with the port chosen here.
+    dusk=$(env_get DUSK_APP_URL)
+    if [[ "$dusk" =~ ^(https?://[^/:]+):[0-9]+$ ]]; then
+        env_set DUSK_APP_URL "${BASH_REMATCH[1]}:$app"
+    fi
 }
 
 stack_name() {
