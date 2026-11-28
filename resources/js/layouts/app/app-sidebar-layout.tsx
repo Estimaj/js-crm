@@ -21,7 +21,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
 
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                 <SheetContent side="left" className="w-[245px] border-0 p-0 [&>button]:hidden">
-                    <SheetTitle className="sr-only">Menu</SheetTitle>
+                    <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
                     <SheetDescription className="sr-only">Navegação principal</SheetDescription>
                     <AppSidebar />
                 </SheetContent>
