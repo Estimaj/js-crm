@@ -139,6 +139,8 @@ Each skill that writes to GitHub runs only after the gate before it. A stacked r
 
 Before a run starts, Claude checks that no run is already active, runs `--dry-run`, shows you the queue and each pull request's base, and asks whether to start. It starts only after you say yes.
 
+From Claude, `/runner-start` does those steps for a spec (`spec N`), a ticket (`issue N`) or a list of tickets, and `/runner-status` reports progress, including what is running now and what has failed.
+
 - **Queue.** The open issues labelled `ready-for-agent` that have a `## Parent` heading, lowest number first. An issue waits until every open blocker is in the stack. A spec has no `## Parent` heading, so the script never picks one.
 - **State.** The script keeps its record of stacked issues in `../<repo>-implement-stack/`, outside the repo. Run it from the same checkout each time, so it resumes where it stopped.
 - **Run.** Once started, the run is unattended. For each ticket it implements, runs the review, waits for CI, and feeds failures back, up to `--max-rounds` attempts. It builds in a separate worktree, so your main checkout is not touched. A ticket that still fails stops the run. Fix it, then run the script again.
@@ -161,6 +163,8 @@ The workflow skills below set `disable-model-invocation`. You type them, and Cla
 | `/mattpocock-skills:code-review` | Reviewing a diff against a fixed point | Two axes: Standards (repo rules and code smells) and Spec (does it match the issue) |
 | `/mattpocock-skills:retro` | After a session, to improve the agent setup | Suggests changes to docs, checks, and skills. You pick which to apply |
 | `/mattpocock-skills:setup-matt-pocock-skills` | Run once per repo, or to change the tracker | Already run for this repo. Writes `docs/agents/` and the `CLAUDE.md` block |
+| `/runner-start` | Running the stacked runner on a spec, a ticket or a list of tickets | Shows the queue and asks before it pushes branches and opens pull requests. Refuses while a run is going |
+| `/runner-status` | Checking progress on a stacked run | Read-only |
 
 Support skills that other skills call: `grilling`, `domain-modeling`, `codebase-design`, `writing-for-agents`.
 
@@ -187,4 +191,4 @@ The ticket contract is in [`docs/agents/issue-tracker.md`](docs/agents/issue-tra
 ### Where knowledge lives
 
 - [`CLAUDE.md`](CLAUDE.md): the short instructions the agent reads every session. Its docs index points to every doc in the repo: the glossary, the architecture notes, the decision records and the agent docs
-- The skill instructions come from the `mattpocock-skills` plugin, not from this repo. Install it as described in [Before you start](#before-you-start)
+- The `mattpocock-skills` skill instructions come from the plugin, not from this repo. Install it as described in [Before you start](#before-you-start). The runner skills (`/runner-start`, `/runner-status`) are the exception: they live in `.claude/skills/` in this repo
