@@ -32,7 +32,11 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
 
     const save = (accepted: boolean) => {
         transform((form) => (accepted ? { ...form, expense: offer } : form));
-        const options = { preserveScroll: true, onSuccess: onClose, onError: () => setOffering(false) };
+        const options = {
+            preserveScroll: true,
+            onSuccess: onClose,
+            onError: (formErrors: Record<string, string>) => setOffering(Object.keys(formErrors).some((key) => key.startsWith('expense.'))),
+        };
         if (obligation) {
             put(`/obligations/${obligation.id}`, options);
         } else {
