@@ -3,17 +3,26 @@
 namespace Tests\Feature\Database;
 
 use App\Models\Client;
+use App\Models\ClientFile;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\TestingLoginSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DemoSeederTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+    }
 
     /**
      * @return array<string, array{string}>
@@ -85,6 +94,7 @@ class DemoSeederTest extends TestCase
         (new DemoSeeder)->run();
         $first = Client::orderBy('id')->pluck('name')->all();
 
+        ClientFile::query()->forceDelete();
         Client::query()->forceDelete();
         (new DemoSeeder)->run();
         $second = Client::orderBy('id')->pluck('name')->all();
@@ -100,6 +110,32 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame($locale, config('app.faker_locale'));
         $this->assertNotSame('pt_PT', config('app.faker_locale'));
+    }
+
+    public function test_it_creates_nine_client_files_with_their_pdfs()
+    {
+        (new DemoSeeder)->run();
+
+        $files = ClientFile::all();
+        $this->assertCount(9, $files);
+        $this->assertCount(9, $files->pluck('client_id')->unique());
+
+        foreach ($files as $file) {
+            Storage::disk('local')->assertExists($file->storage_path);
+            $this->assertStringStartsWith('%PDF-', Storage::disk('local')->get($file->storage_path));
+            $this->assertSame(Storage::disk('local')->size($file->storage_path), $file->size_bytes);
+        }
+    }
+
+    public function test_a_demo_file_opens_from_the_client()
+    {
+        (new DemoSeeder)->run();
+        $file = ClientFile::query()->orderBy('id')->firstOrFail();
+
+        $this->actingAs(User::where('email', 'test@example.com')->firstOrFail())
+            ->get('/clients/'.$file->client_id.'/files/'.$file->id)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_the_default_seeder_creates_only_the_login()
