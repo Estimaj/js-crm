@@ -30,21 +30,21 @@ class PagePlanTest extends TestCase
     public function test_it_reads_the_pages_of_a_plan(): void
     {
         file_put_contents($this->dir.'/plan.json', json_encode(['pages' => [
-            ['page' => 'clientes/show', 'path' => '/clientes/1'],
+            ['page' => 'clients/history', 'path' => '/clients/1'],
             ['page' => 'dashboard', 'path' => '/dashboard'],
         ]]));
 
         $plan = PagePlan::fromFile($this->dir.'/plan.json');
 
         $this->assertSame([
-            ['page' => 'clientes/show', 'path' => '/clientes/1'],
+            ['page' => 'clients/history', 'path' => '/clients/1'],
             ['page' => 'dashboard', 'path' => '/dashboard'],
         ], $plan->pages());
     }
 
     public function test_it_names_each_image_by_page_and_width(): void
     {
-        $this->assertSame('clientes-show-desktop', PagePlan::imageName('clientes/show', 'desktop'));
+        $this->assertSame('clients-history-desktop', PagePlan::imageName('clients/history', 'desktop'));
         $this->assertSame('dashboard-phone', PagePlan::imageName('dashboard', 'phone'));
     }
 
@@ -79,9 +79,9 @@ class PagePlanTest extends TestCase
             'missing path' => [['pages' => [['page' => 'dashboard']]], 'page 1 needs a "path"'],
             'path without a slash' => [['pages' => [['page' => 'dashboard', 'path' => 'dashboard']]], 'page 1 needs a "path" that starts with /'],
             'labels that share an image name' => [['pages' => [
-                ['page' => 'Clientes/Show', 'path' => '/a'],
-                ['page' => 'clientes-show', 'path' => '/b'],
-            ]], 'page 2 ("clientes-show") would overwrite the images of page 1'],
+                ['page' => 'Clients/Show', 'path' => '/a'],
+                ['page' => 'clients-show', 'path' => '/b'],
+            ]], 'page 2 ("clients-show") would overwrite the images of page 1'],
             'path to another host' => [['pages' => [['page' => 'x', 'path' => '//evil.test/x']]], 'page 1 needs a "path" that starts with /'],
         ];
     }

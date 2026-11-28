@@ -582,7 +582,7 @@ Rules:
 - Include at most five pages that are reached only through shared files, and give the reason for each choice in your comment.
 - Give each page a URL path that exists in the route table. Look in database/seeders for what the seed creates: a page that needs a record the seed does not create is left out and named in your comment, with the record it needs.
 - A changed file you cannot trace to any page is named in your comment as unresolved. Do not guess.
-- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "clientes/show", "path": "/clientes/1", "reason": "..."}]}. Each page needs a distinct "page" label.
+- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "clients/history", "path": "/clients/1", "reason": "..."}]}. Each page needs a distinct "page" label.
 - Write nothing into the repository: no file under the worktree is created, edited or deleted.
 - Your comment lists the pages planned with their reasons, then the unresolved files and the pages left out.
 EOF

@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\AgendaController;
-use App\Http\Controllers\ClientesController;
 use App\Http\Controllers\ClientFilesController;
+use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DefinicoesController;
@@ -37,15 +37,14 @@ Route::middleware(['auth'])->group(function () {
     Route::put('agenda/bloqueios/{bloqueio}', [TimeBlocksController::class, 'update'])->name('agenda.bloqueios.update');
     Route::delete('agenda/bloqueios/{bloqueio}', [TimeBlocksController::class, 'destroy'])->name('agenda.bloqueios.destroy');
 
-    Route::resource('clientes', ClientesController::class)
-        ->parameters(['clientes' => 'cliente'])
+    Route::resource('clients', ClientsController::class)
         ->except('show');
-    // An archived Client's Ficha stays reachable: their history stays.
-    Route::get('clientes/{cliente}', [ClientesController::class, 'show'])->withTrashed()->name('clientes.show');
+    // An archived Client's history page stays reachable: their history stays.
+    Route::get('clients/{client}', [ClientsController::class, 'show'])->withTrashed()->name('clients.show');
 
-    Route::post('clientes/{cliente}/ficheiros', [ClientFilesController::class, 'store'])->name('clientes.ficheiros.store');
-    Route::get('clientes/{cliente}/ficheiros/{ficheiro}', [ClientFilesController::class, 'show'])->name('clientes.ficheiros.show');
-    Route::delete('clientes/{cliente}/ficheiros/{ficheiro}', [ClientFilesController::class, 'destroy'])->name('clientes.ficheiros.destroy');
+    Route::post('clients/{client}/files', [ClientFilesController::class, 'store'])->name('clients.files.store');
+    Route::get('clients/{client}/files/{file}', [ClientFilesController::class, 'show'])->name('clients.files.show');
+    Route::delete('clients/{client}/files/{file}', [ClientFilesController::class, 'destroy'])->name('clients.files.destroy');
 
     Route::resource('produtos', ProdutosController::class)
         ->parameters(['produtos' => 'produto'])

@@ -126,7 +126,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
 
             <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <span className="text-muted-foreground text-xs font-bold tracking-[0.1em] uppercase">Acesso rápido</span>
-                <QuickLink href="/clientes/create" icon={UserPlus}>
+                <QuickLink href="/clients/create" icon={UserPlus}>
                     Adicionar cliente
                 </QuickLink>
                 <QuickLink href="/compras/create" icon={Receipt}>
@@ -196,7 +196,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                                     <span className="w-11 shrink-0 font-semibold text-[#57463a]">{row.time}</span>
                                     <span className={`h-8 w-[3px] shrink-0 rounded-full ${LINE_COLOURS[row.status] ?? 'bg-stone'}`} aria-hidden />
                                     <div className="min-w-0 flex-1">
-                                        <Link href={`/clientes/${row.client_id}`} className="block truncate font-medium hover:underline">
+                                        <Link href={`/clients/${row.client_id}`} className="block truncate font-medium hover:underline">
                                             {row.client_name}
                                         </Link>
                                         <span className="text-muted-foreground block truncate text-xs">{row.service_name}</span>

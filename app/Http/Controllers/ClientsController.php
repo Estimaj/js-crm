@@ -17,7 +17,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class ClientesController extends Controller
+class ClientsController extends Controller
 {
     private const PER_PAGE = 15;
 
@@ -31,7 +31,7 @@ class ClientesController extends Controller
         $search = trim($request->string('search')->toString());
         $sort = ClientSort::tryFrom($request->string('sort')->toString()) ?? ClientSort::Name;
 
-        return Inertia::render('clientes/index', [
+        return Inertia::render('clients/index', [
             'clients' => $this->figures->list($search, $sort, self::PER_PAGE),
             'search' => $search,
             'sort' => $sort,
@@ -41,22 +41,22 @@ class ClientesController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('clientes/form', ['client' => null]);
+        return Inertia::render('clients/form', ['client' => null]);
     }
 
     public function store(ClientRequest $request): RedirectResponse
     {
         Client::query()->create($request->clientAttributes());
 
-        return to_route('clientes.index');
+        return to_route('clients.index');
     }
 
     /**
-     * The Ficha: details, Visits, what is coming up, value by Service, what is owed and files.
+     * The Client history: details, Visits, what is coming up, value by Service, what is owed and files.
      */
-    public function show(Client $cliente): Response
+    public function show(Client $client): Response
     {
-        $appointments = $cliente->appointments()
+        $appointments = $client->appointments()
             ->with(['service', 'user', 'payments'])
             ->orderByDesc('starts_at')
             ->orderByDesc('id')
@@ -64,14 +64,14 @@ class ClientesController extends Controller
 
         $visits = $appointments->where('status', AppointmentStatus::Completed->value)->values();
 
-        return Inertia::render('clientes/show', [
+        return Inertia::render('clients/history', [
             'client' => [
-                ...$cliente->only(['id', 'name', 'phone', 'email', 'nif', 'notes', 'colour_formula']),
-                'birth_date' => $cliente->birth_date === null ? null : Format::date($cliente->birth_date),
-                'archived' => $cliente->trashed(),
+                ...$client->only(['id', 'name', 'phone', 'email', 'nif', 'notes', 'colour_formula']),
+                'birth_date' => $client->birth_date === null ? null : Format::date($client->birth_date),
+                'archived' => $client->trashed(),
             ],
             'visits' => $visits->map(fn (Appointment $visit) => [
-                ...$this->rows->ficha($visit),
+                ...$this->rows->historyRow($visit),
                 'staff' => $visit->user->name,
                 'colour_formula' => $visit->colour_formula,
                 'notes' => $visit->notes,
@@ -81,38 +81,38 @@ class ClientesController extends Controller
                 ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])
                 ->where('starts_at', '>=', CarbonImmutable::now())
                 ->sortBy([['starts_at', 'asc'], ['id', 'asc']])
-                ->map(fn (Appointment $appointment) => $this->rows->ficha($appointment))
+                ->map(fn (Appointment $appointment) => $this->rows->historyRow($appointment))
                 ->values()->all(),
-            ...$this->figures->ficha($visits),
-            'files' => $this->files($cliente),
+            ...$this->figures->historyFigures($visits),
+            'files' => $this->files($client),
         ]);
     }
 
-    public function edit(Client $cliente): Response
+    public function edit(Client $client): Response
     {
-        return Inertia::render('clientes/form', [
+        return Inertia::render('clients/form', [
             'client' => [
-                ...$cliente->only(['id', 'name', 'phone', 'email', 'nif', 'notes']),
-                'birth_date' => $cliente->birth_date?->toDateString(),
+                ...$client->only(['id', 'name', 'phone', 'email', 'nif', 'notes']),
+                'birth_date' => $client->birth_date?->toDateString(),
             ],
         ]);
     }
 
-    public function update(ClientRequest $request, Client $cliente): RedirectResponse
+    public function update(ClientRequest $request, Client $client): RedirectResponse
     {
-        $cliente->update($request->clientAttributes());
+        $client->update($request->clientAttributes());
 
-        return to_route('clientes.index');
+        return to_route('clients.index');
     }
 
     /**
      * Archives the Client: it leaves the list, their history stays.
      */
-    public function destroy(Client $cliente): RedirectResponse
+    public function destroy(Client $client): RedirectResponse
     {
-        $cliente->delete();
+        $client->delete();
 
-        return to_route('clientes.index');
+        return to_route('clients.index');
     }
 
     /** @return list<array<string, mixed>> */

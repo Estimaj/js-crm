@@ -120,15 +120,15 @@ SH);
     public function test_each_screenshot_is_attached_to_the_comment_one_per_page_and_width(): void
     {
         $shots = $this->screenshots([
-            'clientes-index-desktop.png' => 10, 'clientes-index-phone.png' => 10,
+            'clients-index-desktop.png' => 10, 'clients-index-phone.png' => 10,
             'sign-in-desktop.png' => 10,
         ]);
 
         $p = $this->post($this->body('## Round 1: UI/UX'), ['REVIEW_SCREENSHOT_DIR' => $shots, 'REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env());
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertStringContainsString("--attach $shots/clientes-index-desktop.png", $this->calls());
-        $this->assertStringContainsString("--attach $shots/clientes-index-phone.png", $this->calls());
+        $this->assertStringContainsString("--attach $shots/clients-index-desktop.png", $this->calls());
+        $this->assertStringContainsString("--attach $shots/clients-index-phone.png", $this->calls());
         $this->assertStringNotContainsString('sign-in', $this->calls());
         $this->assertSame(1, substr_count($this->calls(), 'pr comment'));
         $this->assertStringNotContainsString('pr edit', $this->calls());
@@ -307,14 +307,14 @@ SH);
 
     public function test_the_route_table_is_written_to_the_state_folder_before_the_uiux_reviewer_starts(): void
     {
-        $this->fakePhp("echo '[{\"uri\":\"clientes\",\"name\":\"clientes.index\"}]'\n");
+        $this->fakePhp("echo '[{\"uri\":\"clients\",\"name\":\"clients.index\"}]'\n");
         file_put_contents($this->dir.'/claude', "#!/bin/sh\ncp \"\$(dirname \"\$REVIEW_URL_FILE\")/routes.json\" \"\$FAKE_DIR/seen-by-reviewer.json\"\n");
         $p = $this->snippet('run_reviewer 5 7 1 main UIUX');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertStringContainsString('route:list --json', (string) file_get_contents($this->dir.'/php-args'));
         $this->assertFileExists($this->dir.'/state/issue-5/round-1/routes.json');
-        $this->assertStringContainsString('clientes.index', (string) file_get_contents($this->dir.'/seen-by-reviewer.json'));
+        $this->assertStringContainsString('clients.index', (string) file_get_contents($this->dir.'/seen-by-reviewer.json'));
     }
 
     public function test_the_uiux_reviewer_does_not_start_when_the_route_table_cannot_be_written(): void

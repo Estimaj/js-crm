@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Clientes;
+namespace Tests\Feature\Clients;
 
 use App\Models\Client;
 use App\Models\Service;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class ClientesTest extends TestCase
+class ClientsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -22,6 +22,16 @@ class ClientesTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create();
+    }
+
+    public function test_old_portuguese_addresses_return_404_without_redirect(): void
+    {
+        $client = Client::factory()->create();
+
+        $this->actingAs($this->user)->get('/clientes')->assertNotFound();
+        $this->actingAs($this->user)->get("/clientes/{$client->id}")->assertNotFound();
+        $this->actingAs($this->user)->get("/clientes/{$client->id}/ficheiros/1")->assertNotFound();
+        $this->actingAs($this->user)->post("/clientes/{$client->id}/ficheiros")->assertNotFound();
     }
 
     /**
@@ -64,12 +74,12 @@ class ClientesTest extends TestCase
     {
         $client = Client::factory()->create();
 
-        $this->get('/clientes')->assertRedirect('/login');
-        $this->get('/clientes/create')->assertRedirect('/login');
-        $this->post('/clientes', $this->validInput())->assertRedirect('/login');
-        $this->get('/clientes/'.$client->id.'/edit')->assertRedirect('/login');
-        $this->put('/clientes/'.$client->id, $this->validInput())->assertRedirect('/login');
-        $this->delete('/clientes/'.$client->id)->assertRedirect('/login');
+        $this->get('/clients')->assertRedirect('/login');
+        $this->get('/clients/create')->assertRedirect('/login');
+        $this->post('/clients', $this->validInput())->assertRedirect('/login');
+        $this->get('/clients/'.$client->id.'/edit')->assertRedirect('/login');
+        $this->put('/clients/'.$client->id, $this->validInput())->assertRedirect('/login');
+        $this->delete('/clients/'.$client->id)->assertRedirect('/login');
     }
 
     public function test_the_list_shows_clients_by_name_without_archived_ones(): void
@@ -79,10 +89,10 @@ class ClientesTest extends TestCase
         Client::factory()->create(['name' => 'Arquivada'])->delete();
 
         $this->actingAs($this->user)
-            ->get('/clientes')
+            ->get('/clients')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('clientes/index')
+                ->component('clients/index')
                 ->has('clients.data', 2)
                 ->where('clients.data.0.name', 'Alfa')
                 ->where('clients.data.1.name', 'Zeta')
@@ -93,9 +103,9 @@ class ClientesTest extends TestCase
     public function test_a_staff_member_can_create_a_client(): void
     {
         $this->actingAs($this->user)
-            ->post('/clientes', $this->validInput())
+            ->post('/clients', $this->validInput())
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/clientes');
+            ->assertRedirect('/clients');
 
         $client = Client::query()->sole();
         $this->assertSame('Maria Silva', $client->name);
@@ -109,9 +119,9 @@ class ClientesTest extends TestCase
     public function test_a_client_needs_only_a_name(): void
     {
         $this->actingAs($this->user)
-            ->post('/clientes', ['name' => '  Ana  ', 'phone' => '', 'email' => '', 'nif' => '', 'birth_date' => '', 'notes' => ''])
+            ->post('/clients', ['name' => '  Ana  ', 'phone' => '', 'email' => '', 'nif' => '', 'birth_date' => '', 'notes' => ''])
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/clientes');
+            ->assertRedirect('/clients');
 
         $client = Client::query()->sole();
         $this->assertSame('Ana', $client->name);
@@ -124,8 +134,8 @@ class ClientesTest extends TestCase
 
     public function test_two_clients_may_share_a_name_and_a_phone(): void
     {
-        $this->actingAs($this->user)->post('/clientes', $this->validInput())->assertSessionHasNoErrors();
-        $this->actingAs($this->user)->post('/clientes', $this->validInput())->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/clients', $this->validInput())->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/clients', $this->validInput())->assertSessionHasNoErrors();
 
         $this->assertSame(2, Client::query()->count());
     }
@@ -133,27 +143,27 @@ class ClientesTest extends TestCase
     public function test_validation_rejects_bad_input(): void
     {
         $this->actingAs($this->user)
-            ->post('/clientes', $this->validInput(['name' => '']))
+            ->post('/clients', $this->validInput(['name' => '']))
             ->assertSessionHasErrors('name');
 
         $this->actingAs($this->user)
-            ->post('/clientes', $this->validInput(['email' => 'not-an-email']))
+            ->post('/clients', $this->validInput(['email' => 'not-an-email']))
             ->assertSessionHasErrors('email');
 
         $this->actingAs($this->user)
-            ->post('/clientes', $this->validInput(['nif' => '12345']))
+            ->post('/clients', $this->validInput(['nif' => '12345']))
             ->assertSessionHasErrors('nif');
 
         $this->actingAs($this->user)
-            ->post('/clientes', $this->validInput(['birth_date' => 'ontem']))
+            ->post('/clients', $this->validInput(['birth_date' => 'ontem']))
             ->assertSessionHasErrors('birth_date');
 
         $this->actingAs($this->user)
-            ->post('/clientes', $this->validInput(['birth_date' => now()->addDay()->toDateString()]))
+            ->post('/clients', $this->validInput(['birth_date' => now()->addDay()->toDateString()]))
             ->assertSessionHasErrors('birth_date');
 
         $this->actingAs($this->user)
-            ->post('/clientes', $this->validInput(['phone' => str_repeat('9', 31)]))
+            ->post('/clients', $this->validInput(['phone' => str_repeat('9', 31)]))
             ->assertSessionHasErrors('phone');
 
         $this->assertSame(0, Client::query()->count());
@@ -164,17 +174,17 @@ class ClientesTest extends TestCase
         $client = Client::factory()->create(['name' => 'Antes', 'birth_date' => '1980-01-02']);
 
         $this->actingAs($this->user)
-            ->get('/clientes/'.$client->id.'/edit')
+            ->get('/clients/'.$client->id.'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('clientes/form')
+                ->component('clients/form')
                 ->where('client.name', 'Antes')
                 ->where('client.birth_date', '1980-01-02'));
 
         $this->actingAs($this->user)
-            ->put('/clientes/'.$client->id, $this->validInput(['name' => 'Depois']))
+            ->put('/clients/'.$client->id, $this->validInput(['name' => 'Depois']))
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/clientes');
+            ->assertRedirect('/clients');
 
         $this->assertSame('Depois', $client->fresh()->name);
     }
@@ -184,7 +194,7 @@ class ClientesTest extends TestCase
         $client = Client::factory()->create(['name' => 'Antes']);
 
         $this->actingAs($this->user)
-            ->put('/clientes/'.$client->id, $this->validInput(['name' => '']))
+            ->put('/clients/'.$client->id, $this->validInput(['name' => '']))
             ->assertSessionHasErrors('name');
 
         $this->assertSame('Antes', $client->fresh()->name);
@@ -196,11 +206,11 @@ class ClientesTest extends TestCase
         $this->appointment($client, 'completed', '2026-11-01 10:00:00');
 
         $this->actingAs($this->user)
-            ->delete('/clientes/'.$client->id)
-            ->assertRedirect('/clientes');
+            ->delete('/clients/'.$client->id)
+            ->assertRedirect('/clients');
 
         $this->actingAs($this->user)
-            ->get('/clientes')
+            ->get('/clients')
             ->assertInertia(fn (Assert $page) => $page->has('clients.data', 0));
 
         $this->assertSoftDeleted($client);
@@ -212,8 +222,8 @@ class ClientesTest extends TestCase
         $client = Client::factory()->create();
         $client->delete();
 
-        $this->actingAs($this->user)->get('/clientes/'.$client->id.'/edit')->assertNotFound();
-        $this->actingAs($this->user)->put('/clientes/'.$client->id, $this->validInput())->assertNotFound();
+        $this->actingAs($this->user)->get('/clients/'.$client->id.'/edit')->assertNotFound();
+        $this->actingAs($this->user)->put('/clients/'.$client->id, $this->validInput())->assertNotFound();
     }
 
     public function test_search_matches_name_or_phone(): void
@@ -223,14 +233,14 @@ class ClientesTest extends TestCase
         Client::factory()->create(['name' => 'Rita', 'phone' => '933333333']);
 
         $this->actingAs($this->user)
-            ->get('/clientes?search=mari')
+            ->get('/clients?search=mari')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('search', 'mari')
                 ->has('clients.data', 1)
                 ->where('clients.data.0.name', 'Maria Silva'));
 
         $this->actingAs($this->user)
-            ->get('/clientes?search=2222')
+            ->get('/clients?search=2222')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('clients.data', 1)
                 ->where('clients.data.0.name', 'Joana'));
@@ -242,7 +252,7 @@ class ClientesTest extends TestCase
         Client::factory()->create(['name' => 'Outra']);
 
         $this->actingAs($this->user)
-            ->get('/clientes?search=%25')
+            ->get('/clients?search=%25')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('clients.data', 1)
                 ->where('clients.data.0.name', '100% Cliente'));
@@ -253,7 +263,7 @@ class ClientesTest extends TestCase
         Client::factory()->create(['name' => 'Maria'])->delete();
 
         $this->actingAs($this->user)
-            ->get('/clientes?search=maria')
+            ->get('/clients?search=maria')
             ->assertInertia(fn (Assert $page) => $page->has('clients.data', 0));
     }
 
@@ -272,7 +282,7 @@ class ClientesTest extends TestCase
         $this->appointment($onlyOpen, 'pending', '2026-03-01 09:00:00');
 
         $this->actingAs($this->user)
-            ->get('/clientes?sort=visit')
+            ->get('/clients?sort=visit')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('sort', 'visit')
                 ->where('clients.data.0.name', 'Recente')
@@ -292,7 +302,7 @@ class ClientesTest extends TestCase
         $this->appointment($client, 'completed', '2026-07-10 23:30:00');
 
         $this->actingAs($this->user)
-            ->get('/clientes')
+            ->get('/clients')
             ->assertInertia(fn (Assert $page) => $page->where('clients.data.0.last_visit', '10/07/2026'));
     }
 
@@ -302,13 +312,13 @@ class ClientesTest extends TestCase
         Client::factory()->create(['name' => 'Alfa']);
 
         $this->actingAs($this->user)
-            ->get('/clientes?sort=nonsense')
+            ->get('/clients?sort=nonsense')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('sort', 'name')
                 ->where('clients.data.0.name', 'Alfa'));
     }
 
-    public function test_visitas_counts_only_completed_appointments(): void
+    public function test_visits_counts_only_completed_appointments(): void
     {
         $client = Client::factory()->create();
         $this->appointment($client, 'completed', '2026-01-10 10:00:00');
@@ -318,7 +328,7 @@ class ClientesTest extends TestCase
         $this->appointment($client, 'no_show', '2026-01-14 10:00:00');
         $this->appointment($client, 'pending', '2026-01-15 10:00:00');
 
-        $this->actingAs($this->user)->get('/clientes')
+        $this->actingAs($this->user)->get('/clients')
             ->assertInertia(fn (Assert $page) => $page->where('clients.data.0.visits', 2));
     }
 
@@ -329,7 +339,7 @@ class ClientesTest extends TestCase
         }
         Client::factory()->create(['name' => 'Outra']);
 
-        $this->actingAs($this->user)->get('/clientes?search=maria&sort=visit&page=2')
+        $this->actingAs($this->user)->get('/clients?search=maria&sort=visit&page=2')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('clients.data', 2)
                 ->where('clients.total', 17)
@@ -347,7 +357,7 @@ class ClientesTest extends TestCase
         Client::factory()->create(['created_at' => '2026-11-20 08:00:00']);
         Client::factory()->create(['created_at' => '2026-11-21 08:00:00'])->delete();
 
-        $this->actingAs($this->user)->get('/clientes')
+        $this->actingAs($this->user)->get('/clients')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('summary.clients', 3)
                 ->where('summary.new_this_month', 2));
@@ -370,7 +380,7 @@ class ClientesTest extends TestCase
         // Not a Visit.
         $this->appointment(Client::factory()->create(), 'cancelled', '2026-11-03 10:00:00');
 
-        $this->actingAs($this->user)->get('/clientes')
+        $this->actingAs($this->user)->get('/clients')
             ->assertInertia(fn (Assert $page) => $page->where('summary.returning_share', 50));
 
         CarbonImmutable::setTestNow();
@@ -381,14 +391,14 @@ class ClientesTest extends TestCase
         CarbonImmutable::setTestNow('2026-11-23 12:00:00');
         $this->appointment(Client::factory()->create(), 'completed', '2026-01-01 10:00:00');
 
-        $this->actingAs($this->user)->get('/clientes')
+        $this->actingAs($this->user)->get('/clients')
             ->assertInertia(fn (Assert $page) => $page->where('summary.returning_share', null));
 
         CarbonImmutable::setTestNow();
     }
 
-    public function test_sidebar_links_to_clientes(): void
+    public function test_sidebar_links_to_clients(): void
     {
-        $this->assertStringContainsString("url: '/clientes'", file_get_contents(resource_path('js/components/app-sidebar.tsx')));
+        $this->assertStringContainsString("url: '/clients'", file_get_contents(resource_path('js/components/app-sidebar.tsx')));
     }
 }

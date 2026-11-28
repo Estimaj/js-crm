@@ -142,7 +142,7 @@ export default function Agenda({
 }) {
     const [slot, setSlot] = useState(readSlot);
     const [dialog, setDialog] = useState<Dialog>(
-        // Coming from a Ficha's or the Dashboard's "Nova marcação": booking is already open (for that Client, if any).
+        // Coming from a client history's or the Dashboard's "Nova marcação": booking is already open (for that Client, if any).
         book_client === null && !book_new
             ? null
             : { type: 'book', date: view === 'day' ? date : today, time: '09:00', clientId: book_client ?? undefined },

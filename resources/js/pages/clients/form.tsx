@@ -17,7 +17,7 @@ interface ClientValues {
     notes: string | null;
 }
 
-export default function ClientesForm({ client }: { client: ClientValues | null }) {
+export default function ClientsForm({ client }: { client: ClientValues | null }) {
     const { data, setData, post, put, errors, processing } = useForm({
         name: client?.name ?? '',
         phone: client?.phone ?? '',
@@ -29,17 +29,17 @@ export default function ClientesForm({ client }: { client: ClientValues | null }
 
     const title = client ? 'Editar cliente' : 'Novo cliente';
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Clientes', href: '/clientes' },
-        { title, href: client ? `/clientes/${client.id}/edit` : '/clientes/create' },
+        { title: 'Clientes', href: '/clients' },
+        { title, href: client ? `/clients/${client.id}/edit` : '/clients/create' },
     ];
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
         if (client) {
-            put(`/clientes/${client.id}`);
+            put(`/clients/${client.id}`);
         } else {
-            post('/clientes');
+            post('/clients');
         }
     };
 
@@ -87,7 +87,7 @@ export default function ClientesForm({ client }: { client: ClientValues | null }
                         <InputError message={errors.notes} />
                     </FormField>
 
-                    <FormActions processing={processing} cancelHref="/clientes" />
+                    <FormActions processing={processing} cancelHref="/clients" />
                 </form>
             </FormCard>
         </AppLayout>

@@ -101,12 +101,12 @@ final class ClientFiguresService
     }
 
     /**
-     * The totals on a Client's Ficha. Needs `service` and `payments` loaded.
+     * The totals on a Client's history. Needs `service` and `payments` loaded.
      *
      * @param  Collection<int, Appointment>  $visits
      * @return array<string, mixed>
      */
-    public function ficha(Collection $visits): array
+    public function historyFigures(Collection $visits): array
     {
         return [
             'value_by_service' => $visits->groupBy('service_id')

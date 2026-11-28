@@ -81,7 +81,7 @@ function Detail({ label, value }: { label: string; value: string | null }) {
     );
 }
 
-export default function ClientesShow({
+export default function ClientHistory({
     client,
     visits,
     upcoming,
@@ -103,8 +103,8 @@ export default function ClientesShow({
     files: ClientFileItem[];
 }) {
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Clientes', href: '/clientes' },
-        { title: client.name, href: `/clientes/${client.id}` },
+        { title: 'Clientes', href: '/clients' },
+        { title: client.name, href: `/clients/${client.id}` },
     ];
     const contact = [client.phone, client.email].filter(Boolean).join(' · ');
 
@@ -118,12 +118,12 @@ export default function ClientesShow({
                 subtitle={[contact, client.archived ? 'Cliente arquivado' : ''].filter(Boolean).join(' · ') || undefined}
             >
                 <Button asChild variant="outline">
-                    <Link href="/clientes">Voltar aos clientes</Link>
+                    <Link href="/clients">Voltar aos clientes</Link>
                 </Button>
                 {!client.archived && (
                     <>
                         <Button asChild variant="outline">
-                            <Link href={`/clientes/${client.id}/edit`}>Editar</Link>
+                            <Link href={`/clients/${client.id}/edit`}>Editar</Link>
                         </Button>
                         <Button asChild>
                             <Link href={`/agenda?client=${client.id}`}>Nova marcação</Link>
@@ -230,7 +230,7 @@ export default function ClientesShow({
 
 function ClientFiles({ clientId, files, readOnly }: { clientId: number; files: ClientFileItem[]; readOnly: boolean }) {
     const { data, setData, post, errors, processing, reset } = useForm<{ file: File | null }>({ file: null });
-    const base = `/clientes/${clientId}/ficheiros`;
+    const base = `/clients/${clientId}/files`;
 
     const upload: FormEventHandler = (e) => {
         e.preventDefault();

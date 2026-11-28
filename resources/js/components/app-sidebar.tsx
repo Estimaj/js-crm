@@ -26,7 +26,7 @@ const navGroups: NavGroup[] = [
         items: [
             { title: 'Painel', url: '/dashboard', icon: LayoutGrid },
             { title: 'Agenda', url: '/agenda', icon: CalendarDays },
-            { title: 'Clientes', url: '/clientes', icon: Users },
+            { title: 'Clientes', url: '/clients', icon: Users },
         ],
     },
     {

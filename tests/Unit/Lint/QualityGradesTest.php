@@ -81,7 +81,7 @@ final class QualityGradesTest extends TestCase
     public function test_a_domain_with_files_and_no_tests_is_c(): void
     {
         $doc = $this->generateDomains(
-            ['People' => ['files' => ['app/Models/Client.php'], 'tests' => ['tests/Feature/Clientes/**']]],
+            ['People' => ['files' => ['app/Models/Client.php'], 'tests' => ['tests/Feature/Clients/**']]],
             ['app/Models/Client.php'],
         );
 
@@ -91,8 +91,8 @@ final class QualityGradesTest extends TestCase
     public function test_a_domain_with_files_and_tests_is_a_when_the_backend_is_a(): void
     {
         $doc = $this->generateDomains(
-            ['People' => ['files' => ['app/Models/Client.php'], 'tests' => ['tests/Feature/Clientes/**']]],
-            ['app/Models/Client.php', 'tests/Feature/Clientes/ClientesTest.php'],
+            ['People' => ['files' => ['app/Models/Client.php'], 'tests' => ['tests/Feature/Clients/**']]],
+            ['app/Models/Client.php', 'tests/Feature/Clients/ClientsTest.php'],
         );
 
         $this->assertMatchesRegularExpression('/^\| People\s+\| A\s/m', $doc);
@@ -102,8 +102,8 @@ final class QualityGradesTest extends TestCase
     public function test_a_domain_with_files_and_tests_is_b_when_the_backend_is_not_a(): void
     {
         $doc = $this->generateDomains(
-            ['People' => ['files' => ['app/Models/Client.php'], 'tests' => ['tests/Feature/Clientes/**']]],
-            ['app/Models/Client.php', 'tests/Feature/Clientes/ClientesTest.php'],
+            ['People' => ['files' => ['app/Models/Client.php'], 'tests' => ['tests/Feature/Clients/**']]],
+            ['app/Models/Client.php', 'tests/Feature/Clients/ClientsTest.php'],
             60.0,
         );
 

@@ -9,7 +9,7 @@ import { type BreadcrumbItem, type Paginator } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Clientes', href: '/clientes' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Clientes', href: '/clients' }];
 
 interface ClientRow {
     id: number;
@@ -26,7 +26,7 @@ interface Summary {
     new_this_month: number;
 }
 
-export default function ClientesIndex({
+export default function ClientsIndex({
     clients,
     search,
     sort,
@@ -46,7 +46,7 @@ export default function ClientesIndex({
         if (nextSearch.trim() !== '') params.search = nextSearch;
         if (nextSort !== 'name') params.sort = nextSort;
 
-        router.get('/clientes', params, { preserveState: true, preserveScroll: true, replace: true });
+        router.get('/clients', params, { preserveState: true, preserveScroll: true, replace: true });
     };
 
     // Search as the user types; a new search goes back to the first page.
@@ -64,7 +64,7 @@ export default function ClientesIndex({
 
     const archive = (client: ClientRow) => {
         if (window.confirm(`Arquivar "${client.name}"? Deixa de aparecer na lista, mas o histórico é mantido.`)) {
-            router.delete(`/clientes/${client.id}`, { preserveScroll: true });
+            router.delete(`/clients/${client.id}`, { preserveScroll: true });
         }
     };
 
@@ -74,7 +74,7 @@ export default function ClientesIndex({
 
             <PageHeader label="Relação e fidelização" title="Clientes" subtitle="Conheça melhor quem confia no seu trabalho.">
                 <Button asChild>
-                    <Link href="/clientes/create">Novo cliente</Link>
+                    <Link href="/clients/create">Novo cliente</Link>
                 </Button>
             </PageHeader>
 
@@ -123,7 +123,7 @@ export default function ClientesIndex({
                             {clients.data.map((client) => (
                                 <tr key={client.id}>
                                     <td>
-                                        <Link href={`/clientes/${client.id}`} className="flex items-center gap-3">
+                                        <Link href={`/clients/${client.id}`} className="flex items-center gap-3">
                                             <span
                                                 aria-hidden
                                                 className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f4eee8] text-xs font-semibold text-[#7b5f46]"
@@ -142,10 +142,10 @@ export default function ClientesIndex({
                                     <td className="text-right">
                                         <RowMenu label={`Ações de ${client.name}`}>
                                             <DropdownMenuItem asChild>
-                                                <Link href={`/clientes/${client.id}`}>Ver ficha</Link>
+                                                <Link href={`/clients/${client.id}`}>Ver ficha</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem asChild>
-                                                <Link href={`/clientes/${client.id}/edit`}>Editar</Link>
+                                                <Link href={`/clients/${client.id}/edit`}>Editar</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem onSelect={() => archive(client)}>Arquivar</DropdownMenuItem>
                                         </RowMenu>

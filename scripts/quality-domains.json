@@ -4,7 +4,7 @@
             "app/Models/Client.php",
             "app/Models/ClientFile.php",
             "app/Models/User.php",
-            "app/Http/Controllers/ClientesController.php",
+            "app/Http/Controllers/ClientsController.php",
             "app/Http/Controllers/ClientFilesController.php",
             "app/Http/Controllers/Auth/**",
             "app/Http/Controllers/Settings/**",
@@ -13,7 +13,7 @@
             "app/Http/Requests/Settings/**",
             "app/Enums/ClientSort.php",
             "app/Services/Clients/**",
-            "resources/js/pages/clientes/**",
+            "resources/js/pages/clients/**",
             "resources/js/pages/auth/**",
             "resources/js/pages/settings/**",
             "database/migrations/*_create_users_table.php",
@@ -21,7 +21,7 @@
             "database/migrations/*_create_clients_table.php",
             "database/migrations/*_create_client_files_table.php"
         ],
-        "tests": ["tests/Feature/Clientes/**", "tests/Feature/Auth/**", "tests/Feature/Settings/**"]
+        "tests": ["tests/Feature/Clients/**", "tests/Feature/Auth/**", "tests/Feature/Settings/**"]
     },
     "Scheduling": {
         "files": [

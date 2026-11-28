@@ -35,6 +35,8 @@ Frontend, under `resources/js`: `pages` (one per Inertia route), `components`, `
 
 Service areas are the folders under `app/Services`: Agenda, Business, Clients, Dashboard, Payments, Services and Stock. Business holds the NEGÓCIO modules: Financeiro, Obrigações and Relatórios. The `ExpensesService` there records, edits, marks paid and deletes Expenses, and `ExpensesController` only calls it. The `ObligationsService` keeps the Obligation reminders, orders them and works out each one's tone from its status and due date (the one place the Dashboard reuses); `ObligationsController` only calls it. The `BalanceService` also builds the Relatórios report (paid Expenses grouped by kind, the confirmed Purchases' total and the partial flag); `RelatoriosController` only formats it with each line's share of faturação. Use the terms in [`GLOSSARY.md`](../GLOSSARY.md) for names inside them.
 
+The Clients area uses English names (ADR 0007). `ClientsController` serves the list and the create, edit and archive pages at `/clients`, and its `show` action renders the client history page, the React page `clients/history`, at `/clients/{client}`. `ClientFilesController` serves a client's files at `/clients/{client}/files`, under the route names `clients.files.store`, `clients.files.show` and `clients.files.destroy`. The history figures come from `ClientFiguresService::historyFigures()` and each history row from `AppointmentRowService::historyRow()`. The old Portuguese addresses do not redirect. Its tests live in `tests/Feature/Clients`, with the history tests in `ClientHistoryTest`.
+
 ## Dependency direction
 
 Dependencies point down this list. A layer may import the layers below it and never the ones above.
