@@ -5,12 +5,12 @@ import { Link } from '@inertiajs/react';
 
 const sidebarNavItems: NavItem[] = [
     {
-        title: 'Profile',
+        title: 'Perfil',
         url: '/settings/profile',
         icon: null,
     },
     {
-        title: 'Password',
+        title: 'Palavra-passe',
         url: '/settings/password',
         icon: null,
     },
@@ -21,7 +21,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
     return (
         <>
-            <PageHeader label="Account" title="Settings" subtitle="Manage your profile and account settings" />
+            <PageHeader label="Conta" title="Definições" subtitle="Gira o seu perfil e as definições da conta" />
 
             <nav className="border-border mb-5 flex gap-5 border-b">
                 {sidebarNavItems.map((item) => (

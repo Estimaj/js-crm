@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
-        title: 'Password settings',
+        title: 'Definições da palavra-passe',
         href: '/settings/password',
     },
 ];
@@ -49,14 +49,17 @@ export default function Password() {
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Password settings" />
+            <Head title="Definições da palavra-passe" />
 
             <SettingsLayout>
                 <FormCard className="space-y-5">
-                    <HeadingSmall title="Update password" description="Ensure your account is using a long, random password to stay secure" />
+                    <HeadingSmall
+                        title="Atualizar palavra-passe"
+                        description="Use uma palavra-passe longa e aleatória para manter a sua conta segura"
+                    />
 
                     <form onSubmit={updatePassword} className="space-y-5">
-                        <FormField label="Current password" htmlFor="current_password">
+                        <FormField label="Palavra-passe atual" htmlFor="current_password">
                             <Input
                                 id="current_password"
                                 ref={currentPasswordInput}
@@ -64,12 +67,12 @@ export default function Password() {
                                 onChange={(e) => setData('current_password', e.target.value)}
                                 type="password"
                                 autoComplete="current-password"
-                                placeholder="Current password"
+                                placeholder="Palavra-passe atual"
                             />
                             <InputError message={errors.current_password} />
                         </FormField>
 
-                        <FormField label="New password" htmlFor="password">
+                        <FormField label="Nova palavra-passe" htmlFor="password">
                             <Input
                                 id="password"
                                 ref={passwordInput}
@@ -77,24 +80,24 @@ export default function Password() {
                                 onChange={(e) => setData('password', e.target.value)}
                                 type="password"
                                 autoComplete="new-password"
-                                placeholder="New password"
+                                placeholder="Nova palavra-passe"
                             />
                             <InputError message={errors.password} />
                         </FormField>
 
-                        <FormField label="Confirm password" htmlFor="password_confirmation">
+                        <FormField label="Confirmar palavra-passe" htmlFor="password_confirmation">
                             <Input
                                 id="password_confirmation"
                                 value={data.password_confirmation}
                                 onChange={(e) => setData('password_confirmation', e.target.value)}
                                 type="password"
                                 autoComplete="new-password"
-                                placeholder="Confirm password"
+                                placeholder="Confirmar palavra-passe"
                             />
                             <InputError message={errors.password_confirmation} />
                         </FormField>
 
-                        <FormActions submitLabel="Save password" processing={processing}>
+                        <FormActions submitLabel="Guardar palavra-passe" processing={processing}>
                             <Transition
                                 show={recentlySuccessful}
                                 enter="transition ease-in-out"
@@ -102,7 +105,7 @@ export default function Password() {
                                 leave="transition ease-in-out"
                                 leaveTo="opacity-0"
                             >
-                                <p className="text-muted-foreground text-sm">Saved</p>
+                                <p className="text-muted-foreground text-sm">Guardado</p>
                             </Transition>
                         </FormActions>
                     </form>
