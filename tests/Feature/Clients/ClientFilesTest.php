@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Clientes;
+namespace Tests\Feature\Clients;
 
 use App\Models\Client;
 use App\Models\ClientFile;
@@ -31,7 +31,7 @@ class ClientFilesTest extends TestCase
     private function upload(?UploadedFile $file = null, ?User $by = null, ?Client $client = null)
     {
         return $this->actingAs($by ?? $this->user)->post(
-            '/clientes/'.($client ?? $this->client)->id.'/ficheiros',
+            '/clients/'.($client ?? $this->client)->id.'/files',
             ['file' => $file ?? UploadedFile::fake()->create('consent.pdf', 120, 'application/pdf')],
         );
     }
@@ -60,7 +60,7 @@ class ClientFilesTest extends TestCase
     public function test_upload_requires_a_file_within_the_size_limit(): void
     {
         $this->upload(UploadedFile::fake()->create('big.pdf', 10 * 1024 + 1, 'application/pdf'))->assertSessionHasErrors('file');
-        $this->actingAs($this->user)->post('/clientes/'.$this->client->id.'/ficheiros', [])->assertSessionHasErrors('file');
+        $this->actingAs($this->user)->post('/clients/'.$this->client->id.'/files', [])->assertSessionHasErrors('file');
 
         $this->assertSame(0, ClientFile::query()->count());
     }
@@ -70,15 +70,15 @@ class ClientFilesTest extends TestCase
         $this->upload(UploadedFile::fake()->create('shell.php', 1, 'application/x-php'))->assertSessionHasErrors('file');
     }
 
-    public function test_ficha_receives_the_clients_files_and_the_edit_page_does_not(): void
+    public function test_history_receives_the_clients_files_and_the_edit_page_does_not(): void
     {
         $file = ClientFile::factory()->create(['client_id' => $this->client->id, 'uploaded_by' => $this->user->id]);
         ClientFile::factory()->create();
 
-        $this->actingAs($this->user)->get('/clientes/'.$this->client->id.'/edit')
+        $this->actingAs($this->user)->get('/clients/'.$this->client->id.'/edit')
             ->assertInertia(fn (Assert $page) => $page->missing('files'));
 
-        $this->actingAs($this->user)->get('/clientes/'.$this->client->id)
+        $this->actingAs($this->user)->get('/clients/'.$this->client->id)
             ->assertInertia(fn (Assert $page) => $page
                 ->has('files', 1)
                 ->where('files.0.id', $file->id)
@@ -91,7 +91,7 @@ class ClientFilesTest extends TestCase
         $this->upload(UploadedFile::fake()->createWithContent('consent.txt', 'hello'));
         $file = ClientFile::query()->sole();
 
-        $response = $this->actingAs($this->user)->get('/clientes/'.$this->client->id.'/ficheiros/'.$file->id);
+        $response = $this->actingAs($this->user)->get('/clients/'.$this->client->id.'/files/'.$file->id);
 
         $response->assertOk();
         $this->assertSame('hello', $response->streamedContent());
@@ -103,9 +103,9 @@ class ClientFilesTest extends TestCase
     {
         $file = ClientFile::factory()->create(['client_id' => $this->client->id]);
 
-        $this->get('/clientes/'.$this->client->id.'/ficheiros/'.$file->id)->assertRedirect('/login');
-        $this->post('/clientes/'.$this->client->id.'/ficheiros', ['file' => UploadedFile::fake()->create('a.pdf', 1)])->assertRedirect('/login');
-        $this->delete('/clientes/'.$this->client->id.'/ficheiros/'.$file->id)->assertRedirect('/login');
+        $this->get('/clients/'.$this->client->id.'/files/'.$file->id)->assertRedirect('/login');
+        $this->post('/clients/'.$this->client->id.'/files', ['file' => UploadedFile::fake()->create('a.pdf', 1)])->assertRedirect('/login');
+        $this->delete('/clients/'.$this->client->id.'/files/'.$file->id)->assertRedirect('/login');
         $this->assertNull($file->fresh()->deleted_at);
         $this->assertSame(1, ClientFile::query()->count());
     }
@@ -125,8 +125,8 @@ class ClientFilesTest extends TestCase
         $file = ClientFile::factory()->create(['client_id' => $this->client->id]);
         $other = Client::factory()->create();
 
-        $this->actingAs($this->user)->get('/clientes/'.$other->id.'/ficheiros/'.$file->id)->assertNotFound();
-        $this->actingAs($this->user)->delete('/clientes/'.$other->id.'/ficheiros/'.$file->id)->assertNotFound();
+        $this->actingAs($this->user)->get('/clients/'.$other->id.'/files/'.$file->id)->assertNotFound();
+        $this->actingAs($this->user)->delete('/clients/'.$other->id.'/files/'.$file->id)->assertNotFound();
         $this->assertNull($file->fresh()->deleted_at);
     }
 
@@ -136,8 +136,8 @@ class ClientFilesTest extends TestCase
         $file = ClientFile::query()->sole();
         $other = User::factory()->create();
 
-        $this->actingAs($other)->get('/clientes/'.$this->client->id.'/ficheiros/'.$file->id)->assertOk();
-        $this->actingAs($other)->delete('/clientes/'.$this->client->id.'/ficheiros/'.$file->id)->assertRedirect();
+        $this->actingAs($other)->get('/clients/'.$this->client->id.'/files/'.$file->id)->assertOk();
+        $this->actingAs($other)->delete('/clients/'.$this->client->id.'/files/'.$file->id)->assertRedirect();
         $this->assertSoftDeleted($file);
     }
 
@@ -146,12 +146,12 @@ class ClientFilesTest extends TestCase
         $this->upload();
         $file = ClientFile::query()->sole();
 
-        $this->actingAs($this->user)->delete('/clientes/'.$this->client->id.'/ficheiros/'.$file->id)->assertRedirect();
+        $this->actingAs($this->user)->delete('/clients/'.$this->client->id.'/files/'.$file->id)->assertRedirect();
 
         $this->assertSoftDeleted($file);
         Storage::disk('local')->assertMissing($file->storage_path);
-        $this->actingAs($this->user)->get('/clientes/'.$this->client->id.'/ficheiros/'.$file->id)->assertNotFound();
-        $this->actingAs($this->user)->get('/clientes/'.$this->client->id)
+        $this->actingAs($this->user)->get('/clients/'.$this->client->id.'/files/'.$file->id)->assertNotFound();
+        $this->actingAs($this->user)->get('/clients/'.$this->client->id)
             ->assertInertia(fn (Assert $page) => $page->has('files', 0));
     }
 }

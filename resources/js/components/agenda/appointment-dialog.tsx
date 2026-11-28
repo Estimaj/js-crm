@@ -311,7 +311,7 @@ export default function AppointmentDialog({
             start={
                 appointment ? (
                     <Button asChild variant="ghost">
-                        <Link href={`/clientes/${appointment.client_id}`}>Abrir ficha →</Link>
+                        <Link href={`/clients/${appointment.client_id}`}>Abrir ficha →</Link>
                     </Button>
                 ) : (
                     <Button type="button" variant="outline" disabled={processing} onClick={submit(true)}>

@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Clientes;
+namespace Tests\Feature\Clients;
 
 use App\Models\Appointment;
 use App\Models\Client;
@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class FichaTest extends TestCase
+class ClientHistoryTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -51,9 +51,9 @@ class FichaTest extends TestCase
         ]);
     }
 
-    private function ficha(?Client $client = null)
+    private function history(?Client $client = null)
     {
-        return $this->actingAs($this->user)->get('/clientes/'.($client ?? $this->client)->id);
+        return $this->actingAs($this->user)->get('/clients/'.($client ?? $this->client)->id);
     }
 
     private function euro(string $amount): string
@@ -63,8 +63,8 @@ class FichaTest extends TestCase
 
     public function test_shows_details_notes_and_client_colour_formula(): void
     {
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
-            ->component('clientes/show')
+        $this->history()->assertInertia(fn (Assert $page) => $page
+            ->component('clients/history')
             ->where('client.name', 'Rita')
             ->where('client.notes', 'Alergia a amoníaco')
             ->where('client.colour_formula', '6.3 + 20vol'));
@@ -72,7 +72,7 @@ class FichaTest extends TestCase
 
     public function test_requires_login(): void
     {
-        $this->get('/clientes/'.$this->client->id)->assertRedirect('/login');
+        $this->get('/clients/'.$this->client->id)->assertRedirect('/login');
     }
 
     public function test_lists_visits_newest_first_with_service_staff_formula_and_notes(): void
@@ -83,7 +83,7 @@ class FichaTest extends TestCase
         $this->appointment('pending', '2026-11-05 10:00:00');
         $this->appointment('completed', '2026-11-11 10:00:00', [], Client::factory()->create());
 
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
+        $this->history()->assertInertia(fn (Assert $page) => $page
             ->has('visits', 2)
             ->where('visits.0.date', '10/11/2026')
             ->where('visits.0.service', 'Coloração')
@@ -104,7 +104,7 @@ class FichaTest extends TestCase
         // A future Appointment that is Completed is a Visit, not upcoming.
         $this->appointment('completed', '2026-12-20 10:00:00');
 
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
+        $this->history()->assertInertia(fn (Assert $page) => $page
             ->has('upcoming', 2)
             ->where('upcoming.0.date', '25/11/2026')
             ->where('upcoming.0.status', 'pending')
@@ -120,7 +120,7 @@ class FichaTest extends TestCase
         $this->appointment('completed', '2026-11-01 10:00:00', ['service_id' => $colour->id, 'price' => 60_000]);
         $this->appointment('cancelled', '2026-11-02 10:00:00', ['service_id' => $cut->id, 'price' => 99_000]);
 
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
+        $this->history()->assertInertia(fn (Assert $page) => $page
             ->has('value_by_service', 2)
             ->where('value_by_service.0.service', 'Coloração')
             ->where('value_by_service.0.visits', 1)
@@ -138,7 +138,7 @@ class FichaTest extends TestCase
         $this->appointment('cancelled', '2026-10-03 10:00:00', ['price' => 90_000]);
         $this->appointment('no_show', '2026-10-04 10:00:00', ['price' => 90_000]);
 
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
+        $this->history()->assertInertia(fn (Assert $page) => $page
             ->where('visit_count', 2)
             ->where('average_label', $this->euro('22,50')));
     }
@@ -147,7 +147,7 @@ class FichaTest extends TestCase
     {
         $this->appointment('pending', '2026-12-01 10:00:00');
 
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
+        $this->history()->assertInertia(fn (Assert $page) => $page
             ->where('visit_count', 0)
             ->where('average_label', null));
     }
@@ -163,7 +163,7 @@ class FichaTest extends TestCase
         // Not a Visit yet: owes nothing.
         $this->appointment('confirmed', '2026-12-01 10:00:00', ['price' => 40_000]);
 
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
+        $this->history()->assertInertia(fn (Assert $page) => $page
             ->where('outstanding_label', $this->euro('25,00'))
             ->where('visits.0.outstanding_label', $this->euro('20,00'))
             ->where('visits.0.owes', true)
@@ -177,16 +177,16 @@ class FichaTest extends TestCase
         ClientFile::factory()->create(['client_id' => $this->client->id, 'uploaded_by' => $this->user->id, 'original_name' => 'consent.pdf']);
         ClientFile::factory()->create();
 
-        $this->ficha()->assertInertia(fn (Assert $page) => $page
+        $this->history()->assertInertia(fn (Assert $page) => $page
             ->has('files', 1)
             ->where('files.0.name', 'consent.pdf'));
     }
 
-    public function test_archived_clients_ficha_still_opens(): void
+    public function test_archived_clients_history_still_opens(): void
     {
         $this->client->delete();
 
-        $this->ficha()->assertOk();
+        $this->history()->assertOk();
     }
 
     public function test_agenda_opens_booking_for_the_client_in_the_url(): void

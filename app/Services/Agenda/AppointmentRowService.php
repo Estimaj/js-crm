@@ -9,7 +9,7 @@ use App\Support\Format;
 
 /**
  * The one place an Appointment becomes a row for a page. The Agenda, the
- * Dashboard's Today list and the Client's Ficha each add what they show.
+ * Dashboard's Today list and the Client's history each add what they show.
  */
 final class AppointmentRowService
 {
@@ -64,7 +64,7 @@ final class AppointmentRowService
     }
 
     /** @return array<string, mixed> */
-    public function ficha(Appointment $appointment): array
+    public function historyRow(Appointment $appointment): array
     {
         return [
             'id' => $appointment->id,

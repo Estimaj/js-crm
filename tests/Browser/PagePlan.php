@@ -8,7 +8,7 @@ use InvalidArgumentException;
  * The plan of pages the browser test screenshots, read from plan.json in the
  * runner's state folder:
  *
- *   {"pages": [{"page": "clientes/show", "path": "/clientes/1"}]}
+ *   {"pages": [{"page": "clients/show", "path": "/clients/1"}]}
  *
  * "page" labels the images; "path" is the URL path to visit.
  */
@@ -83,7 +83,7 @@ final class PagePlan
     }
 
     /**
-     * The image name for a page at a width, for example clientes-show-desktop.
+     * The image name for a page at a width, for example clients-show-desktop.
      */
     public static function imageName(string $page, string $width): string
     {

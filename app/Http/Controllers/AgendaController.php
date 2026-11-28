@@ -71,7 +71,7 @@ class AgendaController extends Controller
             'time_blocks' => $this->timeBlocks($request->user()->id, $first, $dayCount),
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
             'services' => $this->services(),
-            // The Ficha's "Nova marcação" opens booking for this Client.
+            // The history's "Nova marcação" opens booking for this Client.
             'book_client' => Client::query()->whereKey($request->integer('client'))->value('id'),
             // The Dashboard's "Nova marcação" (`?nova=1`) opens booking with no Client chosen.
             'book_new' => $request->boolean('nova'),
