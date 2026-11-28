@@ -5,14 +5,18 @@ namespace Tests\Feature\Database;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\PurchaseLine;
 use App\Models\Service;
 use App\Models\ServiceProduct;
+use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\TestingLoginSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -100,6 +104,13 @@ class DemoSeederTest extends TestCase
         (new DemoSeeder)->run();
         $first = Client::orderBy('id')->pluck('name')->all();
 
+        StockMovement::query()->delete();
+        PurchaseLine::query()->delete();
+        Purchase::query()->forceDelete();
+        ServiceProduct::query()->delete();
+        Service::query()->forceDelete();
+        Product::query()->forceDelete();
+        Supplier::query()->forceDelete();
         ClientFile::query()->forceDelete();
         Client::query()->forceDelete();
         (new DemoSeeder)->run();
@@ -144,7 +155,7 @@ class DemoSeederTest extends TestCase
             ->assertHeader('Content-Type', 'application/pdf');
     }
 
-    public function test_it_creates_eighteen_products_with_a_cost_and_no_stock()
+    public function test_it_creates_eighteen_products_with_a_cost()
     {
         (new DemoSeeder)->run();
 
@@ -155,7 +166,6 @@ class DemoSeederTest extends TestCase
         foreach ($products as $product) {
             $this->assertGreaterThan(0, $product->total_cost);
             $this->assertGreaterThan(0, $product->content_quantity);
-            $this->assertSame(0, (int) $product->stock);
         }
     }
 
@@ -197,6 +207,69 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame(18, Service::count());
         $this->assertSame($products, ServiceProduct::count());
+    }
+
+    public function test_it_creates_nine_purchases_confirmed_before_the_cutoff()
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        $purchases = Purchase::with('lines')->get();
+        $this->assertCount(9, $purchases);
+
+        foreach ($purchases as $purchase) {
+            $this->assertSame('2026-11', $purchase->purchase_date->format('Y-m'));
+            $this->assertNotEmpty($purchase->lines);
+            $this->assertSame(
+                $purchase->purchase_date->toDateString() < '2026-11-18',
+                $purchase->isConfirmed(),
+            );
+        }
+
+        $this->assertTrue($purchases->contains(fn (Purchase $p) => $p->isConfirmed()));
+        $this->assertTrue($purchases->contains(fn (Purchase $p) => ! $p->isConfirmed()));
+    }
+
+    public function test_only_confirmed_purchases_add_stock_and_it_matches_the_ledger()
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        $lines = Purchase::confirmed()->with('lines')->get()->flatMap->lines;
+        $this->assertGreaterThan(0, $lines->count());
+        $this->assertSame($lines->count(), StockMovement::count());
+        $this->assertSame((int) $lines->sum('units_received'), (int) StockMovement::sum('quantity'));
+
+        foreach (Product::withStock()->get() as $product) {
+            $this->assertSame(
+                (int) StockMovement::where('product_id', $product->id)->sum('quantity'),
+                (int) $product->stock,
+            );
+        }
+    }
+
+    public function test_the_early_purchases_stock_every_product_for_the_visits()
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        foreach (Product::withStock()->get() as $product) {
+            $this->assertGreaterThanOrEqual(10 * $product->content_quantity, (int) $product->stock);
+        }
+    }
+
+    public function test_the_stocking_purchases_are_confirmed_even_early_in_the_month()
+    {
+        Carbon::setTestNow('2026-11-04 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        foreach (Product::withStock()->get() as $product) {
+            $this->assertGreaterThanOrEqual(10 * $product->content_quantity, (int) $product->stock);
+        }
     }
 
     public function test_the_default_seeder_creates_only_the_login()
