@@ -79,6 +79,17 @@ final class DashboardService
             ->values();
     }
 
+    /** How many of the Staff member's Appointments of today are still Pending. */
+    public function todayPending(User $user): int
+    {
+        return Appointment::query()
+            ->where('user_id', $user->id)
+            ->where('starts_at', '>=', $this->today)
+            ->where('starts_at', '<', $this->tomorrow)
+            ->where('status', AppointmentStatus::Pending->value)
+            ->count();
+    }
+
     /** @return array{today: string, today_change: ?int, month: string, month_change: ?int} */
     public function revenue(): array
     {
