@@ -14,7 +14,7 @@ const FIRST_HOUR = 5;
 const LAST_HOUR = 24;
 const PX_PER_MINUTE = 1.2;
 const SLOT_SIZES = [15, 30, 60];
-const SLOT_KEY = 'agenda.slot-minutes';
+const SLOT_KEY = 'appointments.slot-minutes';
 
 const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
 
