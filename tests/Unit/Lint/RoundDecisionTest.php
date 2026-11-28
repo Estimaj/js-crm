@@ -58,6 +58,13 @@ SH);
 #!/bin/bash
 prompt="$2"
 echo "claude $(pwd) :: $prompt" >> "$FAKE_DIR/claude-calls"
+case "$prompt" in
+  /mattpocock-skills:implement*)
+    # A real implement attempt commits its work. The script stops when there is no commit to open a PR for.
+    echo "$RANDOM" > "work-$RANDOM.txt"
+    git add -A && git commit -q -m "implement"
+    ;;
+esac
 if [ -n "${REVIEW_URL_FILE:-}" ]; then
   body="${REVIEW_URL_FILE%-url}.md"
   key=$(basename "$REVIEW_URL_FILE" -comment-url)
