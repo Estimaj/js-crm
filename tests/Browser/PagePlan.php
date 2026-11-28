@@ -8,7 +8,7 @@ use InvalidArgumentException;
  * The plan of pages the browser test screenshots, read from plan.json in the
  * runner's state folder:
  *
- *   {"pages": [{"page": "clients/show", "path": "/clients/1"}]}
+ *   {"pages": [{"page": "clients/history", "path": "/clients/1"}]}
  *
  * "page" labels the images; "path" is the URL path to visit.
  */

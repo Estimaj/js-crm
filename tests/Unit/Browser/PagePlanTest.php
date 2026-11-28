@@ -30,21 +30,21 @@ class PagePlanTest extends TestCase
     public function test_it_reads_the_pages_of_a_plan(): void
     {
         file_put_contents($this->dir.'/plan.json', json_encode(['pages' => [
-            ['page' => 'clients/show', 'path' => '/clients/1'],
+            ['page' => 'clients/history', 'path' => '/clients/1'],
             ['page' => 'dashboard', 'path' => '/dashboard'],
         ]]));
 
         $plan = PagePlan::fromFile($this->dir.'/plan.json');
 
         $this->assertSame([
-            ['page' => 'clients/show', 'path' => '/clients/1'],
+            ['page' => 'clients/history', 'path' => '/clients/1'],
             ['page' => 'dashboard', 'path' => '/dashboard'],
         ], $plan->pages());
     }
 
     public function test_it_names_each_image_by_page_and_width(): void
     {
-        $this->assertSame('clients-show-desktop', PagePlan::imageName('clients/show', 'desktop'));
+        $this->assertSame('clients-history-desktop', PagePlan::imageName('clients/history', 'desktop'));
         $this->assertSame('dashboard-phone', PagePlan::imageName('dashboard', 'phone'));
     }
 

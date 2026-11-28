@@ -24,6 +24,16 @@ class ClientsTest extends TestCase
         $this->user = User::factory()->create();
     }
 
+    public function test_old_portuguese_addresses_return_404_without_redirect(): void
+    {
+        $client = Client::factory()->create();
+
+        $this->actingAs($this->user)->get('/clientes')->assertNotFound();
+        $this->actingAs($this->user)->get("/clientes/{$client->id}")->assertNotFound();
+        $this->actingAs($this->user)->get("/clientes/{$client->id}/ficheiros/1")->assertNotFound();
+        $this->actingAs($this->user)->post("/clientes/{$client->id}/ficheiros")->assertNotFound();
+    }
+
     /**
      * @param  array<string, string>  $overrides
      * @return array<string, string>
