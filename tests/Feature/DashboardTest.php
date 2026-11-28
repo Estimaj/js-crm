@@ -327,6 +327,7 @@ class DashboardTest extends TestCase
 
         $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
             ->where('today_pending', $expected)
+            ->where('pendingCount', $expected)
             ->has('today', count(array_filter($appointments, fn (array $a) => ! in_array($a[0], ['cancelled', 'no_show'], true))))
         );
     }
