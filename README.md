@@ -139,6 +139,8 @@ Each skill that writes to GitHub runs only after the gate before it. A stacked r
 
 Before a run starts, Claude checks that no run is already active, runs `--dry-run`, shows you the queue and each pull request's base, and asks whether to start. It starts only after you say yes.
 
+From Claude, `/runner-start` does those steps for a spec (`spec N`), a ticket (`issue N`) or a list of tickets, and `/runner-status` reports progress, including what is running now and what has failed.
+
 - **Queue.** The open issues labelled `ready-for-agent` that have a `## Parent` heading, lowest number first. An issue waits until every open blocker is in the stack. A spec has no `## Parent` heading, so the script never picks one.
 - **State.** The script keeps its record of stacked issues in `../<repo>-implement-stack/`, outside the repo. Run it from the same checkout each time, so it resumes where it stopped.
 - **Run.** Once started, the run is unattended. For each ticket it implements, runs the review, waits for CI, and feeds failures back, up to `--max-rounds` attempts. It builds in a separate worktree, so your main checkout is not touched. A ticket that still fails stops the run. Fix it, then run the script again.
