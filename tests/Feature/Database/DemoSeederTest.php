@@ -5,6 +5,7 @@ namespace Tests\Feature\Database;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
+use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -376,6 +377,41 @@ class DemoSeederTest extends TestCase
         $this->assertEqualsCanonicalizing(
             ['bank_transfer', 'card', 'cash'],
             Payment::pluck('method')->unique()->values()->all(),
+        );
+    }
+
+    public function test_it_creates_nine_expenses_paid_before_the_cutoff_and_pending_from_it_on()
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        $expenses = Expense::all();
+        $this->assertCount(9, $expenses);
+        $this->assertEqualsCanonicalizing(
+            ['fixed', 'other', 'variable'],
+            $expenses->map(fn ($e) => $e->kind->value)->unique()->values()->all(),
+        );
+
+        $calendar = CalendarRules::runningOn();
+
+        foreach ($expenses as $expense) {
+            $this->assertSame('2026-11', $expense->date->format('Y-m'));
+            $this->assertContains($expense->vat_rate, [23, 0]);
+            $this->assertGreaterThan(0, $expense->amount);
+
+            if ($calendar->isBeforeCutoff($expense->date)) {
+                $this->assertSame('paid', $expense->status->value);
+                $this->assertSame($expense->date->toDateString(), $expense->paid_at->toDateString());
+            } else {
+                $this->assertSame('pending', $expense->status->value);
+                $this->assertNull($expense->paid_at);
+            }
+        }
+
+        $this->assertEqualsCanonicalizing(
+            ['paid', 'pending'],
+            $expenses->map(fn ($e) => $e->status->value)->unique()->values()->all(),
         );
     }
 
