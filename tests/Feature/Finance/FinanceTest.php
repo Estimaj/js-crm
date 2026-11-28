@@ -30,13 +30,11 @@ class FinanceTest extends TestCase
         $this->get('/finance')->assertRedirect('/login');
     }
 
-    public function test_the_old_portuguese_addresses_no_longer_exist(): void
+    public function test_the_old_portuguese_address_no_longer_exists(): void
     {
         $this->actingAs(User::factory()->create());
 
         $this->get('/financeiro')->assertNotFound();
-        $this->get('/obrigacoes')->assertNotFound();
-        $this->get('/relatorios')->assertNotFound();
     }
 
     public function test_finance_defaults_to_the_current_month_and_carries_the_card_figures(): void

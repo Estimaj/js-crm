@@ -42,6 +42,13 @@ class ReportsTest extends TestCase
         $this->get('/reports')->assertRedirect('/login');
     }
 
+    public function test_the_old_portuguese_address_no_longer_exists(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/relatorios')->assertNotFound();
+    }
+
     public function test_reports_defaults_to_the_current_month_and_marks_it_partial(): void
     {
         $this->actingAs(User::factory()->create());

@@ -24,6 +24,13 @@ class ObligationsTest extends TestCase
         $this->get('/obligations')->assertRedirect('/login');
     }
 
+    public function test_the_old_portuguese_address_no_longer_exists(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/obrigacoes')->assertNotFound();
+    }
+
     public function test_to_do_obligations_come_first_by_due_date_then_done_ones(): void
     {
         $this->actingAs(User::factory()->create());
