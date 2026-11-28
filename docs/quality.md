@@ -37,6 +37,6 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 | Stock      | A           | 38 files, 5 tests |
 | Payments   | A           | 6 files, 2 tests |
 | Costs      | A           | 6 files, 1 tests |
-| Expenses   | A           | 17 files, 7 tests |
+| Expenses   | A           | 17 files, 8 tests |
 | Results    | A           | 7 files, 3 tests |
 <!-- quality:domains:end -->
