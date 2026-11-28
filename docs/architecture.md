@@ -56,7 +56,7 @@ Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). S
 
 ## How a request flows
 
-Route, middleware, controller, form request, service, then an Inertia response that renders a React page. A write may end in a redirect back to the page instead.
+Route, middleware, controller, form request, service, then an Inertia response that renders a React page. A write may end in a redirect back to the page instead. The root `/` is the one exception: its closure in `routes/web.php` has no controller or page. It sends signed-in users to the dashboard and everyone else to the login page.
 
 ## Dependency choices
 

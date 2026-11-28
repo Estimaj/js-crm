@@ -18,11 +18,10 @@ use App\Http\Controllers\ServicosController;
 use App\Http\Controllers\StockMovementsController;
 use App\Http\Controllers\TimeBlocksController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('welcome');
-})->name('home');
+Route::get('/', fn () => auth()->check()
+    ? to_route('dashboard')
+    : to_route('login'))->name('home');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
