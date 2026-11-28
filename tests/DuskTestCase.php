@@ -10,9 +10,12 @@ use Laravel\Dusk\Browser;
 use Laravel\Dusk\TestCase as BaseTestCase;
 use PHPUnit\Framework\Attributes\BeforeClass;
 use Tests\Browser\BrowserEnvironment;
+use Tests\Browser\CreatesAppointments;
 
 abstract class DuskTestCase extends BaseTestCase
 {
+    use CreatesAppointments;
+
     /**
      * Prepare for Dusk test execution.
      */
@@ -63,6 +66,16 @@ abstract class DuskTestCase extends BaseTestCase
                 mkdir($path, 0755, true);
             }
         }
+    }
+
+    /**
+     * Remove the Appointments the test created while the app is still running.
+     */
+    protected function tearDown(): void
+    {
+        $this->deleteCreatedAppointments();
+
+        parent::tearDown();
     }
 
     /**

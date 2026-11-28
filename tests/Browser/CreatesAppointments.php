@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Browser;
+
+use App\Enums\AppointmentStatus;
+use App\Models\Appointment;
+use App\Models\Client;
+use App\Models\Service;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+
+/**
+ * Lets a browser test create the Appointments it needs, with the existing
+ * factories, instead of relying on seeded data. Everything created here is
+ * removed after the test, so the seeded database is left as it was found.
+ *
+ * Appointments belong to the signed-in Staff member (the seeded testing
+ * login) unless a Staff member is passed. Each one gets its own Client and
+ * Service and its own hour of the day, so none overlap.
+ */
+trait CreatesAppointments
+{
+    /** @var list<Appointment> */
+    private array $createdAppointments = [];
+
+    /** @var list<User> */
+    private array $createdStaff = [];
+
+    /** The Staff member the browser signs in as: the seeded testing login. */
+    protected function signedInStaff(): User
+    {
+        return User::where('email', 'test@example.com')->firstOrFail();
+    }
+
+    /** Another Staff member, removed after the test. */
+    protected function anotherStaff(): User
+    {
+        return $this->createdStaff[] = User::factory()->create();
+    }
+
+    /**
+     * One Appointment today for each status given, for the signed-in Staff member unless one is passed.
+     *
+     * @param  list<AppointmentStatus>  $statuses
+     * @return list<Appointment>
+     */
+    protected function appointmentsToday(array $statuses, ?User $staff = null): array
+    {
+        return array_map(
+            fn (AppointmentStatus $status) => $this->appointmentOn(Carbon::today(), $status, $staff),
+            $statuses,
+        );
+    }
+
+    /** One Appointment on the given day, for the signed-in Staff member unless one is passed. */
+    protected function appointmentOn(Carbon $day, AppointmentStatus $status = AppointmentStatus::Pending, ?User $staff = null): Appointment
+    {
+        $staff ??= $this->signedInStaff();
+        $start = $day->copy()->startOfDay()->setHour(8 + $this->hoursBooked($day, $staff));
+
+        $appointment = Appointment::factory()->create([
+            'client_id' => Client::factory()->create()->id,
+            'user_id' => $staff->id,
+            'service_id' => Service::factory()->create()->id,
+            'starts_at' => $start,
+            'ends_at' => $start->copy()->addHour(),
+            'status' => $status->value,
+        ]);
+
+        return $this->createdAppointments[] = $appointment;
+    }
+
+    /** Removes what this test created: its Appointments, their Clients and Services, and extra Staff. DuskTestCase calls it before the app shuts down. */
+    protected function deleteCreatedAppointments(): void
+    {
+        foreach ($this->createdAppointments as $appointment) {
+            $appointment->forceDelete();
+            Client::withTrashed()->whereKey($appointment->client_id)->forceDelete();
+            Service::withTrashed()->whereKey($appointment->service_id)->forceDelete();
+        }
+
+        foreach ($this->createdStaff as $staff) {
+            $staff->delete();
+        }
+
+        $this->createdAppointments = [];
+        $this->createdStaff = [];
+    }
+
+    /** How many of this test's Appointments the Staff member already has on that day. */
+    private function hoursBooked(Carbon $day, User $staff): int
+    {
+        return count(array_filter(
+            $this->createdAppointments,
+            fn (Appointment $a) => $a->user_id === $staff->id && $a->starts_at->isSameDay($day),
+        ));
+    }
+}
