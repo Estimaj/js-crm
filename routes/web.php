@@ -3,8 +3,8 @@
 use App\Http\Controllers\AppointmentsController;
 use App\Http\Controllers\ClientFilesController;
 use App\Http\Controllers\ClientsController;
+use App\Http\Controllers\ConfigurationController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\ExpensesController;
 use App\Http\Controllers\FinanceiroController;
 use App\Http\Controllers\ObligationsController;
@@ -75,8 +75,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('relatorios', RelatoriosController::class)->name('relatorios');
 
-    Route::get('definicoes', [DefinicoesController::class, 'edit'])->name('definicoes.edit');
-    Route::put('definicoes', [DefinicoesController::class, 'update'])->name('definicoes.update');
+    Route::get('configuration', [ConfigurationController::class, 'edit'])->name('configuration.edit');
+    Route::put('configuration', [ConfigurationController::class, 'update'])->name('configuration.update');
 });
 
 require __DIR__.'/settings.php';

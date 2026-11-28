@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Definicoes;
+namespace Tests\Feature\Configuration;
 
 use App\Models\Setting;
 use App\Models\User;
@@ -21,21 +21,29 @@ class HourlyRateTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $this->get('/definicoes')->assertRedirect('/login');
-        $this->put('/definicoes', ['hourly_rate' => '10'])->assertRedirect('/login');
+        $this->get('/configuration')->assertRedirect('/login');
+        $this->put('/configuration', ['hourly_rate' => '10'])->assertRedirect('/login');
     }
 
-    public function test_definicoes_shows_the_current_hourly_rate_in_euros(): void
+    public function test_configuration_shows_the_current_hourly_rate_in_euros(): void
     {
         Setting::current()->update(['hourly_rate' => 12_500]);
         $this->actingAs(User::factory()->create());
 
-        $this->get('/definicoes')
+        $this->get('/configuration')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('definicoes')
+                ->component('configuration')
                 ->where('hourly_rate', '12,50')
             );
+    }
+
+    public function test_the_old_definicoes_address_no_longer_resolves(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/definicoes')->assertNotFound();
+        $this->put('/definicoes', ['hourly_rate' => '10'])->assertNotFound();
     }
 
     #[DataProvider('validRates')]
@@ -43,9 +51,9 @@ class HourlyRateTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $this->put('/definicoes', ['hourly_rate' => $input])
+        $this->put('/configuration', ['hourly_rate' => $input])
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/definicoes');
+            ->assertRedirect('/configuration');
 
         $this->assertSame($stored, Setting::current()->hourly_rate);
         $this->assertSame(1, Setting::query()->count());
@@ -69,10 +77,10 @@ class HourlyRateTest extends TestCase
         Setting::current()->update(['hourly_rate' => 9_000]);
         $this->actingAs(User::factory()->create());
 
-        $this->from('/definicoes')
-            ->put('/definicoes', ['hourly_rate' => $input])
+        $this->from('/configuration')
+            ->put('/configuration', ['hourly_rate' => $input])
             ->assertSessionHasErrors('hourly_rate')
-            ->assertRedirect('/definicoes');
+            ->assertRedirect('/configuration');
 
         $this->assertSame(9_000, Setting::current()->hourly_rate);
     }

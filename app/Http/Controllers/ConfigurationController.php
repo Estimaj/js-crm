@@ -8,14 +8,14 @@ use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class DefinicoesController extends Controller
+class ConfigurationController extends Controller
 {
     public function edit(): Response
     {
         $thousandths = Setting::current()->hourly_rate;
         $fraction = rtrim(sprintf('%03d', $thousandths % 1000), '0');
 
-        return Inertia::render('definicoes', [
+        return Inertia::render('configuration', [
             // Euros as typed in the form: two decimals, a third only when needed.
             'hourly_rate' => intdiv($thousandths, 1000).','.str_pad($fraction, 2, '0'),
         ]);
@@ -25,6 +25,6 @@ class DefinicoesController extends Controller
     {
         Setting::current()->update(['hourly_rate' => $request->hourlyRateThousandths()]);
 
-        return to_route('definicoes.edit');
+        return to_route('configuration.edit');
     }
 }
