@@ -1,7 +1,8 @@
 ---
 name: runner-start
-description: Start the stacked implementation runner (scripts/implement-stack.sh) for a spec, a ticket or a list of tickets. Shows the queue and asks before the real run, because the run pushes branches and opens pull requests. Use when the user asks to run, start, resume or build a spec or ticket with the implementation runner.
+description: Start the stacked implementation runner (scripts/implement-stack.sh) for a spec, a ticket or a list of tickets. Shows the queue and asks before the real run, because the run pushes branches and opens pull requests.
 argument-hint: spec N | issue N | N,N,... [--max-rounds n] [--model name]
+disable-model-invocation: true
 ---
 
 # Start the implementation runner

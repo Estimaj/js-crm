@@ -1,7 +1,8 @@
 ---
 name: runner-status
-description: Report the stacked implementation runner's state: whether it is running, what it is working on now, which tickets are stacked, failed or stopped, and the next step. Can include the tickets of one spec. Read-only. Use when the user asks for runner progress or status, or what has been stacked.
+description: Report the stacked implementation runner's state: whether it is running, what it is working on now, which tickets are stacked, failed or stopped, and the next step. Can include the tickets of one spec. Read-only.
 argument-hint: [spec N]
+disable-model-invocation: true
 ---
 
 # Runner status
