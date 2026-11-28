@@ -23,8 +23,11 @@ for cmd in php composer node npm; do
     fi
 done
 
-# Coverage needs a driver: pcov (recommended) or Xdebug.
-if ! php -m | grep -qix -e pcov -e xdebug; then
+# Coverage needs a driver: pcov (recommended) or Xdebug. The module list is read
+# into a variable first: grep -q can exit before php has written all of it, and
+# under pipefail that broken pipe fails the check at random.
+modules=$(php -m)
+if ! grep -qix -e pcov -e xdebug <<<"$modules"; then
     echo "error: no PHP coverage driver is loaded, so coverage cannot be collected." >&2
     echo "fix: install pcov (recommended), e.g. 'pecl install pcov' or 'brew install shivammathur/extensions/pcov@8.4', then re-run scripts/bootstrap.sh." >&2
     exit 1
