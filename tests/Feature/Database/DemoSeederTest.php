@@ -5,6 +5,8 @@ namespace Tests\Feature\Database;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Models\Product;
+use App\Models\Service;
+use App\Models\ServiceProduct;
 use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -163,6 +165,38 @@ class DemoSeederTest extends TestCase
 
         $this->assertSame(9, Supplier::count());
         $this->assertCount(9, Supplier::pluck('nif')->unique());
+    }
+
+    public function test_it_creates_eighteen_services_with_prices_and_products()
+    {
+        (new DemoSeeder)->run();
+
+        $services = Service::with('serviceProducts')->get();
+        $this->assertCount(18, $services);
+        $this->assertCount(18, $services->pluck('name')->unique());
+        $this->assertTrue($services->contains('uses_colour_formula', true));
+        $this->assertTrue($services->contains('uses_colour_formula', false));
+
+        foreach ($services as $service) {
+            $this->assertGreaterThan(0, $service->price);
+            $this->assertGreaterThan(0, $service->duration_minutes);
+            $this->assertNotEmpty($service->serviceProducts);
+            $this->assertCount(
+                $service->serviceProducts->count(),
+                $service->serviceProducts->pluck('product_id')->unique(),
+            );
+        }
+    }
+
+    public function test_running_the_demo_again_creates_no_services()
+    {
+        (new DemoSeeder)->run();
+        $products = ServiceProduct::count();
+
+        (new DemoSeeder)->run();
+
+        $this->assertSame(18, Service::count());
+        $this->assertSame($products, ServiceProduct::count());
     }
 
     public function test_the_default_seeder_creates_only_the_login()
