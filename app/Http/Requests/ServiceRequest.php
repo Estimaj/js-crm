@@ -30,7 +30,7 @@ class ServiceRequest extends FormRequest
 
     private function service(): ?Service
     {
-        $service = $this->route('servico');
+        $service = $this->route('service');
 
         return $service instanceof Service ? $service : null;
     }

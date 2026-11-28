@@ -54,14 +54,14 @@
         "files": [
             "app/Models/Service.php",
             "app/Models/ServiceProduct.php",
-            "app/Http/Controllers/ServicosController.php",
+            "app/Http/Controllers/ServicesController.php",
             "app/Http/Requests/ServiceRequest.php",
             "app/Services/Services/**",
-            "resources/js/pages/servicos/**",
+            "resources/js/pages/services/**",
             "database/migrations/*_create_services_table.php",
             "database/migrations/*_create_service_products_table.php"
         ],
-        "tests": ["tests/Feature/Servicos/**"]
+        "tests": ["tests/Feature/Services/**"]
     },
     "Stock": {
         "files": [

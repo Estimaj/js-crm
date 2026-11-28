@@ -15,7 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class ServicosController extends Controller
+class ServicesController extends Controller
 {
     public function index(ServiceFiguresService $figures): Response
     {
@@ -27,12 +27,12 @@ class ServicosController extends Controller
             ->get()
             ->map(fn (Service $service): array => $figures->row($service, $hourlyRate));
 
-        return Inertia::render('servicos/index', ['services' => $services]);
+        return Inertia::render('services/index', ['services' => $services]);
     }
 
     public function create(): Response
     {
-        return Inertia::render('servicos/form', [
+        return Inertia::render('services/form', [
             'service' => null,
             ...$this->formOptions(),
         ]);
@@ -42,44 +42,44 @@ class ServicosController extends Controller
     {
         $desk->create($request->serviceAttributes(), $request->productAttributes());
 
-        return to_route('servicos.index');
+        return to_route('services.index');
     }
 
-    public function edit(Service $servico): Response
+    public function edit(Service $service): Response
     {
-        $servico->load('serviceProducts');
+        $service->load('serviceProducts');
 
-        return Inertia::render('servicos/form', [
+        return Inertia::render('services/form', [
             'service' => [
-                'id' => $servico->id,
-                'name' => $servico->name,
-                'duration_minutes' => (string) $servico->duration_minutes,
-                'price' => Format::moneyInput($servico->price),
-                'uses_colour_formula' => $servico->uses_colour_formula,
-                'products' => $servico->serviceProducts->map(fn (ServiceProduct $line) => [
+                'id' => $service->id,
+                'name' => $service->name,
+                'duration_minutes' => (string) $service->duration_minutes,
+                'price' => Format::moneyInput($service->price),
+                'uses_colour_formula' => $service->uses_colour_formula,
+                'products' => $service->serviceProducts->map(fn (ServiceProduct $line) => [
                     'product_id' => $line->product_id,
                     'quantity' => Format::thousandthsToDecimal($line->quantity),
                 ])->values(),
             ],
-            ...$this->formOptions($servico),
+            ...$this->formOptions($service),
         ]);
     }
 
-    public function update(ServiceRequest $request, Service $servico, ServiceDeskService $desk): RedirectResponse
+    public function update(ServiceRequest $request, Service $service, ServiceDeskService $desk): RedirectResponse
     {
-        $desk->update($servico, $request->serviceAttributes(), $request->productAttributes());
+        $desk->update($service, $request->serviceAttributes(), $request->productAttributes());
 
-        return to_route('servicos.index');
+        return to_route('services.index');
     }
 
     /**
      * Archives the Service: it leaves the list and booking, its history stays.
      */
-    public function destroy(Service $servico): RedirectResponse
+    public function destroy(Service $service): RedirectResponse
     {
-        $servico->delete();
+        $service->delete();
 
-        return to_route('servicos.index');
+        return to_route('services.index');
     }
 
     /**
