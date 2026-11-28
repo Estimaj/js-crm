@@ -25,7 +25,7 @@ const navGroups: NavGroup[] = [
         title: 'Visão geral',
         items: [
             { title: 'Painel', url: '/dashboard', icon: LayoutGrid },
-            { title: 'Agenda', url: '/agenda', icon: CalendarDays },
+            { title: 'Agenda', url: '/appointments', icon: CalendarDays },
             { title: 'Clientes', url: '/clients', icon: Users },
         ],
     },
@@ -79,7 +79,7 @@ export function AppSidebar() {
                                 >
                                     {item.icon && <item.icon className="size-4 shrink-0" />}
                                     <span>{item.title}</span>
-                                    {item.url === '/agenda' && pendingCount > 0 && (
+                                    {item.url === '/appointments' && pendingCount > 0 && (
                                         <span
                                             role="img"
                                             aria-label={`${pendingCount} pendentes por confirmar`}

@@ -46,7 +46,7 @@ final class Structure
      * Service areas, named after sections of the glossary. A service lives in
      * App\Services\<Area>, and a class named after an area lives in that area.
      */
-    public const SERVICE_AREAS = ['Agenda', 'Business', 'Clients', 'Dashboard', 'Payments', 'Services', 'Stock'];
+    public const SERVICE_AREAS = ['Appointments', 'Business', 'Clients', 'Dashboard', 'Payments', 'Services', 'Stock'];
 
     /** The suffix every class in App\Services must end in. The check is exact, so case matters. */
     public const SERVICE_SUFFIX = 'Service';

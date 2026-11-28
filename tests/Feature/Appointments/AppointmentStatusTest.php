@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Agenda;
+namespace Tests\Feature\Appointments;
 
 use App\Models\Appointment;
 use App\Models\Client;
@@ -27,7 +27,7 @@ class AppointmentStatusTest extends TestCase
     private function set(Appointment $appointment, string $status): void
     {
         $this->actingAs($this->user)
-            ->post('/agenda/'.$appointment->id.'/estado', ['status' => $status])
+            ->post('/appointments/'.$appointment->id.'/status', ['status' => $status])
             ->assertSessionHasNoErrors();
     }
 
@@ -53,7 +53,7 @@ class AppointmentStatusTest extends TestCase
     {
         $appointment = Appointment::factory()->create();
 
-        $this->post('/agenda/'.$appointment->id.'/estado', ['status' => 'confirmed'])->assertRedirect('/login');
+        $this->post('/appointments/'.$appointment->id.'/status', ['status' => 'confirmed'])->assertRedirect('/login');
     }
 
     public function test_it_confirms_cancels_and_marks_no_show_without_touching_stock(): void
@@ -74,7 +74,7 @@ class AppointmentStatusTest extends TestCase
         $appointment = Appointment::factory()->create(['user_id' => $this->user->id]);
 
         $this->actingAs($this->user)
-            ->post('/agenda/'.$appointment->id.'/estado', ['status' => 'paid'])
+            ->post('/appointments/'.$appointment->id.'/status', ['status' => 'paid'])
             ->assertSessionHasErrors('status');
 
         $this->assertSame('pending', $appointment->fresh()->status);
@@ -85,7 +85,7 @@ class AppointmentStatusTest extends TestCase
         $appointment = Appointment::factory()->create(['user_id' => User::factory()->create()->id]);
 
         $this->actingAs($this->user)
-            ->post('/agenda/'.$appointment->id.'/estado', ['status' => 'confirmed'])
+            ->post('/appointments/'.$appointment->id.'/status', ['status' => 'confirmed'])
             ->assertNotFound();
 
         $this->assertSame('pending', $appointment->fresh()->status);

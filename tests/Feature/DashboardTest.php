@@ -318,12 +318,12 @@ class DashboardTest extends TestCase
         );
     }
 
-    public function test_agenda_opens_booking_when_the_url_asks_for_a_new_appointment(): void
+    public function test_appointments_page_opens_booking_when_the_url_asks_for_a_new_appointment(): void
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get('/agenda?nova=1')->assertInertia(fn (Assert $page) => $page->where('book_new', true));
-        $this->get('/agenda')->assertInertia(fn (Assert $page) => $page->where('book_new', false));
+        $this->get('/appointments?new=1')->assertInertia(fn (Assert $page) => $page->where('book_new', true));
+        $this->get('/appointments')->assertInertia(fn (Assert $page) => $page->where('book_new', false));
     }
 
     public function test_low_stock_lists_products_below_their_minimum_quantity(): void

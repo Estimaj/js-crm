@@ -126,7 +126,7 @@ export default function ClientHistory({
                             <Link href={`/clients/${client.id}/edit`}>Editar</Link>
                         </Button>
                         <Button asChild>
-                            <Link href={`/agenda?client=${client.id}`}>Nova marcação</Link>
+                            <Link href={`/appointments?client=${client.id}`}>Nova marcação</Link>
                         </Button>
                     </>
                 )}

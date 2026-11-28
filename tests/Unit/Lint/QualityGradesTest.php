@@ -135,7 +135,7 @@ final class QualityGradesTest extends TestCase
     {
         $config = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/scripts/quality-domains.json'), true);
 
-        $this->assertSame(['People', 'Scheduling', 'Services', 'Stock', 'Payments', 'Costs', 'Expenses', 'Results'], array_keys($config));
+        $this->assertSame(['People', 'Appointments', 'Services', 'Stock', 'Payments', 'Costs', 'Expenses', 'Results'], array_keys($config));
         foreach ($config as $domain) {
             $this->assertNotEmpty($domain['files']);
             $this->assertNotEmpty($domain['tests']);

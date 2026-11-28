@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Agenda;
+namespace App\Services\Appointments;
 
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
@@ -8,13 +8,13 @@ use App\Models\Payment;
 use App\Support\Format;
 
 /**
- * The one place an Appointment becomes a row for a page. The Agenda, the
+ * The one place an Appointment becomes a row for a page. The Appointments grid, the
  * Dashboard's Today list and the Client's history each add what they show.
  */
 final class AppointmentRowService
 {
     /** @return array<string, mixed> */
-    public function agenda(Appointment $appointment, int $lane, int $lanes): array
+    public function gridRow(Appointment $appointment, int $lane, int $lanes): array
     {
         $outstanding = max(0, $appointment->outstandingBalance());
 

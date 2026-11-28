@@ -21,7 +21,7 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 
 ## Domains
 
-The same command rewrites this section. `scripts/quality-domains.json` maps path patterns to the eight glossary domains: People, Scheduling, Services, Stock, Payments, Costs, Expenses and Results. Each domain lists `files` (code, migrations included) and `tests`. Add a new file to the matching domain's patterns, or the domain stays under-counted. Do not edit the table by hand.
+The same command rewrites this section. `scripts/quality-domains.json` maps path patterns to the eight glossary domains: People, Appointments, Services, Stock, Payments, Costs, Expenses and Results. Each domain lists `files` (code, migrations included) and `tests`. Add a new file to the matching domain's patterns, or the domain stays under-counted. Do not edit the table by hand.
 
 - Not started: no file matches the domain's `files` patterns.
 - C: the domain has files and no matching test.
@@ -32,7 +32,7 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 | Domain     | Grade       | Matching |
 | ---------- | ----------- | -------- |
 | People     | A           | 34 files, 10 tests |
-| Scheduling | A           | 19 files, 6 tests |
+| Appointments | A           | 19 files, 6 tests |
 | Services   | A           | 10 files, 1 tests |
 | Stock      | A           | 38 files, 5 tests |
 | Payments   | A           | 6 files, 2 tests |

@@ -1,4 +1,4 @@
-import DialogShell from '@/components/agenda/dialog-shell';
+import DialogShell from '@/components/appointments/dialog-shell';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -43,15 +43,15 @@ export default function TimeBlockDialog({
         const options = { preserveScroll: true, onSuccess: onClose };
 
         if (block) {
-            put(`/agenda/bloqueios/${block.id}`, options);
+            put(`/appointments/time-blocks/${block.id}`, options);
         } else {
-            post('/agenda/bloqueios', options);
+            post('/appointments/time-blocks', options);
         }
     };
 
     const remove = () => {
         if (block && window.confirm('Remover este bloqueio de horário?')) {
-            router.delete(`/agenda/bloqueios/${block.id}`, { preserveScroll: true, onSuccess: onClose });
+            router.delete(`/appointments/time-blocks/${block.id}`, { preserveScroll: true, onSuccess: onClose });
         }
     };
 

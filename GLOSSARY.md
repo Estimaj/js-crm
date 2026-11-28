@@ -25,7 +25,7 @@ A Client's history at the salon: their visits, colour formulas, notes and attach
 _Avoid_: Client file, Profile, record
 _Portuguese_: Ficha de cliente
 
-### Scheduling
+### Appointments
 
 **Appointment**:
 A booking of one Service for one Client with one Staff member at a set time. An Appointment is Pending (booked by the salon but not yet confirmed by the Client), Confirmed, Completed, Cancelled or No-show. Appointments may overlap, including for the same Staff member.

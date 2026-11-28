@@ -24,8 +24,8 @@ final class StructureLintTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function breaches(): iterable
     {
-        yield 'a service named after another area' => ['app/Services/Agenda/Stock.php', 'App\Services\Agenda\Stock is named after the Stock area'];
-        yield 'a service named after another area also lacking the suffix' => ['app/Services/Agenda/Stock.php', 'App\Services\Agenda\Stock must end in Service'];
+        yield 'a service named after another area' => ['app/Services/Appointments/Stock.php', 'App\Services\Appointments\Stock is named after the Stock area'];
+        yield 'a service named after another area also lacking the suffix' => ['app/Services/Appointments/Stock.php', 'App\Services\Appointments\Stock must end in Service'];
         yield 'a service without the suffix' => ['app/Services/Stock/LintFixtureBareLedger.php', 'App\Services\Stock\LintFixtureBareLedger must end in Service'];
         yield 'a service ending in lowercase service' => ['app/Services/Stock/LintFixtureLowercaseservice.php', 'App\Services\Stock\LintFixtureLowercaseservice must end in Service'];
         yield 'a service ending in Services' => ['app/Services/Stock/LintFixturePluralServices.php', 'App\Services\Stock\LintFixturePluralServices must end in Service'];

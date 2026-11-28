@@ -21,7 +21,7 @@ class PaymentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $appointment = $this->route('marcacao');
+        $appointment = $this->route('appointment');
 
         return $appointment instanceof Appointment && Gate::authorize('recordPayment', $appointment)->allowed();
     }
@@ -56,7 +56,7 @@ class PaymentRequest extends FormRequest
                 return;
             }
 
-            $appointment = $this->route('marcacao');
+            $appointment = $this->route('appointment');
             $amount = $this->amount();
 
             if (! $appointment instanceof Appointment || $amount === null) {

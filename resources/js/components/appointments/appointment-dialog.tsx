@@ -1,4 +1,4 @@
-import DialogShell from '@/components/agenda/dialog-shell';
+import DialogShell from '@/components/appointments/dialog-shell';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -69,7 +69,7 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
 
     const record: FormEventHandler = (e) => {
         e.preventDefault();
-        post(`/agenda/${appointment.id}/pagamentos`, {
+        post(`/appointments/${appointment.id}/payments`, {
             preserveScroll: true,
             onSuccess: () => {
                 reset();
@@ -101,7 +101,7 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                                 size="sm"
                                 onClick={() => {
                                     if (window.confirm('Remover este pagamento?')) {
-                                        router.delete(`/agenda/${appointment.id}/pagamentos/${payment.id}`, { preserveScroll: true });
+                                        router.delete(`/appointments/${appointment.id}/payments/${payment.id}`, { preserveScroll: true });
                                     }
                                 }}
                             >
@@ -277,11 +277,11 @@ export default function AppointmentDialog({
             e.preventDefault();
 
             if (appointment) {
-                put(`/agenda/${appointment.id}`, { preserveScroll: true, onSuccess: onClose });
+                put(`/appointments/${appointment.id}`, { preserveScroll: true, onSuccess: onClose });
                 return;
             }
 
-            post('/agenda', {
+            post('/appointments', {
                 preserveScroll: true,
                 onSuccess: (page) => {
                     const booked = (page.props as { flash?: { booked?: Booked } }).flash?.booked;
@@ -340,7 +340,7 @@ export default function AppointmentDialog({
                             className="rounded-full"
                             variant={appointment.status === status ? 'default' : 'outline'}
                             disabled={processing || appointment.status === status}
-                            onClick={() => router.post(`/agenda/${appointment.id}/estado`, { status }, { preserveScroll: true })}
+                            onClick={() => router.post(`/appointments/${appointment.id}/status`, { status }, { preserveScroll: true })}
                         >
                             {label}
                         </Button>

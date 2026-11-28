@@ -8,7 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * The logged-in Staff member's own Time blocks, shown in the Agenda.
+ * The logged-in Staff member's own Time blocks, shown in the Appointments grid.
  */
 class TimeBlocksController extends Controller
 {
@@ -24,9 +24,9 @@ class TimeBlocksController extends Controller
         return back();
     }
 
-    public function update(TimeBlockRequest $request, TimeBlock $bloqueio): RedirectResponse
+    public function update(TimeBlockRequest $request, TimeBlock $timeBlock): RedirectResponse
     {
-        $bloqueio->update([
+        $timeBlock->update([
             'starts_at' => $request->startsAt(),
             'ends_at' => $request->endsAt(),
             'reason' => $request->reason(),
@@ -35,11 +35,11 @@ class TimeBlocksController extends Controller
         return back();
     }
 
-    public function destroy(TimeBlock $bloqueio): RedirectResponse
+    public function destroy(TimeBlock $timeBlock): RedirectResponse
     {
-        Gate::authorize('delete', $bloqueio);
+        Gate::authorize('delete', $timeBlock);
 
-        $bloqueio->delete();
+        $timeBlock->delete();
 
         return back();
     }

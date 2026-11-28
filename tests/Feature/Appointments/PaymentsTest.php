@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Agenda;
+namespace Tests\Feature\Appointments;
 
 use App\Models\Appointment;
 use App\Models\Payment;
@@ -29,7 +29,7 @@ class PaymentsTest extends TestCase
     /** @param  array<string, mixed>  $overrides */
     private function pay(array $overrides = [], ?Appointment $appointment = null, ?User $by = null)
     {
-        return $this->actingAs($by ?? $this->user)->post('/agenda/'.($appointment ?? $this->appointment)->id.'/pagamentos', array_merge([
+        return $this->actingAs($by ?? $this->user)->post('/appointments/'.($appointment ?? $this->appointment)->id.'/payments', array_merge([
             'amount' => '10,00',
             'method' => 'cash',
             'received_on' => '2026-11-23',
@@ -42,7 +42,7 @@ class PaymentsTest extends TestCase
         $item = [];
 
         $this->actingAs($this->user)
-            ->get('/agenda?view=day&date=2026-11-23')->assertOk()
+            ->get('/appointments?view=day&date=2026-11-23')->assertOk()
             ->assertInertia(function (Assert $page) use (&$item): void {
                 $item = $page->toArray()['props']['appointments'][0];
             });
@@ -52,7 +52,7 @@ class PaymentsTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $this->post('/agenda/'.$this->appointment->id.'/pagamentos', [])->assertRedirect('/login');
+        $this->post('/appointments/'.$this->appointment->id.'/payments', [])->assertRedirect('/login');
     }
 
     public function test_it_records_a_payment_with_who_recorded_it(): void
@@ -126,7 +126,7 @@ class PaymentsTest extends TestCase
         $payment = Payment::query()->sole();
 
         $this->actingAs($this->user)
-            ->delete('/agenda/'.$this->appointment->id.'/pagamentos/'.$payment->id)
+            ->delete('/appointments/'.$this->appointment->id.'/payments/'.$payment->id)
             ->assertSessionHasNoErrors();
 
         $this->assertSame(30_000, $this->appointment->outstandingBalance());
@@ -140,7 +140,7 @@ class PaymentsTest extends TestCase
 
         $this->pay([], null, $other)->assertNotFound();
         $this->actingAs($other)
-            ->delete('/agenda/'.$this->appointment->id.'/pagamentos/'.$payment->id)
+            ->delete('/appointments/'.$this->appointment->id.'/payments/'.$payment->id)
             ->assertNotFound();
 
         $this->assertSame(1, Payment::query()->count());
@@ -151,7 +151,7 @@ class PaymentsTest extends TestCase
         $elsewhere = Payment::factory()->create();
 
         $this->actingAs($this->user)
-            ->delete('/agenda/'.$this->appointment->id.'/pagamentos/'.$elsewhere->id)
+            ->delete('/appointments/'.$this->appointment->id.'/payments/'.$elsewhere->id)
             ->assertNotFound();
 
         $this->assertSame(1, Payment::query()->count());

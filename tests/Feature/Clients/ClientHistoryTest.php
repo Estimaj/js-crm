@@ -189,12 +189,12 @@ class ClientHistoryTest extends TestCase
         $this->history()->assertOk();
     }
 
-    public function test_agenda_opens_booking_for_the_client_in_the_url(): void
+    public function test_appointments_page_opens_booking_for_the_client_in_the_url(): void
     {
-        $this->actingAs($this->user)->get('/agenda?client='.$this->client->id)
+        $this->actingAs($this->user)->get('/appointments?client='.$this->client->id)
             ->assertInertia(fn (Assert $page) => $page->where('book_client', $this->client->id));
 
-        $this->actingAs($this->user)->get('/agenda?client=999999')
+        $this->actingAs($this->user)->get('/appointments?client=999999')
             ->assertInertia(fn (Assert $page) => $page->where('book_client', null));
     }
 }

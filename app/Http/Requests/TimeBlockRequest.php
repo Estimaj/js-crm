@@ -75,7 +75,7 @@ class TimeBlockRequest extends FormRequest
 
     public function timeBlock(): ?TimeBlock
     {
-        $block = $this->route('bloqueio');
+        $block = $this->route('timeBlock');
 
         return $block instanceof TimeBlock ? $block : null;
     }
