@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
+use Database\Seeders\TestingLoginSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -48,6 +49,16 @@ class DemoSeederTest extends TestCase
         (new DemoSeeder)->run();
 
         $this->assertSame(0, Client::count());
+        $this->assertSame(0, User::count());
+    }
+
+    #[DataProvider('otherEnvironments')]
+    public function test_the_testing_login_is_not_created_elsewhere(string $environment)
+    {
+        $this->app['env'] = $environment;
+
+        (new TestingLoginSeeder)->run();
+
         $this->assertSame(0, User::count());
     }
 
