@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Models\Product;
@@ -11,7 +12,9 @@ use App\Models\Service;
 use App\Models\ServiceProduct;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Models\TimeBlock;
 use App\Models\User;
+use App\Support\CalendarRules;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\TestingLoginSeeder;
@@ -105,6 +108,8 @@ class DemoSeederTest extends TestCase
         $first = Client::orderBy('id')->pluck('name')->all();
 
         StockMovement::query()->delete();
+        TimeBlock::query()->delete();
+        Appointment::query()->forceDelete();
         PurchaseLine::query()->delete();
         Purchase::query()->forceDelete();
         ServiceProduct::query()->delete();
@@ -239,8 +244,9 @@ class DemoSeederTest extends TestCase
 
         $lines = Purchase::confirmed()->with('lines')->get()->flatMap->lines;
         $this->assertGreaterThan(0, $lines->count());
-        $this->assertSame($lines->count(), StockMovement::count());
-        $this->assertSame((int) $lines->sum('units_received'), (int) StockMovement::sum('quantity'));
+        $inbound = StockMovement::where('type', 'inbound');
+        $this->assertSame($lines->count(), $inbound->count());
+        $this->assertSame((int) $lines->sum('units_received'), (int) $inbound->sum('quantity'));
 
         foreach (Product::withStock()->get() as $product) {
             $this->assertSame(
@@ -270,6 +276,77 @@ class DemoSeederTest extends TestCase
         foreach (Product::withStock()->get() as $product) {
             $this->assertGreaterThanOrEqual(10 * $product->content_quantity, (int) $product->stock);
         }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function runDates(): array
+    {
+        return [
+            'mid month' => ['2026-11-18 10:00:00'],
+            'early in the month' => ['2026-11-04 10:00:00'],
+            'first business day' => ['2026-12-02 10:00:00'],
+            'end of a short month' => ['2026-02-27 10:00:00'],
+        ];
+    }
+
+    #[DataProvider('runDates')]
+    public function test_it_creates_sixty_appointments_on_business_days_by_the_testing_login(string $now)
+    {
+        Carbon::setTestNow($now);
+        $calendar = CalendarRules::runningOn();
+
+        (new DemoSeeder)->run();
+
+        $appointments = Appointment::with('user')->get();
+        $this->assertCount(60, $appointments);
+
+        foreach ($appointments as $appointment) {
+            $this->assertTrue($calendar->isBusinessDay($appointment->starts_at));
+            $this->assertSame(Carbon::now()->format('Y-m'), $appointment->starts_at->format('Y-m'));
+            $this->assertSame('test@example.com', $appointment->user->email);
+
+            if ($calendar->isBeforeCutoff($appointment->starts_at)) {
+                $this->assertContains($appointment->status, ['completed', 'cancelled', 'no_show']);
+            } else {
+                $this->assertContains($appointment->status, ['pending', 'confirmed']);
+            }
+        }
+
+        $completed = Appointment::completed()->pluck('id');
+        $this->assertSame(0, StockMovement::where('type', 'outbound')->whereNotIn('appointment_id', $completed)->count());
+
+        foreach (Product::withStock()->get() as $product) {
+            $this->assertGreaterThanOrEqual(0, (int) $product->stock);
+        }
+
+        $blocks = TimeBlock::all();
+        $this->assertCount(3, $blocks);
+
+        foreach ($blocks as $block) {
+            $this->assertTrue($calendar->isBusinessDay($block->starts_at));
+            $this->assertSame(Carbon::now()->format('Y-m'), $block->starts_at->format('Y-m'));
+        }
+
+        $spans = $appointments->map(fn ($a) => [$a->starts_at, $a->ends_at])
+            ->concat($blocks->map(fn ($b) => [$b->starts_at, $b->ends_at]))
+            ->sortBy(fn ($span) => $span[0]->timestamp)->values();
+
+        foreach ($spans->slice(1) as $i => $span) {
+            $this->assertGreaterThanOrEqual($spans[$i - 1][1]->timestamp, $span[0]->timestamp);
+        }
+    }
+
+    public function test_the_agenda_data_has_every_status_and_completed_visits_use_stock()
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        $this->assertSame(
+            ['cancelled', 'completed', 'confirmed', 'no_show', 'pending'],
+            Appointment::pluck('status')->unique()->sort()->values()->all(),
+        );
+        $this->assertGreaterThan(0, StockMovement::where('type', 'outbound')->count());
     }
 
     public function test_the_default_seeder_creates_only_the_login()
