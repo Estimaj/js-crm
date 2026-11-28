@@ -57,7 +57,7 @@ class PurchasesDemoSeeder extends Seeder
                 : collect(self::TOP_UPS[$index - self::STOCKING_PURCHASES])
                     ->map(fn (string $name) => $this->line($products[$name], self::TOP_UP_PACKAGES));
 
-            $date = $days[intdiv($index * count($days), $suppliers->count())];
+            $date = $this->dateFor($index, $suppliers->count(), $days, $calendar);
 
             $purchase = $desk->create([
                 'supplier_id' => $supplier->id,
@@ -69,6 +69,26 @@ class PurchasesDemoSeeder extends Seeder
                 $desk->confirm($purchase, $by);
             }
         }
+    }
+
+    /**
+     * Top-ups spread over the month. The stocking Purchases use the earliest
+     * business days, kept before the cutoff whenever one exists, so they are
+     * confirmed even when the seeder runs early in the month.
+     *
+     * @param  list<CarbonImmutable>  $days
+     */
+    private function dateFor(int $index, int $count, array $days, CalendarRules $calendar): CarbonImmutable
+    {
+        if ($index < self::STOCKING_PURCHASES) {
+            $past = array_values(array_filter($days, fn (CarbonImmutable $day) => $calendar->isBeforeCutoff($day)));
+
+            if ($past !== []) {
+                return $past[min($index, count($past) - 1)];
+            }
+        }
+
+        return $days[intdiv($index * count($days), $count)];
     }
 
     /**

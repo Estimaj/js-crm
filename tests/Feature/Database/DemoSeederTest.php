@@ -261,6 +261,17 @@ class DemoSeederTest extends TestCase
         }
     }
 
+    public function test_the_stocking_purchases_are_confirmed_even_early_in_the_month()
+    {
+        Carbon::setTestNow('2026-11-04 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        foreach (Product::withStock()->get() as $product) {
+            $this->assertGreaterThanOrEqual(10 * $product->content_quantity, (int) $product->stock);
+        }
+    }
+
     public function test_the_default_seeder_creates_only_the_login()
     {
         (new DatabaseSeeder)->run();
