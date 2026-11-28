@@ -22,7 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
- * The Salon's Revenue, margin and Despesas, the week, what to reorder and the
+ * The Salon's Revenue, margin and Expenses, the week, what to reorder and the
  * Staff member's Today list. Every figure is calculated from the data.
  */
 final class DashboardService
@@ -196,7 +196,7 @@ final class DashboardService
             + (int) ($stockCost[$visit->id] ?? 0)); // outbound costs are stored negative
     }
 
-    /** The Despesas of the day from the Balance service: paid Expenses on their date plus confirmed Purchases. */
+    /** The Expenses of the day from the Balance service: paid Expenses on their date plus confirmed Purchases. */
     private function expenses(CarbonImmutable $day): int
     {
         return (new BalanceService)->between($day, $day)['expenses'];
