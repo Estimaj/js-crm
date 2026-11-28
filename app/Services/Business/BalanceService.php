@@ -54,7 +54,7 @@ final class BalanceService
     }
 
     /**
-     * What Relatórios shows: the figures, the paid Expenses grouped by kind
+     * What Reports shows: the figures, the paid Expenses grouped by kind
      * with sub-rows summed by description, the confirmed Purchases' total, the
      * reference VAT (on sales, on costs and their difference; it never changes
      * Profit) and whether the range ends after today (Europe/Lisbon).

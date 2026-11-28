@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Obrigacoes;
+namespace Tests\Feature\Obligations;
 
 use App\Enums\ObligationStatus;
 use App\Enums\ObligationType;
@@ -38,16 +38,16 @@ class ObligationActionsTest extends TestCase
         $obligation = Obligation::factory()->create();
         auth()->logout();
 
-        $this->post('/obrigacoes', $this->input())->assertRedirect('/login');
-        $this->put("/obrigacoes/{$obligation->id}", $this->input())->assertRedirect('/login');
-        $this->post("/obrigacoes/{$obligation->id}/tratar")->assertRedirect('/login');
-        $this->delete("/obrigacoes/{$obligation->id}")->assertRedirect('/login');
+        $this->post('/obligations', $this->input())->assertRedirect('/login');
+        $this->put("/obligations/{$obligation->id}", $this->input())->assertRedirect('/login');
+        $this->post("/obligations/{$obligation->id}/done")->assertRedirect('/login');
+        $this->delete("/obligations/{$obligation->id}")->assertRedirect('/login');
         $this->assertSame(1, Obligation::count());
     }
 
     public function test_create_stores_the_obligation_with_the_amount_in_thousandths(): void
     {
-        $this->post('/obrigacoes', $this->input(['description' => '  Declaração IVA  ']))->assertRedirect();
+        $this->post('/obligations', $this->input(['description' => '  Declaração IVA  ']))->assertRedirect();
 
         $obligation = Obligation::firstOrFail();
         $this->assertSame(ObligationType::Iva, $obligation->type);
@@ -59,8 +59,8 @@ class ObligationActionsTest extends TestCase
 
     public function test_create_with_an_empty_amount(): void
     {
-        $this->post('/obrigacoes', $this->input(['amount' => '']))->assertSessionHasNoErrors();
-        $this->post('/obrigacoes', collect($this->input())->except('amount')->all())->assertSessionHasNoErrors();
+        $this->post('/obligations', $this->input(['amount' => '']))->assertSessionHasNoErrors();
+        $this->post('/obligations', collect($this->input())->except('amount')->all())->assertSessionHasNoErrors();
 
         $this->assertSame(2, Obligation::count());
         $this->assertNull(Obligation::query()->orderBy('id')->first()?->amount);
@@ -69,7 +69,7 @@ class ObligationActionsTest extends TestCase
 
     public function test_create_rejects_bad_input(): void
     {
-        $this->post('/obrigacoes', $this->input(['type' => 'tax', 'description' => '', 'due_date' => '15/12/2026', 'amount' => '0', 'status' => 'x']))
+        $this->post('/obligations', $this->input(['type' => 'tax', 'description' => '', 'due_date' => '15/12/2026', 'amount' => '0', 'status' => 'x']))
             ->assertSessionHasErrors(['type', 'description', 'due_date', 'amount', 'status']);
 
         $this->assertSame(0, Obligation::count());
@@ -79,7 +79,7 @@ class ObligationActionsTest extends TestCase
     {
         $obligation = Obligation::factory()->irs()->create(['description' => 'Antiga', 'due_date' => '2026-11-01', 'amount' => 5_000]);
 
-        $this->put("/obrigacoes/{$obligation->id}", $this->input([
+        $this->put("/obligations/{$obligation->id}", $this->input([
             'type' => 'social_security',
             'description' => 'Contribuições',
             'due_date' => '2027-01-20',
@@ -99,7 +99,7 @@ class ObligationActionsTest extends TestCase
     {
         $obligation = Obligation::factory()->iva()->create(['amount' => 5_000, 'due_date' => '2026-12-01']);
 
-        $this->post("/obrigacoes/{$obligation->id}/tratar")->assertRedirect();
+        $this->post("/obligations/{$obligation->id}/done")->assertRedirect();
 
         $obligation->refresh();
         $this->assertSame(ObligationStatus::Done, $obligation->status);
@@ -111,7 +111,7 @@ class ObligationActionsTest extends TestCase
     {
         $obligation = Obligation::factory()->create();
 
-        $this->delete("/obrigacoes/{$obligation->id}")->assertRedirect();
+        $this->delete("/obligations/{$obligation->id}")->assertRedirect();
 
         $this->assertDatabaseMissing('obligations', ['id' => $obligation->id]);
     }

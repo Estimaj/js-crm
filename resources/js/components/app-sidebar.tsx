@@ -41,9 +41,9 @@ const navGroups: NavGroup[] = [
     {
         title: 'Negócio',
         items: [
-            { title: 'Financeiro', url: '/financeiro', icon: Landmark },
-            { title: 'Obrigações', url: '/obrigacoes', icon: ClipboardCheck },
-            { title: 'Relatórios', url: '/relatorios', icon: BarChart3 },
+            { title: 'Financeiro', url: '/finance', icon: Landmark },
+            { title: 'Obrigações', url: '/obligations', icon: ClipboardCheck },
+            { title: 'Relatórios', url: '/reports', icon: BarChart3 },
             { title: 'Definições', url: '/configuration', icon: Settings },
         ],
     },

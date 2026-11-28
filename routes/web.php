@@ -6,13 +6,12 @@ use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\ConfigurationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpensesController;
-use App\Http\Controllers\FinanceiroController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\ObligationsController;
-use App\Http\Controllers\ObrigacoesController;
 use App\Http\Controllers\PaymentsController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\PurchasesController;
-use App\Http\Controllers\RelatoriosController;
+use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\ServicesController;
 use App\Http\Controllers\StockMovementsController;
 use App\Http\Controllers\SuppliersController;
@@ -61,19 +60,19 @@ Route::middleware(['auth'])->group(function () {
         ->parameters(['services' => 'service'])
         ->except('show');
 
-    Route::get('financeiro', FinanceiroController::class)->name('financeiro');
-    Route::post('financeiro/despesas', [ExpensesController::class, 'store'])->name('financeiro.despesas.store');
-    Route::put('financeiro/despesas/{expense}', [ExpensesController::class, 'update'])->name('financeiro.despesas.update');
-    Route::post('financeiro/despesas/{expense}/pagar', [ExpensesController::class, 'pay'])->name('financeiro.despesas.pay');
-    Route::delete('financeiro/despesas/{expense}', [ExpensesController::class, 'destroy'])->name('financeiro.despesas.destroy');
+    Route::get('finance', FinanceController::class)->name('finance');
+    Route::post('finance/expenses', [ExpensesController::class, 'store'])->name('finance.expenses.store');
+    Route::put('finance/expenses/{expense}', [ExpensesController::class, 'update'])->name('finance.expenses.update');
+    Route::post('finance/expenses/{expense}/pay', [ExpensesController::class, 'pay'])->name('finance.expenses.pay');
+    Route::delete('finance/expenses/{expense}', [ExpensesController::class, 'destroy'])->name('finance.expenses.destroy');
 
-    Route::get('obrigacoes', ObrigacoesController::class)->name('obrigacoes');
-    Route::post('obrigacoes', [ObligationsController::class, 'store'])->name('obrigacoes.store');
-    Route::put('obrigacoes/{obligation}', [ObligationsController::class, 'update'])->name('obrigacoes.update');
-    Route::post('obrigacoes/{obligation}/tratar', [ObligationsController::class, 'done'])->name('obrigacoes.done');
-    Route::delete('obrigacoes/{obligation}', [ObligationsController::class, 'destroy'])->name('obrigacoes.destroy');
+    Route::get('obligations', [ObligationsController::class, 'index'])->name('obligations.index');
+    Route::post('obligations', [ObligationsController::class, 'store'])->name('obligations.store');
+    Route::put('obligations/{obligation}', [ObligationsController::class, 'update'])->name('obligations.update');
+    Route::post('obligations/{obligation}/done', [ObligationsController::class, 'done'])->name('obligations.done');
+    Route::delete('obligations/{obligation}', [ObligationsController::class, 'destroy'])->name('obligations.destroy');
 
-    Route::get('relatorios', RelatoriosController::class)->name('relatorios');
+    Route::get('reports', ReportsController::class)->name('reports');
 
     Route::get('configuration', [ConfigurationController::class, 'edit'])->name('configuration.edit');
     Route::put('configuration', [ConfigurationController::class, 'update'])->name('configuration.update');

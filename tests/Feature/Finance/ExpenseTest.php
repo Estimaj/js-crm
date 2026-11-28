@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Financeiro;
+namespace Tests\Feature\Finance;
 
 use App\Enums\ExpenseKind;
 use App\Enums\ExpenseStatus;

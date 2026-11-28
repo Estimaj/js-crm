@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Financeiro;
+namespace Tests\Feature\Finance;
 
 use App\Enums\PurchaseStatus;
 use App\Models\Appointment;
@@ -60,7 +60,7 @@ class BalanceTest extends TestCase
         $this->assertSame(50_000, $this->november()['revenue']);
     }
 
-    public function test_despesas_count_paid_expenses_and_confirmed_purchases_but_not_pending_expenses(): void
+    public function test_expenses_count_paid_expenses_and_confirmed_purchases_but_not_pending_expenses(): void
     {
         Expense::factory()->paid()->create(['amount' => 40_000, 'date' => '2026-11-05']);
         Expense::factory()->pending()->create(['amount' => 90_000, 'date' => '2026-11-06']);
@@ -78,7 +78,7 @@ class BalanceTest extends TestCase
         $this->assertSame(15_000, $this->november()['expenses']);
     }
 
-    public function test_obligations_never_change_despesas_profit_or_the_expected_balance(): void
+    public function test_obligations_never_change_expenses_profit_or_the_expected_balance(): void
     {
         $this->appointment('completed', 100_000, '2026-11-10 10:00:00');
         Expense::factory()->paid()->create(['amount' => 30_000, 'date' => '2026-11-05']);
@@ -91,7 +91,7 @@ class BalanceTest extends TestCase
         $this->assertSame($before, $this->november());
     }
 
-    public function test_profit_is_revenue_minus_despesas(): void
+    public function test_profit_is_revenue_minus_expenses(): void
     {
         $this->appointment('completed', 100_000, '2026-11-10 10:00:00');
         Expense::factory()->paid()->create(['amount' => 30_000, 'date' => '2026-11-05']);

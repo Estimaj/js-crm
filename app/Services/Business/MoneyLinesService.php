@@ -7,7 +7,7 @@ use App\Models\Purchase;
 use Carbon\CarbonImmutable;
 
 /**
- * The Expense and confirmed Purchase lines of Financeiro's money table for a
+ * The Expense and confirmed Purchase lines of Finance's money table for a
  * period. Pending Expenses are included; the Revenue line comes from Balance.
  * Amounts are thousandths (ADR 0002).
  */

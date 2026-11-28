@@ -219,7 +219,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                 <Panel
                     title="Próximas obrigações"
                     subtitle="Por tratar, em atraso ou a vencer em um mês"
-                    href="/obrigacoes"
+                    href="/obligations"
                     linkLabel="Ver obrigações"
                 >
                     {obligations.length === 0 ? (

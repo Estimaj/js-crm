@@ -199,7 +199,7 @@ class DashboardTest extends TestCase
         );
     }
 
-    public function test_proximas_obrigacoes_lists_overdue_and_soon_due_todo_obligations_with_tones(): void
+    public function test_upcoming_obligations_lists_overdue_and_soon_due_todo_obligations_with_tones(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -219,7 +219,7 @@ class DashboardTest extends TestCase
         );
     }
 
-    public function test_proximas_obrigacoes_is_empty_without_obligations_to_handle(): void
+    public function test_upcoming_obligations_is_empty_without_obligations_to_handle(): void
     {
         $this->actingAs(User::factory()->create());
 

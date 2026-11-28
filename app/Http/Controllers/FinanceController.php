@@ -12,10 +12,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Assembles the Financeiro page for the chosen period. The figures come from the Balance service
+ * Assembles the Finance page for the chosen period. The figures come from the Balance service
  * and the money table from the MoneyLines service.
  */
-class FinanceiroController extends Controller
+class FinanceController extends Controller
 {
     public function __invoke(DateRangeRequest $request, BalanceService $balance, MoneyLinesService $moneyLines): Response
     {
@@ -24,7 +24,7 @@ class FinanceiroController extends Controller
         $figures = $balance->between($start, $end);
         $lines = $moneyLines->between($start, $end);
 
-        return Inertia::render('financeiro', [
+        return Inertia::render('finance', [
             'range' => ['from' => $start->toDateString(), 'to' => $end->toDateString()],
             'today' => now()->toDateString(),
             'cards' => [
