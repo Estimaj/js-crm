@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Models\Expense;
+use App\Models\Obligation;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -413,6 +414,38 @@ class DemoSeederTest extends TestCase
             ['paid', 'pending'],
             $expenses->map(fn ($e) => $e->status->value)->unique()->values()->all(),
         );
+    }
+
+    public function test_it_creates_nine_obligations_done_before_the_cutoff_and_to_do_from_it_on()
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        $obligations = Obligation::all();
+        $this->assertCount(9, $obligations);
+        $this->assertEqualsCanonicalizing(
+            ['irs', 'iva', 'other', 'social_security'],
+            $obligations->map(fn ($o) => $o->type->value)->unique()->values()->all(),
+        );
+
+        $calendar = CalendarRules::runningOn();
+
+        foreach ($obligations as $obligation) {
+            $this->assertSame('2026-11', $obligation->due_date->format('Y-m'));
+            $this->assertSame(
+                $calendar->isBeforeCutoff($obligation->due_date) ? 'done' : 'todo',
+                $obligation->status->value,
+            );
+        }
+
+        $this->assertEqualsCanonicalizing(
+            ['done', 'todo'],
+            $obligations->map(fn ($o) => $o->status->value)->unique()->values()->all(),
+        );
+        $unconfirmed = $obligations->whereNull('amount');
+        $this->assertCount(3, $unconfirmed);
+        $this->assertSame('todo', $unconfirmed->map(fn ($o) => $o->status->value)->unique()->sole());
     }
 
     public function test_the_default_seeder_creates_only_the_login()
