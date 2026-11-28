@@ -43,6 +43,8 @@ The Services area uses English names too (ADR 0007). `ServicesController` serves
 
 The Appointments area uses English names too (ADR 0007). `AppointmentsController` serves the appointments page at `/appointments` (the React page `appointments/index`), with booking at `POST /appointments`, a change at `/appointments/{appointment}` and the status action at `/appointments/{appointment}/status`. Payments sit under `/appointments/{appointment}/payments/{payment}` and Time blocks under `/appointments/time-blocks/{timeBlock}`, with the route names `appointments.index`, `appointments.status`, `appointments.payments.store` and `appointments.time-blocks.store`. The `AppointmentView` enum holds the Day and Week views, and `AppointmentRowService::gridRow` shapes a grid row. The Dashboard's new-appointment link opens `/appointments?new=1`. The sidebar title stays Agenda. The old `/agenda` addresses do not redirect. Its tests live in `tests/Feature/Appointments`.
 
+The Configuration page uses English names too (ADR 0007). `ConfigurationController` serves the page that shows and saves the Hourly rate at `/configuration` (the React page `configuration`), under the route names `configuration.edit` and `configuration.update`. The sidebar title stays Definições and the page header links to `/configuration`. The old `/definicoes` address does not redirect. Its tests live in `tests/Feature/Configuration`.
+
 ## Dependency direction
 
 Dependencies point down this list. A layer may import the layers below it and never the ones above.

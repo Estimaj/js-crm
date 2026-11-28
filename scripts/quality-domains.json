@@ -109,13 +109,13 @@
     "Costs": {
         "files": [
             "app/Models/Setting.php",
-            "app/Http/Controllers/DefinicoesController.php",
+            "app/Http/Controllers/ConfigurationController.php",
             "app/Http/Requests/HourlyRateUpdateRequest.php",
-            "resources/js/pages/definicoes.tsx",
+            "resources/js/pages/configuration.tsx",
             "database/migrations/*_create_settings_table.php",
             "database/migrations/*_insert_the_settings_row.php"
         ],
-        "tests": ["tests/Feature/Definicoes/**"]
+        "tests": ["tests/Feature/Configuration/**"]
     },
     "Expenses": {
         "files": [

@@ -13,11 +13,11 @@ import { FormEventHandler } from 'react';
 const breadcrumbs: BreadcrumbItem[] = [
     {
         title: 'Definições',
-        href: '/definicoes',
+        href: '/configuration',
     },
 ];
 
-export default function Definicoes({ hourly_rate }: { hourly_rate: string }) {
+export default function Configuration({ hourly_rate }: { hourly_rate: string }) {
     const { data, setData, put, errors, processing, recentlySuccessful } = useForm({
         hourly_rate,
     });
@@ -25,7 +25,7 @@ export default function Definicoes({ hourly_rate }: { hourly_rate: string }) {
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
-        put('/definicoes', { preserveScroll: true });
+        put('/configuration', { preserveScroll: true });
     };
 
     return (
@@ -42,12 +42,12 @@ export default function Definicoes({ hourly_rate }: { hourly_rate: string }) {
                 >
                     <p className="text-muted-foreground text-sm">Guardado</p>
                 </Transition>
-                <Button type="submit" form="definicoes-form" disabled={processing}>
+                <Button type="submit" form="configuration-form" disabled={processing}>
                     Guardar alterações
                 </Button>
             </PageHeader>
 
-            <form id="definicoes-form" onSubmit={submit} className="max-w-xl">
+            <form id="configuration-form" onSubmit={submit} className="max-w-xl">
                 <Panel
                     title="Custos"
                     subtitle="O custo de mão de obra do salão por hora, usado no custo dos serviços e copiado para cada nova marcação."
