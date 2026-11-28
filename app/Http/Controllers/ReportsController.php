@@ -10,7 +10,7 @@ use Inertia\Response;
 
 /**
  * Assembles the Reports page for the chosen period: the balance by Expense kind with each line's
- * share of faturação. The figures come from the Balance service.
+ * share of revenue. The figures come from the Balance service.
  */
 class ReportsController extends Controller
 {
@@ -68,7 +68,7 @@ class ReportsController extends Controller
         ]);
     }
 
-    /** The amount as a percentage of faturação, or "—" when faturação is zero. */
+    /** The amount as a percentage of revenue, or "—" when revenue is zero. */
     private function share(int $amount, int $revenue): string
     {
         return $revenue === 0 ? '—' : number_format($amount * 100 / $revenue, 1, ',', '').'%';

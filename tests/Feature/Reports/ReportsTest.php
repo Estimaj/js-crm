@@ -125,7 +125,7 @@ class ReportsTest extends TestCase
             );
     }
 
-    public function test_the_iva_group_has_its_lines_and_total_and_flags_a_payable_difference(): void
+    public function test_the_vat_group_has_its_lines_and_total_and_flags_a_payable_difference(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -141,7 +141,7 @@ class ReportsTest extends TestCase
             ->where('sections.4.amount', "51,50{$eur}"));
     }
 
-    public function test_a_negative_iva_difference_is_not_flagged_and_lucro_is_unchanged(): void
+    public function test_a_negative_vat_difference_is_not_flagged_and_profit_is_unchanged(): void
     {
         $this->actingAs(User::factory()->create());
 

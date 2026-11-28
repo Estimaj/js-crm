@@ -13,7 +13,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Relatórios', href: '/reports' 
 type Line = { description: string; amount: string; percent: string };
 type Section = Line & { key: string; rows: Line[] };
 
-export default function Relatorios({
+export default function Reports({
     range,
     partial,
     cards,

@@ -23,7 +23,7 @@ type ObligationRow = EditableObligation & {
     tone: 'danger' | 'warning' | 'neutral';
 };
 
-export default function Obrigacoes({ cards, obligations, today }: { cards: Cards; obligations: ObligationRow[]; today: string }) {
+export default function Obligations({ cards, obligations, today }: { cards: Cards; obligations: ObligationRow[]; today: string }) {
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<ObligationRow | null>(null);
 
