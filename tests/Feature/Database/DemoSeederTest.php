@@ -443,7 +443,9 @@ class DemoSeederTest extends TestCase
             ['done', 'todo'],
             $obligations->map(fn ($o) => $o->status->value)->unique()->values()->all(),
         );
-        $this->assertSame(3, $obligations->whereNull('amount')->count());
+        $unconfirmed = $obligations->whereNull('amount');
+        $this->assertCount(3, $unconfirmed);
+        $this->assertSame('todo', $unconfirmed->map(fn ($o) => $o->status->value)->unique()->sole());
     }
 
     public function test_the_default_seeder_creates_only_the_login()

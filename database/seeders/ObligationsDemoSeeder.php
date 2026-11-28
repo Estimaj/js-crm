@@ -23,10 +23,11 @@ class ObligationsDemoSeeder extends Seeder
         [ObligationType::Irs, 'Retenções na fonte do mês anterior', 96_500],
         [ObligationType::Other, 'Renovação do seguro do espaço', 210_000],
         [ObligationType::Iva, 'IVA do mês anterior', 1_184_000],
-        [ObligationType::SocialSecurity, 'Contribuições da sócia-gerente', null],
         [ObligationType::Other, 'Taxa de licença municipal', 120_000],
-        [ObligationType::Irs, 'Pagamento por conta', null],
         [ObligationType::Iva, 'Declaração periódica de IVA', 1_320_000],
+        // The last three have no amount yet: they fall late in the month, so they are to do.
+        [ObligationType::SocialSecurity, 'Contribuições da sócia-gerente', null],
+        [ObligationType::Irs, 'Pagamento por conta', null],
         [ObligationType::Other, 'Entrega da declaração de rendimentos', null],
     ];
 
