@@ -293,7 +293,7 @@ run_claude() { # session-id session-name prompt-file log-file
         --permission-mode acceptEdits \
         --add-dir "$STATE_DIR" \
         --disallowedTools "${CLAUDE_DENY[@]}" \
-        --allowedTools "${CLAUDE_ALLOW[@]}") >"$4" 2>&1
+        --allowedTools "${CLAUDE_ALLOW[@]}") </dev/null >"$4" 2>&1
 }
 
 implement() { # issue title branch parent attempt feedback
@@ -672,7 +672,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
             --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
             --permission-mode acceptEdits --add-dir "$STATE_DIR" \
             --disallowedTools "${CLAUDE_DENY[@]}" \
-            --allowedTools "${allow[@]}") >"$log" 2>&1 || true
+            --allowedTools "${allow[@]}") </dev/null >"$log" 2>&1 || true
 }
 
 # Starts the three reviewers in parallel and returns their pids in REVIEWER_PIDS.
@@ -926,11 +926,32 @@ stack_issue() { # issue title branch parent
     echo "#$n stacked: $url"
 }
 
+# Stacks the issues in the queue ($1: "number<TAB>title" per line), each on the
+# branch before it. $2 is the branch the first one is stacked on.
+stack_queue() {
+    local queue=$1 parent=$2 n title branch count=0
+    while IFS=$'\t' read -r -u 3 n title; do
+        [ -n "$n" ] || continue
+        if [ "$MAX_ISSUES" -gt 0 ] && [ "$count" -ge "$MAX_ISSUES" ]; then
+            break
+        fi
+        # The queue is built once, so skip an issue closed since then (for example by a merged PR).
+        if [ "$(gh issue view "$n" --repo "$REPO" --json state --jq .state)" != OPEN ]; then
+            echo "skipping #$n: no longer open"
+            continue
+        fi
+        branch=$(branch_name "$n" "$title")
+        stack_issue "$n" "$title" "$branch" "$parent"
+        parent=$branch
+        count=$((count + 1))
+    done 3<<<"$queue"
+}
+
 main() {
     parse_args "$@"
     require_tools
 
-    local root parent branch n title count=0 queue tip
+    local root parent branch n title queue tip
     root=$(git rev-parse --show-toplevel)
     cd "$root"
     load_reviewers "$root"
@@ -963,21 +984,7 @@ main() {
     fi
 
     ensure_worktree
-    while IFS=$'\t' read -r n title; do
-        [ -n "$n" ] || continue
-        if [ "$MAX_ISSUES" -gt 0 ] && [ "$count" -ge "$MAX_ISSUES" ]; then
-            break
-        fi
-        # The queue is built once, so skip an issue closed since then (for example by a merged PR).
-        if [ "$(gh issue view "$n" --repo "$REPO" --json state --jq .state)" != OPEN ]; then
-            echo "skipping #$n: no longer open"
-            continue
-        fi
-        branch=$(branch_name "$n" "$title")
-        stack_issue "$n" "$title" "$branch" "$parent"
-        parent=$branch
-        count=$((count + 1))
-    done <<<"$queue"
+    stack_queue "$queue" "$parent"
 
     log "stack"
     awk -F'\t' '$3 == "stacked" { printf "  #%s  %s  %s\n", $1, $2, $4 }' "$STATE_FILE"
