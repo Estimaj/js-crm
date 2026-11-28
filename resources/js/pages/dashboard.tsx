@@ -30,6 +30,7 @@ interface Props {
     first_name: string;
     today: AppointmentRow[];
     today_date: string;
+    today_pending: number;
     revenue: { today: string; today_change: number | null; month: string; month_change: number | null };
     margin: { amount: string; percent: number | null };
     finance: {
@@ -109,7 +110,19 @@ function FinanceChart({ days }: { days: Props['finance']['days'] }) {
     );
 }
 
-export default function Dashboard({ date_label, greeting, first_name, today, today_date, revenue, margin, finance, low_stock, obligations }: Props) {
+export default function Dashboard({
+    date_label,
+    greeting,
+    first_name,
+    today,
+    today_date,
+    today_pending,
+    revenue,
+    margin,
+    finance,
+    low_stock,
+    obligations,
+}: Props) {
     const { pendingCount } = usePage<SharedData>().props;
 
     return (
@@ -158,7 +171,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                     </div>
                     <span className="text-muted-foreground text-xs">Marcações hoje</span>
                     <span className="mt-1 text-[24px] font-semibold tracking-[-0.02em] text-[#40332b]">{today.length}</span>
-                    <span className="text-muted-foreground mt-1.5 text-xs">por confirmar</span>
+                    {today_pending > 0 && <span className="text-muted-foreground mt-1.5 text-xs">{`${today_pending} por confirmar`}</span>}
                 </div>
             </div>
 

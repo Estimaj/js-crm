@@ -303,6 +303,51 @@ class DashboardTest extends TestCase
         );
     }
 
+    /** @return array<string, array{0: list<array{0: string, 1: string}>, 1: int}> */
+    public static function unconfirmedToday(): array
+    {
+        return [
+            'one pending, one confirmed' => [[['pending', '09:00'], ['confirmed', '11:00']], 1],
+            'two pending' => [[['pending', '09:00'], ['pending', '11:00']], 2],
+            'only confirmed or completed' => [[['confirmed', '09:00'], ['completed', '11:00']], 0],
+            'no appointments' => [[], 0],
+            'cancelled or no-show' => [[['cancelled', '09:00'], ['no_show', '11:00']], 0],
+        ];
+    }
+
+    /** @param list<array{0: string, 1: string}> $appointments */
+    #[DataProvider('unconfirmedToday')]
+    public function test_today_pending_counts_my_pending_appointments_of_today(array $appointments, int $expected): void
+    {
+        $this->actingAs($me = User::factory()->create());
+
+        foreach ($appointments as [$status, $time]) {
+            Appointment::factory()->for($me)->create(['status' => $status, 'starts_at' => "2026-11-23 {$time}:00", 'ends_at' => "2026-11-23 {$time}:00"]);
+        }
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('today_pending', $expected)
+            ->where('pendingCount', $expected)
+            ->has('today', count(array_filter($appointments, fn (array $a) => ! in_array($a[0], ['cancelled', 'no_show'], true))))
+        );
+    }
+
+    public function test_today_pending_leaves_out_other_days_and_other_staff_members(): void
+    {
+        $this->actingAs($me = User::factory()->create());
+        $other = User::factory()->create();
+
+        Appointment::factory()->for($me)->create(['status' => 'pending', 'starts_at' => '2026-11-24 09:00:00', 'ends_at' => '2026-11-24 10:00:00']);
+        Appointment::factory()->for($me)->create(['status' => 'pending', 'starts_at' => '2026-11-22 09:00:00', 'ends_at' => '2026-11-22 10:00:00']);
+        Appointment::factory()->for($other)->create(['status' => 'pending', 'starts_at' => '2026-11-23 09:00:00', 'ends_at' => '2026-11-23 10:00:00']);
+
+        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('today_pending', 0)
+            ->has('today', 0)
+            ->where('pendingCount', 2)
+        );
+    }
+
     public function test_salon_wide_figures_include_other_staff_members_visits(): void
     {
         $this->actingAs(User::factory()->create());
