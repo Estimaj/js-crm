@@ -36,6 +36,7 @@ class DemoSeeder extends Seeder
             fake()->seed(self::FAKER_SEED);
 
             $this->call(ClientsDemoSeeder::class);
+            $this->call(ClientFilesDemoSeeder::class);
         } finally {
             config(['app.faker_locale' => $default]);
         }
