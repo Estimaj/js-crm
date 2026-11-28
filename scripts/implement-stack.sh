@@ -72,9 +72,10 @@ CLAUDE_ALLOW=(
     'Bash(git add:*)' 'Bash(git commit:*)' 'Bash(git checkout:*)' 'Bash(git switch:*)'
     'Bash(git branch:*)' 'Bash(git rev-parse:*)' 'Bash(git rev-list:*)'
     'Bash(git merge-base:*)' 'Bash(git fetch:*)' 'Bash(git ls-files:*)' 'Bash(git restore:*)'
+    'Bash(git mv:*)'
     'Bash(gh issue view:*)' 'Bash(gh issue list:*)'
     'Bash(gh run view:*)' 'Bash(gh pr view:*)' 'Bash(gh pr checks:*)'
-    'Bash(php:*)' 'Bash(composer:*)' 'Bash(vendor/bin/*)' 'Bash(npm:*)' 'Bash(npx:*)'
+    'Bash(php:*)' 'Bash(composer:*)' 'Bash(vendor/bin/*)' 'Bash(./vendor/bin/*)' 'Bash(npm:*)' 'Bash(npx:*)'
     'Bash(node:*)' 'Bash(scripts/bootstrap.sh:*)' 'Bash(ls:*)' 'Bash(cat:*)'
     'Bash(grep:*)' 'Bash(rg:*)' 'Bash(sed:*)' 'Bash(jq:*)'
     'Bash(mkdir:*)' 'Bash(cp:*)' 'Bash(touch:*)' 'Bash(head:*)' 'Bash(tail:*)'
@@ -152,7 +153,20 @@ require_tools() {
 # issue wins; "stacked" is the only status that counts as done.
 state_set() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >>"$STATE_FILE"; }
 stacked_issues() { awk -F'\t' '$3 == "stacked" { print $1 }' "$STATE_FILE"; }
-tip_branch() { awk -F'\t' '$3 == "stacked" { b = $2 } END { print b }' "$STATE_FILE"; }
+# Prints the branch the next ticket is stacked on: the last stacked ticket's branch
+# while its pull request is open. Once that pull request has merged, its branch is
+# gone and its commits are in the base branch, so nothing is printed and the next
+# ticket is rooted at the base branch.
+tip_branch() {
+    local branch url state
+    read -r branch url < <(awk -F'\t' '$3 == "stacked" { b = $2; u = $4 } END { print b, u }' "$STATE_FILE")
+    [ -n "$branch" ] || return 0
+    state=$(gh pr view "${url##*/}" --repo "$REPO" --json state --jq .state) \
+        || die "could not read the state of $url"
+    if [ "$state" = OPEN ]; then
+        printf '%s' "$branch"
+    fi
+}
 
 issue_dir() {
     mkdir -p "$STATE_DIR/issue-$1"
@@ -327,6 +341,11 @@ implement() { # issue title branch parent attempt feedback
     fi
     if [ "$(git -C "$WORKTREE" rev-parse HEAD)" = "$before" ]; then
         echo "warning: attempt $attempt for #$n made no new commit" >&2
+    fi
+    # Without any commit on top of the parent there is no pull request to open. An
+    # attempt that adds nothing is still reviewed: the review decides whether to retry.
+    if [ "$(git -C "$WORKTREE" rev-list --count "origin/$parent..HEAD")" -eq 0 ]; then
+        die "implement made no commit for #$n, so there is nothing to open a pull request for. Session $sid, see $log"
     fi
     touch "$dir/implemented"
 }
@@ -860,7 +879,8 @@ stack_issue() { # issue title branch parent
         fi
 
         push_branch "$branch"
-        url=$(open_or_get_pr "$n" "$title" "$branch" "$parent")
+        url=$(open_or_get_pr "$n" "$title" "$branch" "$parent") || url=""
+        [ -n "$url" ] || die "could not open the pull request for $branch"
         pr=${url##*/}
         echo "PR $url (attempt $attempt)"
 
