@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Produtos;
+namespace Tests\Feature\Products;
 
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -10,7 +10,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-class ProdutosTest extends TestCase
+class ProductsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -21,6 +21,16 @@ class ProdutosTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create();
+    }
+
+    public function test_old_portuguese_addresses_return_404_without_redirect(): void
+    {
+        $product = Product::factory()->create();
+
+        $this->actingAs($this->user)->get('/produtos')->assertNotFound();
+        $this->actingAs($this->user)->get("/produtos/{$product->id}")->assertNotFound();
+        $this->actingAs($this->user)->post("/produtos/{$product->id}/movimentos")->assertNotFound();
+        $this->actingAs($this->user)->post("/produtos/{$product->id}/movimentos/1/reverter")->assertNotFound();
     }
 
     /**
@@ -53,20 +63,20 @@ class ProdutosTest extends TestCase
     {
         $product = Product::factory()->create();
 
-        $this->get('/produtos')->assertRedirect('/login');
-        $this->get('/produtos/create')->assertRedirect('/login');
-        $this->post('/produtos', $this->validInput())->assertRedirect('/login');
-        $this->get('/produtos/'.$product->id.'/edit')->assertRedirect('/login');
-        $this->put('/produtos/'.$product->id, $this->validInput())->assertRedirect('/login');
-        $this->delete('/produtos/'.$product->id)->assertRedirect('/login');
+        $this->get('/products')->assertRedirect('/login');
+        $this->get('/products/create')->assertRedirect('/login');
+        $this->post('/products', $this->validInput())->assertRedirect('/login');
+        $this->get('/products/'.$product->id.'/edit')->assertRedirect('/login');
+        $this->put('/products/'.$product->id, $this->validInput())->assertRedirect('/login');
+        $this->delete('/products/'.$product->id)->assertRedirect('/login');
     }
 
     public function test_a_staff_member_can_create_a_product(): void
     {
         $this->actingAs($this->user)
-            ->post('/produtos', $this->validInput())
+            ->post('/products', $this->validInput())
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/produtos');
+            ->assertRedirect('/products');
 
         $product = Product::query()->sole();
         $this->assertSame('Coloração 6.0', $product->name);
@@ -79,7 +89,7 @@ class ProdutosTest extends TestCase
     public function test_the_minimum_quantity_is_optional_and_defaults_to_zero(): void
     {
         $this->actingAs($this->user)
-            ->post('/produtos', $this->validInput(['minimum_quantity' => '']))
+            ->post('/products', $this->validInput(['minimum_quantity' => '']))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(0, Product::query()->sole()->minimum_quantity);
@@ -88,10 +98,10 @@ class ProdutosTest extends TestCase
     public function test_the_create_page_renders_the_form(): void
     {
         $this->actingAs($this->user)
-            ->get('/produtos/create')
+            ->get('/products/create')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('produtos/form')
+                ->component('products/form')
                 ->where('product', null)
             );
     }
@@ -107,10 +117,10 @@ class ProdutosTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->get('/produtos/'.$product->id.'/edit')
+            ->get('/products/'.$product->id.'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('produtos/form')
+                ->component('products/form')
                 ->where('product.name', 'Champô')
                 ->where('product.unit', 'g')
                 ->where('product.content_quantity', '500,5')
@@ -124,9 +134,9 @@ class ProdutosTest extends TestCase
         $product = Product::factory()->create();
 
         $this->actingAs($this->user)
-            ->put('/produtos/'.$product->id, $this->validInput(['name' => 'Novo nome', 'unit' => 'g', 'total_cost' => '3.5']))
+            ->put('/products/'.$product->id, $this->validInput(['name' => 'Novo nome', 'unit' => 'g', 'total_cost' => '3.5']))
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/produtos');
+            ->assertRedirect('/products');
 
         $product->refresh();
         $this->assertSame('Novo nome', $product->name);
@@ -139,10 +149,10 @@ class ProdutosTest extends TestCase
     public function test_invalid_products_are_rejected(array $overrides, string $errorField): void
     {
         $this->actingAs($this->user)
-            ->from('/produtos/create')
-            ->post('/produtos', $this->validInput($overrides))
+            ->from('/products/create')
+            ->post('/products', $this->validInput($overrides))
             ->assertSessionHasErrors($errorField)
-            ->assertRedirect('/produtos/create');
+            ->assertRedirect('/products/create');
 
         $this->assertSame(0, Product::query()->count());
     }
@@ -169,7 +179,7 @@ class ProdutosTest extends TestCase
         $product = Product::factory()->create(['name' => 'Original']);
 
         $this->actingAs($this->user)
-            ->put('/produtos/'.$product->id, $this->validInput(['name' => '']))
+            ->put('/products/'.$product->id, $this->validInput(['name' => '']))
             ->assertSessionHasErrors('name');
 
         $this->assertSame('Original', $product->refresh()->name);
@@ -204,10 +214,10 @@ class ProdutosTest extends TestCase
         $this->move($product, 5_000);
 
         $this->actingAs($this->user)
-            ->get('/produtos')
+            ->get('/products')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('produtos/index')
+                ->component('products/index')
                 ->has('products.data', 1)
                 ->where('products.data.0.name', 'Coloração')
                 ->where('products.data.0.cost_per_unit', "0,10\u{00A0}€/ml")
@@ -222,7 +232,7 @@ class ProdutosTest extends TestCase
         Product::factory()->create(['unit' => 'g']);
 
         $this->actingAs($this->user)
-            ->get('/produtos')
+            ->get('/products')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('products.data.0.stock', "0\u{00A0}g")
             );
@@ -238,7 +248,7 @@ class ProdutosTest extends TestCase
         Product::factory()->create(['name' => 'Sem mínimo', 'minimum_quantity' => 0]);
 
         $this->actingAs($this->user)
-            ->get('/produtos')
+            ->get('/products')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('products.data', fn ($products) => collect($products)->pluck('low_stock', 'name')->all() == [
                     'Baixo' => true,
@@ -255,7 +265,7 @@ class ProdutosTest extends TestCase
         Product::factory()->create(['name' => 'Amoníaco']);
 
         $this->actingAs($this->user)
-            ->get('/produtos')
+            ->get('/products')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('products.data.0.name', 'Amoníaco')
                 ->where('products.data.1.name', 'Zinco')
@@ -269,7 +279,7 @@ class ProdutosTest extends TestCase
         Product::factory()->create(['name' => 'Condicionador']);
 
         $this->actingAs($this->user)
-            ->get('/produtos?search=champ')
+            ->get('/products?search=champ')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('search', 'champ')
                 ->has('products.data', 1)
@@ -283,7 +293,7 @@ class ProdutosTest extends TestCase
         Product::factory()->create(['name' => 'Outro']);
 
         $this->actingAs($this->user)
-            ->get('/produtos?search=%25')
+            ->get('/products?search=%25')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('products.data', 1)
                 ->where('products.data.0.name', 'Desconto 100%')
@@ -296,10 +306,10 @@ class ProdutosTest extends TestCase
         $this->move($product, 5_000, 'inbound');
 
         $this->actingAs($this->user)
-            ->delete('/produtos/'.$product->id)
-            ->assertRedirect('/produtos');
+            ->delete('/products/'.$product->id)
+            ->assertRedirect('/products');
 
-        $this->get('/produtos')->assertInertia(fn (Assert $page) => $page->has('products.data', 0));
+        $this->get('/products')->assertInertia(fn (Assert $page) => $page->has('products.data', 0));
         $this->assertSoftDeleted($product);
         $this->assertSame(1, StockMovement::query()->where('product_id', $product->id)->count());
     }
@@ -309,7 +319,7 @@ class ProdutosTest extends TestCase
         $product = Product::factory()->create();
         $product->delete();
 
-        $this->actingAs($this->user)->get('/produtos/'.$product->id.'/edit')->assertNotFound();
-        $this->put('/produtos/'.$product->id, $this->validInput())->assertNotFound();
+        $this->actingAs($this->user)->get('/products/'.$product->id.'/edit')->assertNotFound();
+        $this->put('/products/'.$product->id, $this->validInput())->assertNotFound();
     }
 }

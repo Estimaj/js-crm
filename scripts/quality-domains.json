@@ -70,9 +70,9 @@
             "app/Models/PurchaseLine.php",
             "app/Models/StockMovement.php",
             "app/Models/Supplier.php",
-            "app/Http/Controllers/ComprasController.php",
-            "app/Http/Controllers/FornecedoresController.php",
-            "app/Http/Controllers/ProdutosController.php",
+            "app/Http/Controllers/PurchasesController.php",
+            "app/Http/Controllers/SuppliersController.php",
+            "app/Http/Controllers/ProductsController.php",
             "app/Http/Controllers/StockMovementsController.php",
             "app/Http/Requests/ProductRequest.php",
             "app/Http/Requests/PurchaseRequest.php",
@@ -83,9 +83,9 @@
             "app/Enums/StockAdjustmentDirection.php",
             "app/Enums/StockMovementType.php",
             "app/Services/Stock/**",
-            "resources/js/pages/compras/**",
-            "resources/js/pages/fornecedores/**",
-            "resources/js/pages/produtos/**",
+            "resources/js/pages/purchases/**",
+            "resources/js/pages/suppliers/**",
+            "resources/js/pages/products/**",
             "database/migrations/*_create_suppliers_table.php",
             "database/migrations/*_create_products_table.php",
             "database/migrations/*_create_purchases_table.php",
@@ -93,7 +93,7 @@
             "database/migrations/*_create_stock_movements_table.php",
             "database/migrations/*_make_stock_movement_reversals_unique.php"
         ],
-        "tests": ["tests/Feature/Compras/**", "tests/Feature/Fornecedores/**", "tests/Feature/Produtos/**"]
+        "tests": ["tests/Feature/Purchases/**", "tests/Feature/Suppliers/**", "tests/Feature/Products/**"]
     },
     "Payments": {
         "files": [
@@ -145,7 +145,7 @@
             "tests/Feature/Financeiro/ExpenseTest.php",
             "tests/Feature/Financeiro/ExpensesTest.php",
             "tests/Feature/Financeiro/ExpenseManagementTest.php",
-            "tests/Feature/Compras/PurchaseVatRateTest.php"
+            "tests/Feature/Purchases/PurchaseVatRateTest.php"
         ]
     },
     "Results": {

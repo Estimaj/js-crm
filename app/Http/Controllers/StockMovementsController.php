@@ -13,22 +13,22 @@ class StockMovementsController extends Controller
 {
     public function __construct(private readonly StockLedgerService $ledger) {}
 
-    public function store(StockAdjustmentRequest $request, Product $produto): RedirectResponse
+    public function store(StockAdjustmentRequest $request, Product $product): RedirectResponse
     {
-        $this->ledger->adjust($produto, $request->signedQuantity(), $request->string('reason')->toString(), $request->user());
+        $this->ledger->adjust($product, $request->signedQuantity(), $request->string('reason')->toString(), $request->user());
 
-        return to_route('produtos.show', $produto);
+        return to_route('products.show', $product);
     }
 
-    public function reverse(Request $request, Product $produto, StockMovement $movimento): RedirectResponse
+    public function reverse(Request $request, Product $product, StockMovement $movement): RedirectResponse
     {
-        abort_unless($movimento->product_id === $produto->id, 404);
+        abort_unless($movement->product_id === $product->id, 404);
 
-        if ($this->ledger->reverse($movimento, $request->user()) === null) {
-            return to_route('produtos.show', $produto)
+        if ($this->ledger->reverse($movement, $request->user()) === null) {
+            return to_route('products.show', $product)
                 ->withErrors(['reversal' => 'Este movimento já foi revertido.']);
         }
 
-        return to_route('produtos.show', $produto);
+        return to_route('products.show', $product);
     }
 }

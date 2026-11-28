@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Compras;
+namespace Tests\Feature\Purchases;
 
 use App\Models\Product;
 use App\Models\Purchase;
@@ -64,8 +64,8 @@ class PurchaseVatRateTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get('/compras/create')->assertOk();
-        $this->post('/compras', $this->payload(['vat_rate' => 23]))->assertRedirect();
+        $this->get('/purchases/create')->assertOk();
+        $this->post('/purchases', $this->payload(['vat_rate' => 23]))->assertRedirect();
 
         $this->assertSame(23, Purchase::query()->latest('id')->firstOrFail()->vat_rate);
     }
@@ -74,16 +74,16 @@ class PurchaseVatRateTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $this->post('/compras', $this->payload(['vat_rate' => 0]))->assertRedirect();
+        $this->post('/purchases', $this->payload(['vat_rate' => 0]))->assertRedirect();
         $purchase = Purchase::query()->latest('id')->firstOrFail();
         $this->assertSame(0, $purchase->vat_rate);
 
-        $this->get("/compras/{$purchase->id}/edit")->assertInertia(fn (Assert $page) => $page->where('purchase.vat_rate', 0));
+        $this->get("/purchases/{$purchase->id}/edit")->assertInertia(fn (Assert $page) => $page->where('purchase.vat_rate', 0));
 
-        $this->put("/compras/{$purchase->id}", $this->payload(['vat_rate' => 23, 'supplier_id' => $purchase->supplier_id]))->assertRedirect();
+        $this->put("/purchases/{$purchase->id}", $this->payload(['vat_rate' => 23, 'supplier_id' => $purchase->supplier_id]))->assertRedirect();
         $this->assertSame(23, $purchase->fresh()->vat_rate);
 
-        $this->put("/compras/{$purchase->id}", $this->payload(['vat_rate' => 0, 'supplier_id' => $purchase->supplier_id]))->assertRedirect();
+        $this->put("/purchases/{$purchase->id}", $this->payload(['vat_rate' => 0, 'supplier_id' => $purchase->supplier_id]))->assertRedirect();
         $this->assertSame(0, $purchase->fresh()->vat_rate);
     }
 
@@ -92,7 +92,7 @@ class PurchaseVatRateTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         foreach ([6, 13, -1, 'abc', ''] as $rate) {
-            $this->post('/compras', $this->payload(['vat_rate' => $rate]))->assertSessionHasErrors('vat_rate');
+            $this->post('/purchases', $this->payload(['vat_rate' => $rate]))->assertSessionHasErrors('vat_rate');
         }
 
         $this->assertSame(0, Purchase::query()->count());
@@ -103,6 +103,6 @@ class PurchaseVatRateTest extends TestCase
         $this->actingAs(User::factory()->create());
         $purchase = Purchase::factory()->create(['vat_rate' => 0]);
 
-        $this->get("/compras/{$purchase->id}")->assertInertia(fn (Assert $page) => $page->where('purchase.vat_rate', 0));
+        $this->get("/purchases/{$purchase->id}")->assertInertia(fn (Assert $page) => $page->where('purchase.vat_rate', 0));
     }
 }

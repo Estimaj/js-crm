@@ -11,20 +11,20 @@ export interface StockSummaryData {
 }
 
 const tabs = [
-    { href: '/produtos', label: 'Produtos' },
-    { href: '/compras', label: 'Compras' },
+    { href: '/products', label: 'Produtos' },
+    { href: '/purchases', label: 'Compras' },
 ];
 
 /** The top of Stock e material: header, the three summary cards and the Produtos | Compras tabs. */
-export function StockHeader({ summary, active }: { summary: StockSummaryData; active: '/produtos' | '/compras' }) {
+export function StockHeader({ summary, active }: { summary: StockSummaryData; active: '/products' | '/purchases' }) {
     return (
         <>
             <PageHeader label="Inventário e consumíveis" title="Stock e material" subtitle="Compras, quantidades e stock mínimo por produto.">
                 <Button asChild variant="outline">
-                    <Link href="/produtos/create">Novo produto</Link>
+                    <Link href="/products/create">Novo produto</Link>
                 </Button>
                 <Button asChild>
-                    <Link href="/compras/create">Registar compra</Link>
+                    <Link href="/purchases/create">Registar compra</Link>
                 </Button>
             </PageHeader>
 

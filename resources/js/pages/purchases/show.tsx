@@ -24,18 +24,18 @@ interface PurchaseDetail {
     }[];
 }
 
-export default function ComprasShow({ purchase }: { purchase: PurchaseDetail }) {
+export default function PurchasesShow({ purchase }: { purchase: PurchaseDetail }) {
     const { errors } = usePage().props;
     const underReview = purchase.status === 'under_review';
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Compras', href: '/compras' },
-        { title: `Compra #${purchase.id}`, href: `/compras/${purchase.id}` },
+        { title: 'Compras', href: '/purchases' },
+        { title: `Compra #${purchase.id}`, href: `/purchases/${purchase.id}` },
     ];
 
     const confirm = () => {
         if (window.confirm('Confirmar esta compra? Os produtos entram em stock e as linhas deixam de poder ser alteradas.')) {
-            router.post(`/compras/${purchase.id}/confirmar`, {}, { preserveScroll: true });
+            router.post(`/purchases/${purchase.id}/confirm`, {}, { preserveScroll: true });
         }
     };
 
@@ -43,7 +43,7 @@ export default function ComprasShow({ purchase }: { purchase: PurchaseDetail }) 
         const message = underReview ? 'Apagar esta compra?' : 'Apagar esta compra? O stock que ela adicionou é revertido.';
 
         if (window.confirm(message)) {
-            router.delete(`/compras/${purchase.id}`);
+            router.delete(`/purchases/${purchase.id}`);
         }
     };
 
@@ -56,7 +56,7 @@ export default function ComprasShow({ purchase }: { purchase: PurchaseDetail }) 
                 {underReview && (
                     <>
                         <Button asChild variant="outline">
-                            <Link href={`/compras/${purchase.id}/edit`}>Editar</Link>
+                            <Link href={`/purchases/${purchase.id}/edit`}>Editar</Link>
                         </Button>
                         <Button onClick={confirm}>Confirmar compra</Button>
                     </>
@@ -67,7 +67,7 @@ export default function ComprasShow({ purchase }: { purchase: PurchaseDetail }) 
             </PageHeader>
 
             <p className="text-muted-foreground -mt-3 mb-4 text-sm">
-                <Link href={`/fornecedores/${purchase.supplier.id}`} className="underline">
+                <Link href={`/suppliers/${purchase.supplier.id}`} className="underline">
                     {purchase.supplier.name}
                 </Link>{' '}
                 · {purchase.date} · IVA {purchase.vat_rate}%{purchase.confirmed_at && ` · confirmada em ${purchase.confirmed_at}`}
@@ -89,7 +89,7 @@ export default function ComprasShow({ purchase }: { purchase: PurchaseDetail }) 
                         {purchase.lines.map((line) => (
                             <tr key={line.id}>
                                 <td>
-                                    <Link href={`/produtos/${line.product.id}`}>
+                                    <Link href={`/products/${line.product.id}`}>
                                         <strong>{line.product.name}</strong>
                                     </Link>
                                 </td>

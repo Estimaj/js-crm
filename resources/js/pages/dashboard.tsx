@@ -129,7 +129,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                 <QuickLink href="/clients/create" icon={UserPlus}>
                     Adicionar cliente
                 </QuickLink>
-                <QuickLink href="/compras/create" icon={Receipt}>
+                <QuickLink href="/purchases/create" icon={Receipt}>
                     Registar despesa
                 </QuickLink>
             </div>
@@ -245,7 +245,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                 </Panel>
             </div>
 
-            <Panel title="Stock a acompanhar" subtitle="Produtos abaixo do mínimo" href="/produtos" linkLabel="Gerir inventário">
+            <Panel title="Stock a acompanhar" subtitle="Produtos abaixo do mínimo" href="/products" linkLabel="Gerir inventário">
                 {low_stock.length === 0 ? (
                     <p className="text-muted-foreground py-2 text-sm">Nenhum produto abaixo do mínimo.</p>
                 ) : (
@@ -256,7 +256,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                                     <Package className="size-4" />
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <Link href={`/produtos/${product.id}`} className="block truncate text-sm font-medium hover:underline">
+                                    <Link href={`/products/${product.id}`} className="block truncate text-sm font-medium hover:underline">
                                         {product.name}
                                     </Link>
                                     <span className="text-muted-foreground text-xs">mín. {product.minimum_quantity}</span>

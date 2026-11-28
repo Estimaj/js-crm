@@ -47,7 +47,7 @@ interface CostHistoryRow {
     unit_cost: string;
 }
 
-export default function ProdutosShow({
+export default function ProductsShow({
     product,
     movements,
     cost_history,
@@ -64,18 +64,18 @@ export default function ProdutosShow({
     });
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Stock e Material', href: '/produtos' },
-        { title: product.name, href: `/produtos/${product.id}` },
+        { title: 'Stock e Material', href: '/products' },
+        { title: product.name, href: `/products/${product.id}` },
     ];
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        post(`/produtos/${product.id}/movimentos`, { preserveScroll: true, onSuccess: () => reset() });
+        post(`/products/${product.id}/movements`, { preserveScroll: true, onSuccess: () => reset() });
     };
 
     const reverse = (movement: MovementRow) => {
         if (window.confirm('Reverter este movimento? Fica registado um movimento de reversão e o original não é alterado.')) {
-            router.post(`/produtos/${product.id}/movimentos/${movement.id}/reverter`, {}, { preserveScroll: true });
+            router.post(`/products/${product.id}/movements/${movement.id}/reverse`, {}, { preserveScroll: true });
         }
     };
 
@@ -90,7 +90,7 @@ export default function ProdutosShow({
             >
                 <StatusPill status={product.low_stock ? 'below_minimum' : 'in_stock'} />
                 <Button asChild variant="outline">
-                    <Link href={`/produtos/${product.id}/edit`}>Editar</Link>
+                    <Link href={`/products/${product.id}/edit`}>Editar</Link>
                 </Button>
             </PageHeader>
 
@@ -159,7 +159,7 @@ export default function ProdutosShow({
                                             <td>{entry.unit_cost}</td>
                                             <td className="text-right">
                                                 <Button asChild variant="ghost" size="sm">
-                                                    <Link href={`/compras/${entry.purchase_id}`}>Ver compra</Link>
+                                                    <Link href={`/purchases/${entry.purchase_id}`}>Ver compra</Link>
                                                 </Button>
                                             </td>
                                         </tr>
