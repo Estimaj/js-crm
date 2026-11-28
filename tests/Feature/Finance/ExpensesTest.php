@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Financeiro;
+namespace Tests\Feature\Finance;
 
 use App\Models\Expense;
 use App\Models\User;
@@ -36,13 +36,13 @@ class ExpensesTest extends TestCase
     {
         auth()->logout();
 
-        $this->post('/financeiro/despesas', $this->input())->assertRedirect('/login');
+        $this->post('/finance/expenses', $this->input())->assertRedirect('/login');
         $this->assertSame(0, Expense::count());
     }
 
     public function test_a_paid_expense_is_stored_in_thousandths_with_paid_at_set(): void
     {
-        $this->post('/financeiro/despesas', $this->input(['amount' => '1250,5']))->assertSessionHasNoErrors();
+        $this->post('/finance/expenses', $this->input(['amount' => '1250,5']))->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('expenses', [
             'description' => 'Renda do espaço',
@@ -57,7 +57,7 @@ class ExpensesTest extends TestCase
 
     public function test_a_pending_expense_has_no_paid_at(): void
     {
-        $this->post('/financeiro/despesas', $this->input(['amount' => '40', 'vat_rate' => 0, 'kind' => 'variable', 'status' => 'pending']))
+        $this->post('/finance/expenses', $this->input(['amount' => '40', 'vat_rate' => 0, 'kind' => 'variable', 'status' => 'pending']))
             ->assertSessionHasNoErrors();
 
         $expense = Expense::firstOrFail();
@@ -68,26 +68,26 @@ class ExpensesTest extends TestCase
 
     public function test_a_vat_rate_other_than_23_or_0_is_rejected(): void
     {
-        $this->post('/financeiro/despesas', $this->input(['vat_rate' => 6]))->assertSessionHasErrors('vat_rate');
+        $this->post('/finance/expenses', $this->input(['vat_rate' => 6]))->assertSessionHasErrors('vat_rate');
         $this->assertSame(0, Expense::count());
     }
 
     public function test_an_unknown_kind_or_status_is_rejected(): void
     {
-        $this->post('/financeiro/despesas', $this->input(['kind' => 'luxury']))->assertSessionHasErrors('kind');
-        $this->post('/financeiro/despesas', $this->input(['status' => 'late']))->assertSessionHasErrors('status');
+        $this->post('/finance/expenses', $this->input(['kind' => 'luxury']))->assertSessionHasErrors('kind');
+        $this->post('/finance/expenses', $this->input(['status' => 'late']))->assertSessionHasErrors('status');
     }
 
     public function test_a_missing_or_zero_amount_is_rejected(): void
     {
-        $this->post('/financeiro/despesas', $this->input(['amount' => '']))->assertSessionHasErrors('amount');
-        $this->post('/financeiro/despesas', $this->input(['amount' => '0']))->assertSessionHasErrors('amount');
+        $this->post('/finance/expenses', $this->input(['amount' => '']))->assertSessionHasErrors('amount');
+        $this->post('/finance/expenses', $this->input(['amount' => '0']))->assertSessionHasErrors('amount');
         $this->assertSame(0, Expense::count());
     }
 
     public function test_description_and_date_are_required(): void
     {
-        $this->post('/financeiro/despesas', $this->input(['description' => '', 'date' => '']))
+        $this->post('/finance/expenses', $this->input(['description' => '', 'date' => '']))
             ->assertSessionHasErrors(['description', 'date']);
     }
 }

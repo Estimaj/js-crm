@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Obrigacoes;
+namespace Tests\Feature\Obligations;
 
 use App\Enums\ObligationStatus;
 use App\Enums\ObligationType;

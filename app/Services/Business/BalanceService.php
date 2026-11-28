@@ -13,9 +13,9 @@ use App\Models\PurchaseLine;
 use Carbon\CarbonImmutable;
 
 /**
- * The salon's figures over a period: Revenue, Payments received, Despesas,
+ * The salon's figures over a period: Revenue, Payments received, Expenses,
  * Profit and Expected balance, in thousandths (ADR 0002). Only confirmed
- * money counts in Despesas and Profit; the Expected balance also counts what
+ * money counts in Expenses and Profit; the Expected balance also counts what
  * is not settled yet.
  */
 final class BalanceService
@@ -42,19 +42,19 @@ final class BalanceService
         $allExpenses = $this->expenses($first, $after);
         $purchases = $this->purchases($first, $after);
 
-        $despesas = $paidExpenses + $purchases;
+        $expenses = $paidExpenses + $purchases;
 
         return [
             'revenue' => $revenue,
             'payments_received' => $this->paymentsReceived($first, $after),
-            'expenses' => $despesas,
-            'profit' => $revenue - $despesas,
+            'expenses' => $expenses,
+            'profit' => $revenue - $expenses,
             'expected_balance' => $revenue + $open - $allExpenses - $purchases,
         ];
     }
 
     /**
-     * What Relatórios shows: the figures, the paid Expenses grouped by kind
+     * What Reports shows: the figures, the paid Expenses grouped by kind
      * with sub-rows summed by description, the confirmed Purchases' total, the
      * reference VAT (on sales, on costs and their difference; it never changes
      * Profit) and whether the range ends after today (Europe/Lisbon).

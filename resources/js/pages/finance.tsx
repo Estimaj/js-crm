@@ -13,7 +13,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { HandCoins, PiggyBank, Plus, Receipt, TrendingUp, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Financeiro', href: '/financeiro' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Financeiro', href: '/finance' }];
 
 type Cards = {
     revenue: string;
@@ -26,7 +26,7 @@ type Cards = {
 type ExpenseRow = EditableExpense & { kind: string; amount: string; date: string; status: 'paid' | 'pending' };
 type PurchaseRow = { id: number; supplier: string; total: string; date: string };
 
-export default function Financeiro({
+export default function Finance({
     range,
     today,
     cards,
@@ -44,16 +44,16 @@ export default function Financeiro({
     const [recording, setRecording] = useState(false);
     const [editing, setEditing] = useState<ExpenseRow | null>(null);
 
-    const markPaid = (expense: ExpenseRow) => router.post(`/financeiro/despesas/${expense.id}/pagar`, {}, { preserveScroll: true });
+    const markPaid = (expense: ExpenseRow) => router.post(`/finance/expenses/${expense.id}/pay`, {}, { preserveScroll: true });
 
     const remove = (expense: ExpenseRow) => {
         if (window.confirm(`Apagar a despesa "${expense.description}"? Esta ação não pode ser desfeita.`)) {
-            router.delete(`/financeiro/despesas/${expense.id}`, { preserveScroll: true });
+            router.delete(`/finance/expenses/${expense.id}`, { preserveScroll: true });
         }
     };
 
     const pick = (next: DateRange) => {
-        router.get('/financeiro', { start: next.from, end: next.to }, { preserveScroll: true, preserveState: true });
+        router.get('/finance', { start: next.from, end: next.to }, { preserveScroll: true, preserveState: true });
     };
 
     return (

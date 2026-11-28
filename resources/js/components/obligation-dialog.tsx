@@ -31,9 +31,9 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: onClose };
         if (obligation) {
-            put(`/obrigacoes/${obligation.id}`, options);
+            put(`/obligations/${obligation.id}`, options);
         } else {
-            post('/obrigacoes', options);
+            post('/obligations', options);
         }
     };
 

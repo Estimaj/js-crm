@@ -9,10 +9,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Assembles the Relatórios page for the chosen period: the balance by Expense kind with each line's
- * share of faturação. The figures come from the Balance service.
+ * Assembles the Reports page for the chosen period: the balance by Expense kind with each line's
+ * share of revenue. The figures come from the Balance service.
  */
-class RelatoriosController extends Controller
+class ReportsController extends Controller
 {
     private const GROUPS = [
         'fixed' => 'Despesas fixas',
@@ -50,7 +50,7 @@ class RelatoriosController extends Controller
 
         $sections[] = ['key' => 'profit'] + $line('Lucro', $report['figures']['profit']) + ['rows' => []];
 
-        return Inertia::render('relatorios', [
+        return Inertia::render('reports', [
             'range' => ['from' => $start->toDateString(), 'to' => $end->toDateString()],
             'partial' => $report['partial'],
             'cards' => [
@@ -68,7 +68,7 @@ class RelatoriosController extends Controller
         ]);
     }
 
-    /** The amount as a percentage of faturação, or "—" when faturação is zero. */
+    /** The amount as a percentage of revenue, or "—" when revenue is zero. */
     private function share(int $amount, int $revenue): string
     {
         return $revenue === 0 ? '—' : number_format($amount * 100 / $revenue, 1, ',', '').'%';

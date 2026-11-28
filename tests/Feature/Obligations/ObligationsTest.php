@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Obrigacoes;
+namespace Tests\Feature\Obligations;
 
 use App\Models\Obligation;
 use App\Models\User;
@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class ObrigacoesTest extends TestCase
+class ObligationsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -21,7 +21,14 @@ class ObrigacoesTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $this->get('/obrigacoes')->assertRedirect('/login');
+        $this->get('/obligations')->assertRedirect('/login');
+    }
+
+    public function test_the_old_portuguese_address_no_longer_exists(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/obrigacoes')->assertNotFound();
     }
 
     public function test_to_do_obligations_come_first_by_due_date_then_done_ones(): void
@@ -32,10 +39,10 @@ class ObrigacoesTest extends TestCase
         Obligation::factory()->done()->create(['description' => 'Feita tarde', 'due_date' => '2026-12-01']);
         Obligation::factory()->create(['description' => 'Cedo', 'due_date' => '2026-11-01']);
 
-        $this->get('/obrigacoes')
+        $this->get('/obligations')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('obrigacoes')
+                ->component('obligations')
                 ->where('obligations.0.description', 'Cedo')
                 ->where('obligations.1.description', 'Tarde')
                 ->where('obligations.2.description', 'Feita cedo')
@@ -49,7 +56,7 @@ class ObrigacoesTest extends TestCase
         Obligation::factory()->socialSecurity()->create(['description' => 'Contribuições', 'due_date' => '2026-12-20', 'amount' => 123_450]);
         Obligation::factory()->irs()->withoutAmount()->done()->create(['due_date' => '2027-06-30']);
 
-        $this->get('/obrigacoes')
+        $this->get('/obligations')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('obligations.0.type', 'Segurança Social')
                 ->where('obligations.0.due_date', '20/12/2026')
@@ -71,7 +78,7 @@ class ObrigacoesTest extends TestCase
         Obligation::factory()->create(['description' => 'um mês e um dia', 'due_date' => '2026-12-26']);
         Obligation::factory()->done()->create(['description' => 'tratada', 'due_date' => '2026-11-01']);
 
-        $this->get('/obrigacoes')
+        $this->get('/obligations')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('obligations.0.tone', 'danger')
                 ->where('obligations.1.tone', 'warning')
@@ -89,7 +96,7 @@ class ObrigacoesTest extends TestCase
         Obligation::factory()->withoutAmount()->create(['due_date' => '2027-01-10']);
         Obligation::factory()->done()->create(['due_date' => '2026-10-01', 'amount' => 999_000]);
 
-        $this->get('/obrigacoes')
+        $this->get('/obligations')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('cards.todo_count', 3)
                 ->where('cards.next_due', '05/12/2026')
@@ -102,7 +109,7 @@ class ObrigacoesTest extends TestCase
         $this->actingAs(User::factory()->create());
         Obligation::factory()->done()->create(['amount' => 999_000]);
 
-        $this->get('/obrigacoes')
+        $this->get('/obligations')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('cards.todo_count', 0)
                 ->where('cards.next_due', '—')

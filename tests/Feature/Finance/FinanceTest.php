@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Financeiro;
+namespace Tests\Feature\Finance;
 
 use App\Enums\PurchaseStatus;
 use App\Models\Appointment;
@@ -14,7 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class FinanceiroTest extends TestCase
+class FinanceTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -27,10 +27,17 @@ class FinanceiroTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $this->get('/financeiro')->assertRedirect('/login');
+        $this->get('/finance')->assertRedirect('/login');
     }
 
-    public function test_financeiro_defaults_to_the_current_month_and_carries_the_card_figures(): void
+    public function test_the_old_portuguese_address_no_longer_exists(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/financeiro')->assertNotFound();
+    }
+
+    public function test_finance_defaults_to_the_current_month_and_carries_the_card_figures(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -41,10 +48,10 @@ class FinanceiroTest extends TestCase
         Expense::factory()->paid()->create(['amount' => 30_000, 'date' => '2026-11-05']);
         Expense::factory()->pending()->create(['amount' => 10_000, 'date' => '2026-11-27']);
 
-        $this->get('/financeiro')
+        $this->get('/finance')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('financeiro')
+                ->component('finance')
                 ->where('range', ['from' => '2026-11-01', 'to' => '2026-11-30'])
                 ->where('cards.revenue', "100,00\u{00A0}€")
                 ->where('cards.expenses', "30,00\u{00A0}€")
@@ -63,7 +70,7 @@ class FinanceiroTest extends TestCase
         Appointment::factory()->create(['status' => 'completed', 'price' => 999_000, 'starts_at' => '2026-10-01 09:00:00']);
         Expense::factory()->paid()->create(['amount' => 20_000, 'date' => '2026-08-15']);
 
-        $this->get('/financeiro?start=2026-07-01&end=2026-09-30')
+        $this->get('/finance?start=2026-07-01&end=2026-09-30')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('range', ['from' => '2026-07-01', 'to' => '2026-09-30'])
@@ -81,7 +88,7 @@ class FinanceiroTest extends TestCase
         Appointment::factory()->create(['status' => 'completed', 'price' => 60_000, 'starts_at' => '2025-12-31 18:00:00']);
         Appointment::factory()->create(['status' => 'completed', 'price' => 999_000, 'starts_at' => '2026-01-02 09:00:00']);
 
-        $this->get('/financeiro?start=2025-01-01&end=2025-12-31')
+        $this->get('/finance?start=2025-01-01&end=2025-12-31')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('range', ['from' => '2025-01-01', 'to' => '2025-12-31'])
@@ -101,7 +108,7 @@ class FinanceiroTest extends TestCase
         $this->purchase('Em revisao', 99_000, '2026-11-12', false);
         $this->purchase('Outro mes', 99_000, '2026-10-12', true);
 
-        $this->get('/financeiro')
+        $this->get('/finance')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('services_revenue', "100,00\u{00A0}€")
@@ -136,9 +143,9 @@ class FinanceiroTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $this->from('/financeiro')
-            ->get('/financeiro?start=2026-11-10&end=2026-11-01')
-            ->assertRedirect('/financeiro')
+        $this->from('/finance')
+            ->get('/finance?start=2026-11-10&end=2026-11-01')
+            ->assertRedirect('/finance')
             ->assertSessionHasErrors('end');
     }
 
@@ -146,8 +153,8 @@ class FinanceiroTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get('/financeiro?start=nonsense&end=2026-11-01')->assertSessionHasErrors('start');
-        $this->get('/financeiro?start=2026-02-30&end=2026-03-01')->assertSessionHasErrors('start');
-        $this->get('/financeiro?start=2026-11-01')->assertSessionHasErrors('end');
+        $this->get('/finance?start=nonsense&end=2026-11-01')->assertSessionHasErrors('start');
+        $this->get('/finance?start=2026-02-30&end=2026-03-01')->assertSessionHasErrors('start');
+        $this->get('/finance?start=2026-11-01')->assertSessionHasErrors('end');
     }
 }

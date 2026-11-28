@@ -8,12 +8,12 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { PiggyBank, Receipt, Wallet } from 'lucide-react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Relatórios', href: '/relatorios' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Relatórios', href: '/reports' }];
 
 type Line = { description: string; amount: string; percent: string };
 type Section = Line & { key: string; rows: Line[] };
 
-export default function Relatorios({
+export default function Reports({
     range,
     partial,
     cards,
@@ -27,7 +27,7 @@ export default function Relatorios({
     vat: { sales: string; costs: string; difference: string; payable: boolean };
 }) {
     const pick = (next: DateRange) => {
-        router.get('/relatorios', { start: next.from, end: next.to }, { preserveScroll: true, preserveState: true });
+        router.get('/reports', { start: next.from, end: next.to }, { preserveScroll: true, preserveState: true });
     };
 
     return (

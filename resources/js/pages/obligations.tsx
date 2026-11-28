@@ -11,7 +11,7 @@ import { Head, router } from '@inertiajs/react';
 import { CalendarClock, ListChecks, Plus, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Obrigações', href: '/obrigacoes' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Obrigações', href: '/obligations' }];
 
 type Cards = { todo_count: number; next_due: string; todo_amount: string };
 
@@ -23,15 +23,15 @@ type ObligationRow = EditableObligation & {
     tone: 'danger' | 'warning' | 'neutral';
 };
 
-export default function Obrigacoes({ cards, obligations, today }: { cards: Cards; obligations: ObligationRow[]; today: string }) {
+export default function Obligations({ cards, obligations, today }: { cards: Cards; obligations: ObligationRow[]; today: string }) {
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<ObligationRow | null>(null);
 
-    const markDone = (obligation: ObligationRow) => router.post(`/obrigacoes/${obligation.id}/tratar`, {}, { preserveScroll: true });
+    const markDone = (obligation: ObligationRow) => router.post(`/obligations/${obligation.id}/done`, {}, { preserveScroll: true });
 
     const remove = (obligation: ObligationRow) => {
         if (window.confirm(`Apagar a obrigação "${obligation.description}"? Esta ação não pode ser desfeita.`)) {
-            router.delete(`/obrigacoes/${obligation.id}`, { preserveScroll: true });
+            router.delete(`/obligations/${obligation.id}`, { preserveScroll: true });
         }
     };
 

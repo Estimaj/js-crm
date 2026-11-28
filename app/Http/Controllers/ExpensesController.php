@@ -7,7 +7,7 @@ use App\Models\Expense;
 use App\Services\Business\ExpensesService;
 use Illuminate\Http\RedirectResponse;
 
-/** Records an Expense from Financeiro (see the Expenses service). */
+/** Records an Expense from Finance (see the Expenses service). */
 class ExpensesController extends Controller
 {
     public function __construct(private readonly ExpensesService $expenses) {}

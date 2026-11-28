@@ -134,35 +134,34 @@
             "app/Enums/ObligationTone.php",
             "app/Services/Business/Obligations.php",
             "app/Http/Controllers/ObligationsController.php",
-            "app/Http/Controllers/ObrigacoesController.php",
             "app/Http/Requests/ObligationRequest.php",
-            "resources/js/pages/obrigacoes.tsx",
+            "resources/js/pages/obligations.tsx",
             "resources/js/components/obligation-dialog.tsx",
             "database/migrations/*_create_obligations_table.php"
         ],
         "tests": [
-            "tests/Feature/Obrigacoes/**",
-            "tests/Feature/Financeiro/ExpenseTest.php",
-            "tests/Feature/Financeiro/ExpensesTest.php",
-            "tests/Feature/Financeiro/ExpenseManagementTest.php",
+            "tests/Feature/Obligations/**",
+            "tests/Feature/Finance/ExpenseTest.php",
+            "tests/Feature/Finance/ExpensesTest.php",
+            "tests/Feature/Finance/ExpenseManagementTest.php",
             "tests/Feature/Purchases/PurchaseVatRateTest.php"
         ]
     },
     "Results": {
         "files": [
             "app/Services/Business/Balance.php",
-            "app/Http/Controllers/FinanceiroController.php",
-            "app/Http/Controllers/RelatoriosController.php",
-            "resources/js/pages/financeiro.tsx",
-            "resources/js/pages/relatorios.tsx",
+            "app/Http/Controllers/FinanceController.php",
+            "app/Http/Controllers/ReportsController.php",
+            "resources/js/pages/finance.tsx",
+            "resources/js/pages/reports.tsx",
             "app/Http/Requests/DateRangeRequest.php",
             "resources/js/components/date-range-picker.tsx",
             "resources/js/lib/date-range.ts"
         ],
         "tests": [
-            "tests/Feature/Financeiro/BalanceTest.php",
-            "tests/Feature/Financeiro/FinanceiroTest.php",
-            "tests/Feature/Financeiro/RelatoriosTest.php"
+            "tests/Feature/Finance/BalanceTest.php",
+            "tests/Feature/Finance/FinanceTest.php",
+            "tests/Feature/Reports/ReportsTest.php"
         ]
     }
 }

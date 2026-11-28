@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Financeiro;
+namespace Tests\Feature\Finance;
 
 use App\Models\Expense;
 use App\Models\User;
@@ -46,9 +46,9 @@ class ExpenseManagementTest extends TestCase
         $expense = Expense::factory()->create();
         auth()->logout();
 
-        $this->put("/financeiro/despesas/{$expense->id}", $this->input())->assertRedirect('/login');
-        $this->post("/financeiro/despesas/{$expense->id}/pagar")->assertRedirect('/login');
-        $this->delete("/financeiro/despesas/{$expense->id}")->assertRedirect('/login');
+        $this->put("/finance/expenses/{$expense->id}", $this->input())->assertRedirect('/login');
+        $this->post("/finance/expenses/{$expense->id}/pay")->assertRedirect('/login');
+        $this->delete("/finance/expenses/{$expense->id}")->assertRedirect('/login');
         $this->assertSame(1, Expense::count());
     }
 
@@ -56,7 +56,7 @@ class ExpenseManagementTest extends TestCase
     {
         $expense = Expense::factory()->pending()->create();
 
-        $this->put("/financeiro/despesas/{$expense->id}", $this->input([
+        $this->put("/finance/expenses/{$expense->id}", $this->input([
             'description' => 'Eletricidade',
             'amount' => '80,5',
             'date' => '2026-10-02',
@@ -78,7 +78,7 @@ class ExpenseManagementTest extends TestCase
     {
         $expense = Expense::factory()->create();
 
-        $this->put("/financeiro/despesas/{$expense->id}", $this->input(['amount' => '0', 'vat_rate' => 6]))
+        $this->put("/finance/expenses/{$expense->id}", $this->input(['amount' => '0', 'vat_rate' => 6]))
             ->assertSessionHasErrors(['amount', 'vat_rate']);
     }
 
@@ -88,7 +88,7 @@ class ExpenseManagementTest extends TestCase
         $this->assertSame(100_000, $this->monthExpenses('2026-11'));
         $this->assertSame(0, $this->monthExpenses('2026-10'));
 
-        $this->put("/financeiro/despesas/{$expense->id}", $this->input(['amount' => '100', 'date' => '2026-10-20']))
+        $this->put("/finance/expenses/{$expense->id}", $this->input(['amount' => '100', 'date' => '2026-10-20']))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(0, $this->monthExpenses('2026-11'));
@@ -99,10 +99,10 @@ class ExpenseManagementTest extends TestCase
     {
         $expense = Expense::factory()->pending()->create();
 
-        $this->put("/financeiro/despesas/{$expense->id}", $this->input(['status' => 'paid']));
+        $this->put("/finance/expenses/{$expense->id}", $this->input(['status' => 'paid']));
         $this->assertSame('2026-11-23 12:00:00', $expense->fresh()->paid_at->toDateTimeString());
 
-        $this->put("/financeiro/despesas/{$expense->id}", $this->input(['status' => 'pending']));
+        $this->put("/finance/expenses/{$expense->id}", $this->input(['status' => 'pending']));
         $this->assertNull($expense->fresh()->paid_at);
     }
 
@@ -110,7 +110,7 @@ class ExpenseManagementTest extends TestCase
     {
         $expense = Expense::factory()->paid()->create(['paid_at' => '2026-11-10 09:00:00']);
 
-        $this->put("/financeiro/despesas/{$expense->id}", $this->input(['status' => 'paid', 'description' => 'Outra']));
+        $this->put("/finance/expenses/{$expense->id}", $this->input(['status' => 'paid', 'description' => 'Outra']));
 
         $this->assertSame('2026-11-10 09:00:00', $expense->fresh()->paid_at->toDateTimeString());
     }
@@ -119,7 +119,7 @@ class ExpenseManagementTest extends TestCase
     {
         $expense = Expense::factory()->pending()->create(['date' => '2026-11-05']);
 
-        $this->post("/financeiro/despesas/{$expense->id}/pagar")->assertSessionHasNoErrors();
+        $this->post("/finance/expenses/{$expense->id}/pay")->assertSessionHasNoErrors();
 
         $expense->refresh();
         $this->assertSame('paid', $expense->status->value);
@@ -131,7 +131,7 @@ class ExpenseManagementTest extends TestCase
     {
         $expense = Expense::factory()->paid()->create(['paid_at' => '2026-11-10 09:00:00']);
 
-        $this->post("/financeiro/despesas/{$expense->id}/pagar");
+        $this->post("/finance/expenses/{$expense->id}/pay");
 
         $this->assertSame('2026-11-10 09:00:00', $expense->fresh()->paid_at->toDateTimeString());
     }
@@ -141,7 +141,7 @@ class ExpenseManagementTest extends TestCase
         $expense = Expense::factory()->pending()->create(['amount' => 50_000, 'date' => '2026-10-15']);
         $this->assertSame(0, $this->monthExpenses('2026-10'));
 
-        $this->post("/financeiro/despesas/{$expense->id}/pagar");
+        $this->post("/finance/expenses/{$expense->id}/pay");
 
         $this->assertSame(50_000, $this->monthExpenses('2026-10'));
         $this->assertSame(0, $this->monthExpenses('2026-11'));
@@ -151,7 +151,7 @@ class ExpenseManagementTest extends TestCase
     {
         $expense = Expense::factory()->create();
 
-        $this->delete("/financeiro/despesas/{$expense->id}")->assertSessionHasNoErrors();
+        $this->delete("/finance/expenses/{$expense->id}")->assertSessionHasNoErrors();
 
         $this->assertDatabaseMissing('expenses', ['id' => $expense->id]);
     }

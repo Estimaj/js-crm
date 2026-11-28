@@ -33,9 +33,9 @@ export default function ExpenseDialog({ today, expense, onClose }: { today: stri
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: onClose };
         if (expense) {
-            put(`/financeiro/despesas/${expense.id}`, options);
+            put(`/finance/expenses/${expense.id}`, options);
         } else {
-            post('/financeiro/despesas', options);
+            post('/finance/expenses', options);
         }
     };
 

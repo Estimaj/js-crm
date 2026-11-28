@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Financeiro;
+namespace Tests\Feature\Reports;
 
 use App\Enums\PurchaseStatus;
 use App\Models\Appointment;
@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class RelatoriosTest extends TestCase
+class ReportsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -39,31 +39,38 @@ class RelatoriosTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $this->get('/relatorios')->assertRedirect('/login');
+        $this->get('/reports')->assertRedirect('/login');
     }
 
-    public function test_relatorios_defaults_to_the_current_month_and_marks_it_partial(): void
+    public function test_the_old_portuguese_address_no_longer_exists(): void
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get('/relatorios')
+        $this->get('/relatorios')->assertNotFound();
+    }
+
+    public function test_reports_defaults_to_the_current_month_and_marks_it_partial(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/reports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('relatorios')
+                ->component('reports')
                 ->where('range', ['from' => '2026-11-01', 'to' => '2026-11-30'])
                 ->where('partial', true)
             );
     }
 
-    public function test_a_finished_range_is_not_partial_and_validates_like_financeiro(): void
+    public function test_a_finished_range_is_not_partial_and_validates_like_finance(): void
     {
         $this->actingAs(User::factory()->create());
 
-        $this->get('/relatorios?start=2026-10-01&end=2026-10-31')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/reports?start=2026-10-01&end=2026-10-31')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('range', ['from' => '2026-10-01', 'to' => '2026-10-31'])
             ->where('partial', false));
-        $this->get('/relatorios?start=2026-10-31&end=2026-10-01')->assertSessionHasErrors('end');
-        $this->get('/relatorios?start=2026-10-01')->assertSessionHasErrors('end');
+        $this->get('/reports?start=2026-10-31&end=2026-10-01')->assertSessionHasErrors('end');
+        $this->get('/reports?start=2026-10-01')->assertSessionHasErrors('end');
     }
 
     public function test_the_balance_has_groups_with_sub_rows_the_purchases_line_and_profit(): void
@@ -80,7 +87,7 @@ class RelatoriosTest extends TestCase
 
         $eur = self::EUR;
 
-        $this->get('/relatorios')
+        $this->get('/reports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('sections.0', ['key' => 'revenue', 'description' => 'Faturação', 'amount' => "100,00{$eur}", 'percent' => '100,0%', 'rows' => []])
@@ -103,14 +110,14 @@ class RelatoriosTest extends TestCase
             );
     }
 
-    public function test_percentages_show_a_dash_when_faturacao_is_zero(): void
+    public function test_percentages_show_a_dash_when_revenue_is_zero(): void
     {
         $this->actingAs(User::factory()->create());
 
         Expense::factory()->paid()->fixed()->create(['description' => 'Renda', 'amount' => 30_000, 'date' => '2026-11-01']);
         $this->purchase(10_000, '2026-11-02');
 
-        $this->get('/relatorios')
+        $this->get('/reports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('sections.2.percent', '—')
@@ -125,7 +132,7 @@ class RelatoriosTest extends TestCase
             );
     }
 
-    public function test_the_iva_group_has_its_lines_and_total_and_flags_a_payable_difference(): void
+    public function test_the_vat_group_has_its_lines_and_total_and_flags_a_payable_difference(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -135,13 +142,13 @@ class RelatoriosTest extends TestCase
 
         $eur = self::EUR;
 
-        $this->get('/relatorios')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('vat', ['sales' => "23,00{$eur}", 'costs' => "11,50{$eur}", 'difference' => "11,50{$eur}", 'payable' => true])
             ->where('sections.4.description', 'Lucro')
             ->where('sections.4.amount', "51,50{$eur}"));
     }
 
-    public function test_a_negative_iva_difference_is_not_flagged_and_lucro_is_unchanged(): void
+    public function test_a_negative_vat_difference_is_not_flagged_and_profit_is_unchanged(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -150,7 +157,7 @@ class RelatoriosTest extends TestCase
 
         $eur = self::EUR;
 
-        $this->get('/relatorios')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('vat.payable', false)
             ->where('vat.difference', "-23,00{$eur}")
             ->where('sections.4.amount', "-123,00{$eur}"));
