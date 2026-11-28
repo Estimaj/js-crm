@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Agenda;
+namespace App\Services\Appointments;
 
 final class Stock {}

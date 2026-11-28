@@ -23,28 +23,28 @@
         ],
         "tests": ["tests/Feature/Clients/**", "tests/Feature/Auth/**", "tests/Feature/Settings/**"]
     },
-    "Scheduling": {
+    "Appointments": {
         "files": [
             "app/Models/Appointment.php",
             "app/Models/TimeBlock.php",
             "app/Policies/**",
-            "app/Http/Controllers/AgendaController.php",
+            "app/Http/Controllers/AppointmentsController.php",
             "app/Http/Controllers/TimeBlocksController.php",
             "app/Http/Requests/Appointment*Request.php",
             "app/Http/Requests/TimeBlockRequest.php",
-            "app/Enums/AgendaView.php",
+            "app/Enums/AppointmentView.php",
             "app/Enums/AppointmentStatus.php",
             "app/Enums/TimeOfDay.php",
             "app/Enums/Weekday.php",
-            "app/Services/Agenda/**",
-            "resources/js/pages/agenda.tsx",
+            "app/Services/Appointments/**",
+            "resources/js/pages/appointments/**",
             "database/migrations/*_create_appointments_table.php",
             "database/migrations/*_create_time_blocks_table.php"
         ],
         "tests": [
-            "tests/Feature/Agenda/AgendaTest.php",
-            "tests/Feature/Agenda/AppointmentStatusTest.php",
-            "tests/Feature/Agenda/TimeBlocksTest.php",
+            "tests/Feature/Appointments/AppointmentsTest.php",
+            "tests/Feature/Appointments/AppointmentStatusTest.php",
+            "tests/Feature/Appointments/TimeBlocksTest.php",
             "tests/Unit/LanesTest.php",
             "tests/Unit/TimeOfDayTest.php",
             "tests/Unit/WeekdayTest.php"
@@ -104,7 +104,7 @@
             "app/Services/Payments/**",
             "database/migrations/*_create_payments_table.php"
         ],
-        "tests": ["tests/Feature/Agenda/PaymentsTest.php", "tests/Feature/Payments/**"]
+        "tests": ["tests/Feature/Appointments/PaymentsTest.php", "tests/Feature/Payments/**"]
     },
     "Costs": {
         "files": [

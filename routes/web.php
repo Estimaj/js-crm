@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\AgendaController;
+use App\Http\Controllers\AppointmentsController;
 use App\Http\Controllers\ClientFilesController;
 use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\DashboardController;
@@ -26,16 +26,16 @@ Route::get('/', fn () => auth()->check()
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-    Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
-    Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
-    Route::put('agenda/{marcacao}', [AgendaController::class, 'update'])->name('agenda.update');
-    Route::post('agenda/{marcacao}/estado', [AgendaController::class, 'status'])->name('agenda.status');
-    Route::post('agenda/{marcacao}/pagamentos', [PaymentsController::class, 'store'])->name('agenda.pagamentos.store');
-    Route::delete('agenda/{marcacao}/pagamentos/{pagamento}', [PaymentsController::class, 'destroy'])->name('agenda.pagamentos.destroy');
+    Route::get('appointments', [AppointmentsController::class, 'index'])->name('appointments.index');
+    Route::post('appointments', [AppointmentsController::class, 'store'])->name('appointments.store');
+    Route::put('appointments/{appointment}', [AppointmentsController::class, 'update'])->name('appointments.update');
+    Route::post('appointments/{appointment}/status', [AppointmentsController::class, 'status'])->name('appointments.status');
+    Route::post('appointments/{appointment}/payments', [PaymentsController::class, 'store'])->name('appointments.payments.store');
+    Route::delete('appointments/{appointment}/payments/{payment}', [PaymentsController::class, 'destroy'])->name('appointments.payments.destroy');
 
-    Route::post('agenda/bloqueios', [TimeBlocksController::class, 'store'])->name('agenda.bloqueios.store');
-    Route::put('agenda/bloqueios/{bloqueio}', [TimeBlocksController::class, 'update'])->name('agenda.bloqueios.update');
-    Route::delete('agenda/bloqueios/{bloqueio}', [TimeBlocksController::class, 'destroy'])->name('agenda.bloqueios.destroy');
+    Route::post('appointments/time-blocks', [TimeBlocksController::class, 'store'])->name('appointments.time-blocks.store');
+    Route::put('appointments/time-blocks/{timeBlock}', [TimeBlocksController::class, 'update'])->name('appointments.time-blocks.update');
+    Route::delete('appointments/time-blocks/{timeBlock}', [TimeBlocksController::class, 'destroy'])->name('appointments.time-blocks.destroy');
 
     Route::resource('clients', ClientsController::class)
         ->except('show');

@@ -16,7 +16,7 @@ class AppointmentStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $appointment = $this->route('marcacao');
+        $appointment = $this->route('appointment');
 
         return $appointment instanceof Appointment && Gate::authorize('changeStatus', $appointment)->allowed();
     }

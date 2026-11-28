@@ -118,7 +118,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
 
             <PageHeader label={date_label} title={`${greeting}, ${first_name}`} subtitle="Aqui está o resumo do salão hoje.">
                 <Button asChild>
-                    <Link href="/agenda?nova=1">
+                    <Link href="/appointments?new=1">
                         <Plus /> Nova marcação
                     </Link>
                 </Button>
@@ -184,7 +184,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                 <Panel
                     title="Agenda de hoje"
                     subtitle={`${today.length} marcações no total`}
-                    href={`/agenda?view=day&date=${today_date}`}
+                    href={`/appointments?view=day&date=${today_date}`}
                     linkLabel="Ver agenda"
                 >
                     {today.length === 0 ? (
@@ -207,7 +207,7 @@ export default function Dashboard({ date_label, greeting, first_name, today, tod
                         </ul>
                     )}
                     <Link
-                        href="/agenda?nova=1"
+                        href="/appointments?new=1"
                         className="text-muted-foreground mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#e0d8cf] py-2 text-xs font-semibold hover:text-[#493830]"
                     >
                         <Plus className="size-3.5" /> Adicionar marcação

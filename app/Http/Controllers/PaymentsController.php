@@ -17,10 +17,10 @@ class PaymentsController extends Controller
 {
     public function __construct(private readonly PaymentsService $payments) {}
 
-    public function store(PaymentRequest $request, Appointment $marcacao): RedirectResponse
+    public function store(PaymentRequest $request, Appointment $appointment): RedirectResponse
     {
         $this->payments->record(
-            $marcacao,
+            $appointment,
             $request->user(),
             (int) $request->amount(),
             $request->string('method')->toString(),
@@ -30,9 +30,9 @@ class PaymentsController extends Controller
         return back();
     }
 
-    public function destroy(Request $request, Appointment $marcacao, Payment $pagamento): RedirectResponse
+    public function destroy(Request $request, Appointment $appointment, Payment $payment): RedirectResponse
     {
-        $this->payments->remove($marcacao, $pagamento, $request->user());
+        $this->payments->remove($appointment, $payment, $request->user());
 
         return back();
     }

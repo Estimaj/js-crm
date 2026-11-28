@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { type ReactNode } from 'react';
 
 /**
- * The window both Agenda dialogs share: uppercase label, serif title, a body that scrolls and a footer that stays in view.
+ * The window both Appointments dialogs share: uppercase label, serif title, a body that scrolls and a footer that stays in view.
  * The footer has two slots: `start` on the left, `end` on the right.
  */
 export default function DialogShell({

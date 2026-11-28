@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Agenda;
+namespace App\Services\Appointments;
 
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;

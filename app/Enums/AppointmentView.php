@@ -2,8 +2,8 @@
 
 namespace App\Enums;
 
-/** The Agenda grid views. */
-enum AgendaView: string
+/** The Appointments grid views. */
+enum AppointmentView: string
 {
     case Day = 'day';
     case Week = 'week';

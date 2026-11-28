@@ -90,7 +90,7 @@ class AppointmentRequest extends FormRequest
     }
 
     /**
-     * The Appointment has to end by midnight, so it stays on the Agenda's day.
+     * The Appointment has to end by midnight, so it stays on the grid's day.
      *
      * @return array<int, callable(Validator): void>
      */
@@ -112,7 +112,7 @@ class AppointmentRequest extends FormRequest
 
     public function appointment(): ?Appointment
     {
-        $appointment = $this->route('marcacao');
+        $appointment = $this->route('appointment');
 
         return $appointment instanceof Appointment ? $appointment : null;
     }

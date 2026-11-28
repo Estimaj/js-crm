@@ -13,7 +13,7 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\Services\Agenda\AppointmentRowService;
+use App\Services\Appointments\AppointmentRowService;
 use App\Services\Business\BalanceService;
 use App\Services\Business\ObligationsService;
 use App\Support\Format;

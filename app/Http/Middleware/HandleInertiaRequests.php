@@ -46,7 +46,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            // The logged-in Staff member's Pending Appointments, of any date. Drives the Agenda dot.
+            // The logged-in Staff member's Pending Appointments, of any date. Drives the Appointments dot.
             'pendingCount' => fn () => $request->user()
                 ? Appointment::query()->where('user_id', $request->user()->id)->pending()->count()
                 : 0,

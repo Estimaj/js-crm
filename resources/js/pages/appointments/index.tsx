@@ -1,5 +1,5 @@
-import AppointmentDialog, { AppointmentItem, ClientOption, ServiceOption } from '@/components/agenda/appointment-dialog';
-import TimeBlockDialog, { TimeBlockItem } from '@/components/agenda/time-block-dialog';
+import AppointmentDialog, { AppointmentItem, ClientOption, ServiceOption } from '@/components/appointments/appointment-dialog';
+import TimeBlockDialog, { TimeBlockItem } from '@/components/appointments/time-block-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
@@ -8,13 +8,13 @@ import { Head, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Agenda', href: '/agenda' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Agenda', href: '/appointments' }];
 
 const FIRST_HOUR = 5;
 const LAST_HOUR = 24;
 const PX_PER_MINUTE = 1.2;
 const SLOT_SIZES = [15, 30, 60];
-const SLOT_KEY = 'agenda.slot-minutes';
+const SLOT_KEY = 'appointments.slot-minutes';
 
 const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
 
@@ -117,7 +117,7 @@ type Dialog =
     | { type: 'block-view'; id: number; date: string }
     | null;
 
-export default function Agenda({
+export default function Appointments({
     view,
     date,
     today,
@@ -149,7 +149,7 @@ export default function Agenda({
     );
 
     const go = (params: { view?: string; date?: string }) =>
-        router.get('/agenda', { view, date, ...params }, { preserveScroll: true, preserveState: true, replace: true });
+        router.get('/appointments', { view, date, ...params }, { preserveScroll: true, preserveState: true, replace: true });
 
     const chooseSlot = (minutes: number) => {
         setSlot(minutes);

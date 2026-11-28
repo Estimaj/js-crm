@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Agenda;
+namespace Tests\Feature\Appointments;
 
 use App\Models\Appointment;
 use App\Models\Client;
@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-class AgendaTest extends TestCase
+class AppointmentsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -44,9 +44,9 @@ class AgendaTest extends TestCase
     {
         $appointment = Appointment::factory()->create();
 
-        $this->get('/agenda')->assertRedirect('/login');
-        $this->post('/agenda', [])->assertRedirect('/login');
-        $this->put('/agenda/'.$appointment->id, [])->assertRedirect('/login');
+        $this->get('/appointments')->assertRedirect('/login');
+        $this->post('/appointments', [])->assertRedirect('/login');
+        $this->put('/appointments/'.$appointment->id, [])->assertRedirect('/login');
     }
 
     public function test_the_week_shows_only_the_logged_in_staff_members_appointments(): void
@@ -57,10 +57,10 @@ class AgendaTest extends TestCase
         Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-12-02 09:30:00']);
 
         $this->actingAs($this->user)
-            ->get('/agenda?date=2026-11-26')
+            ->get('/appointments?date=2026-11-26')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('agenda')
+                ->component('appointments/index')
                 ->where('view', 'week')
                 ->where('days.0', '2026-11-23')
                 ->where('days.6', '2026-11-29')
@@ -78,7 +78,7 @@ class AgendaTest extends TestCase
         Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-25 09:00:00']);
 
         $this->actingAs($this->user)
-            ->get('/agenda?view=day&date=2026-11-24')
+            ->get('/appointments?view=day&date=2026-11-24')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('view', 'day')
                 ->where('days', ['2026-11-24'])
@@ -88,7 +88,7 @@ class AgendaTest extends TestCase
     public function test_an_invalid_date_falls_back_to_today(): void
     {
         $this->actingAs($this->user)
-            ->get('/agenda?date=2026-02-31')
+            ->get('/appointments?date=2026-02-31')
             ->assertInertia(fn (Assert $page) => $page->where('date', now()->toDateString()));
     }
 
@@ -99,7 +99,7 @@ class AgendaTest extends TestCase
         $later = Appointment::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-23 14:00:00', 'duration_minutes' => 60]);
 
         $this->actingAs($this->user)
-            ->get('/agenda?date=2026-11-23')
+            ->get('/appointments?date=2026-11-23')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('appointments.0.id', $first->id)
                 ->where('appointments.0.lane', 0)
@@ -117,7 +117,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
 
         $this->actingAs($this->user)
-            ->post('/agenda', $this->booking($client, $service))
+            ->post('/appointments', $this->booking($client, $service))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 
@@ -135,7 +135,7 @@ class AgendaTest extends TestCase
         $client = Client::factory()->create();
         $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
 
-        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/appointments', $this->booking($client, $service))->assertSessionHasNoErrors();
 
         $appointment = Appointment::query()->sole();
         $this->assertSame(45, $appointment->duration_minutes);
@@ -149,7 +149,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
 
         $this->actingAs($this->user)
-            ->post('/agenda', $this->booking($client, $service, ['duration_minutes' => '90', 'price' => '40,5']))
+            ->post('/appointments', $this->booking($client, $service, ['duration_minutes' => '90', 'price' => '40,5']))
             ->assertSessionHasNoErrors();
 
         $appointment = Appointment::query()->sole();
@@ -162,7 +162,7 @@ class AgendaTest extends TestCase
     {
         $client = Client::factory()->create();
         $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
-        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/appointments', $this->booking($client, $service))->assertSessionHasNoErrors();
 
         $service->update(['duration_minutes' => 120, 'price' => 99_000]);
         Setting::current()->update(['hourly_rate' => 50_000]);
@@ -180,8 +180,8 @@ class AgendaTest extends TestCase
         $colour = Service::factory()->create(['uses_colour_formula' => true]);
         $cut = Service::factory()->create(['uses_colour_formula' => false]);
 
-        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $colour))->assertSessionHasNoErrors();
-        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $cut, ['start_time' => '12:00']))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/appointments', $this->booking($client, $colour))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/appointments', $this->booking($client, $cut, ['start_time' => '12:00']))->assertSessionHasNoErrors();
 
         $this->assertSame('6.1 + 20vol', Appointment::query()->where('service_id', $colour->id)->sole()->colour_formula);
         $this->assertNull(Appointment::query()->where('service_id', $cut->id)->sole()->colour_formula);
@@ -192,7 +192,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create();
 
         $this->actingAs($this->user)
-            ->post('/agenda', [
+            ->post('/appointments', [
                 'new_client_name' => '  Ana Nova ',
                 'new_client_phone' => '911222333',
                 'service_id' => $service->id,
@@ -212,7 +212,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create();
 
         $this->actingAs($this->user)
-            ->post('/agenda', ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00'])
+            ->post('/appointments', ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00'])
             ->assertSessionHasErrors(['client_id', 'new_client_name']);
 
         $this->assertSame(0, Appointment::query()->count());
@@ -221,7 +221,7 @@ class AgendaTest extends TestCase
     public function test_a_failed_booking_does_not_leave_a_new_client_behind(): void
     {
         $this->actingAs($this->user)
-            ->post('/agenda', ['new_client_name' => 'Ana', 'service_id' => 999, 'date' => '2026-11-23', 'start_time' => '10:00'])
+            ->post('/appointments', ['new_client_name' => 'Ana', 'service_id' => 999, 'date' => '2026-11-23', 'start_time' => '10:00'])
             ->assertSessionHasErrors('service_id');
 
         $this->assertSame(0, Client::query()->count());
@@ -232,7 +232,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create(['duration_minutes' => 45]);
         $next = Service::factory()->create(['duration_minutes' => 30]);
 
-        $response = $this->actingAs($this->user)->post('/agenda', [
+        $response = $this->actingAs($this->user)->post('/appointments', [
             'new_client_name' => 'Ana',
             'service_id' => $service->id,
             'date' => '2026-11-23',
@@ -247,7 +247,7 @@ class AgendaTest extends TestCase
 
         $booked = session('booked');
         $this->actingAs($this->user)
-            ->post('/agenda', $this->booking(Client::query()->sole(), $next, ['date' => $booked['date'], 'start_time' => $booked['start_time']]))
+            ->post('/appointments', $this->booking(Client::query()->sole(), $next, ['date' => $booked['date'], 'start_time' => $booked['start_time']]))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(1, Client::query()->count());
@@ -261,8 +261,8 @@ class AgendaTest extends TestCase
         $client = Client::factory()->create();
         $service = Service::factory()->create();
 
-        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service))->assertSessionHasNoErrors();
-        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service, ['start_time' => '10:30']))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/appointments', $this->booking($client, $service))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/appointments', $this->booking($client, $service, ['start_time' => '10:30']))->assertSessionHasNoErrors();
 
         $this->assertSame(2, Appointment::query()->count());
     }
@@ -276,7 +276,7 @@ class AgendaTest extends TestCase
         $gone = Client::factory()->create();
         $gone->delete();
 
-        $post = fn (array $overrides) => $this->actingAs($this->user)->post('/agenda', $this->booking($client, $service, $overrides));
+        $post = fn (array $overrides) => $this->actingAs($this->user)->post('/appointments', $this->booking($client, $service, $overrides));
 
         $post(['service_id' => $archived->id])->assertSessionHasErrors('service_id');
         $post(['client_id' => $gone->id])->assertSessionHasErrors('client_id');
@@ -296,7 +296,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create(['duration_minutes' => 60]);
 
         $this->actingAs($this->user)
-            ->post('/agenda', $this->booking($client, $service, ['start_time' => '23:00']))
+            ->post('/appointments', $this->booking($client, $service, ['start_time' => '23:00']))
             ->assertSessionHasNoErrors();
 
         $this->assertSame('2026-11-24 00:00:00', Appointment::query()->sole()->ends_at->toDateTimeString());
@@ -308,7 +308,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create(['duration_minutes' => 60]);
 
         $this->actingAs($this->user)
-            ->post('/agenda', $this->booking($client, $service, ['start_time' => '23:00']))
+            ->post('/appointments', $this->booking($client, $service, ['start_time' => '23:00']))
             ->assertSessionMissing('booked');
     }
 
@@ -318,7 +318,7 @@ class AgendaTest extends TestCase
         $client->forceFill(['colour_formula' => '7 + 30vol'])->save();
         $colour = Service::factory()->create(['uses_colour_formula' => true]);
 
-        $this->actingAs($this->user)->post('/agenda', $this->booking($client, $colour, ['colour_formula' => '']))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->post('/appointments', $this->booking($client, $colour, ['colour_formula' => '']))->assertSessionHasNoErrors();
 
         $this->assertSame('7 + 30vol', Appointment::query()->sole()->colour_formula);
     }
@@ -330,7 +330,7 @@ class AgendaTest extends TestCase
         $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $service->id, 'price' => 30_000, 'hourly_rate' => 10_000]);
 
         $this->actingAs($this->user)
-            ->get('/agenda?date=2026-11-23')
+            ->get('/appointments?date=2026-11-23')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('appointments.0.client_id', $appointment->client_id)
                 ->where('appointments.0.client_name', $appointment->client->name)
@@ -339,7 +339,7 @@ class AgendaTest extends TestCase
                 ->where('appointments.0.price', '30,00'));
 
         $this->actingAs($this->user)
-            ->put('/agenda/'.$appointment->id, [
+            ->put('/appointments/'.$appointment->id, [
                 'service_id' => $other->id,
                 'date' => '2026-11-24',
                 'start_time' => '14:15',
@@ -368,9 +368,9 @@ class AgendaTest extends TestCase
         $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $service->id]);
         $input = ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30'];
 
-        $this->actingAs($this->user)->put('/agenda/'.$appointment->id, [...$input, 'duration_minutes' => ''])->assertSessionHasErrors('duration_minutes');
-        $this->actingAs($this->user)->put('/agenda/'.$appointment->id, [...$input, 'price' => ''])->assertSessionHasErrors('price');
-        $this->actingAs($this->user)->put('/agenda/'.$appointment->id, [...$input, 'client_id' => Client::factory()->create()->id])->assertSessionHasErrors('client_id');
+        $this->actingAs($this->user)->put('/appointments/'.$appointment->id, [...$input, 'duration_minutes' => ''])->assertSessionHasErrors('duration_minutes');
+        $this->actingAs($this->user)->put('/appointments/'.$appointment->id, [...$input, 'price' => ''])->assertSessionHasErrors('price');
+        $this->actingAs($this->user)->put('/appointments/'.$appointment->id, [...$input, 'client_id' => Client::factory()->create()->id])->assertSessionHasErrors('client_id');
     }
 
     public function test_an_appointment_keeps_its_archived_service_when_edited(): void
@@ -380,7 +380,7 @@ class AgendaTest extends TestCase
         $service->delete();
 
         $this->actingAs($this->user)
-            ->put('/agenda/'.$appointment->id, ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30', 'notes' => 'ok'])
+            ->put('/appointments/'.$appointment->id, ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30', 'notes' => 'ok'])
             ->assertSessionHasNoErrors();
 
         $this->assertSame('ok', $appointment->fresh()->notes);
@@ -391,7 +391,7 @@ class AgendaTest extends TestCase
         $appointment = Appointment::factory()->create(['user_id' => User::factory()->create()->id, 'notes' => 'original']);
 
         $this->actingAs($this->user)
-            ->put('/agenda/'.$appointment->id, ['service_id' => $appointment->service_id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30', 'notes' => 'alterado'])
+            ->put('/appointments/'.$appointment->id, ['service_id' => $appointment->service_id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30', 'notes' => 'alterado'])
             ->assertNotFound();
 
         $this->assertSame('original', $appointment->fresh()->notes);
@@ -417,10 +417,10 @@ class AgendaTest extends TestCase
         $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'price' => 10_000]);
 
         $this->actingAs($this->user)
-            ->post('/agenda', $this->booking($client, $service, ['price' => $price]))
+            ->post('/appointments', $this->booking($client, $service, ['price' => $price]))
             ->assertSessionHasErrors('price');
         $this->actingAs($this->user)
-            ->put('/agenda/'.$appointment->id, ['service_id' => $appointment->service_id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => $price])
+            ->put('/appointments/'.$appointment->id, ['service_id' => $appointment->service_id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => $price])
             ->assertSessionHasErrors('price');
 
         $this->assertSame(0, Appointment::query()->where('id', '!=', $appointment->id)->count());
@@ -433,7 +433,7 @@ class AgendaTest extends TestCase
         $service = Service::factory()->create();
 
         $this->actingAs($this->user)
-            ->post('/agenda', $this->booking($client, $service, ['notes' => '   ', 'colour_formula' => '  6.1 + 20vol  ']))
+            ->post('/appointments', $this->booking($client, $service, ['notes' => '   ', 'colour_formula' => '  6.1 + 20vol  ']))
             ->assertSessionHasNoErrors();
 
         $appointment = Appointment::query()->sole();
@@ -441,8 +441,26 @@ class AgendaTest extends TestCase
         $this->assertSame('6.1 + 20vol', $appointment->colour_formula);
     }
 
-    public function test_sidebar_links_to_the_agenda(): void
+    public function test_sidebar_links_to_the_appointments_page(): void
     {
-        $this->assertStringContainsString("url: '/agenda'", file_get_contents(resource_path('js/components/app-sidebar.tsx')));
+        $this->assertStringContainsString("url: '/appointments'", file_get_contents(resource_path('js/components/app-sidebar.tsx')));
+    }
+
+    public function test_the_routes_sit_under_the_appointments_address(): void
+    {
+        $this->assertSame('/appointments', route('appointments.index', absolute: false));
+        $this->assertSame('/appointments/7/status', route('appointments.status', 7, absolute: false));
+        $this->assertSame('/appointments/7/payments', route('appointments.payments.store', 7, absolute: false));
+        $this->assertSame('/appointments/time-blocks', route('appointments.time-blocks.store', absolute: false));
+    }
+
+    public function test_the_old_agenda_addresses_no_longer_resolve(): void
+    {
+        $appointment = Appointment::factory()->create();
+
+        $this->actingAs($this->user)->get('/agenda')->assertNotFound();
+        $this->actingAs($this->user)->post('/agenda', [])->assertNotFound();
+        $this->actingAs($this->user)->post('/agenda/'.$appointment->id.'/estado', [])->assertNotFound();
+        $this->actingAs($this->user)->post('/agenda/bloqueios', [])->assertNotFound();
     }
 }

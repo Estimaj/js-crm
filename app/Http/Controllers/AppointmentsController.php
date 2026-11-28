@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\AgendaView;
+use App\Enums\AppointmentView;
 use App\Http\Requests\AppointmentRequest;
 use App\Http\Requests\AppointmentStatusRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
 use App\Models\TimeBlock;
-use App\Services\Agenda\AppointmentRowService;
-use App\Services\Agenda\BookingService;
-use App\Services\Agenda\StatusDeskService;
+use App\Services\Appointments\AppointmentRowService;
+use App\Services\Appointments\BookingService;
+use App\Services\Appointments\StatusDeskService;
 use App\Support\Format;
 use App\Support\Lanes;
 use Carbon\CarbonImmutable;
@@ -24,7 +24,7 @@ use Inertia\Response;
 /**
  * The logged-in Staff member's own Appointments, in a day or week grid.
  */
-class AgendaController extends Controller
+class AppointmentsController extends Controller
 {
     public function __construct(
         private readonly StatusDeskService $statusDesk,
@@ -34,10 +34,10 @@ class AgendaController extends Controller
 
     public function index(Request $request): Response
     {
-        $view = AgendaView::tryFrom($request->string('view')->toString()) ?? AgendaView::Week;
+        $view = AppointmentView::tryFrom($request->string('view')->toString()) ?? AppointmentView::Week;
         $date = $this->date($request->string('date')->toString());
-        $first = $view === AgendaView::Week ? $date->startOfWeek() : $date;
-        $dayCount = $view === AgendaView::Week ? 7 : 1;
+        $first = $view === AppointmentView::Week ? $date->startOfWeek() : $date;
+        $dayCount = $view === AppointmentView::Week ? 7 : 1;
 
         $appointments = Appointment::query()
             ->where('user_id', $request->user()->id)
@@ -58,12 +58,12 @@ class AgendaController extends Controller
             ])->all());
         }
 
-        return Inertia::render('agenda', [
+        return Inertia::render('appointments/index', [
             'view' => $view,
             'date' => $date->toDateString(),
             'today' => CarbonImmutable::now()->toDateString(),
             'days' => collect(range(0, $dayCount - 1))->map(fn (int $offset) => $first->addDays($offset)->toDateString())->all(),
-            'appointments' => $appointments->map(fn (Appointment $appointment) => $this->rows->agenda(
+            'appointments' => $appointments->map(fn (Appointment $appointment) => $this->rows->gridRow(
                 $appointment,
                 $lanes[$appointment->id]['lane'],
                 $lanes[$appointment->id]['lanes'],
@@ -73,8 +73,8 @@ class AgendaController extends Controller
             'services' => $this->services(),
             // The history's "Nova marcação" opens booking for this Client.
             'book_client' => Client::query()->whereKey($request->integer('client'))->value('id'),
-            // The Dashboard's "Nova marcação" (`?nova=1`) opens booking with no Client chosen.
-            'book_new' => $request->boolean('nova'),
+            // The Dashboard's "Nova marcação" (`?new=1`) opens booking with no Client chosen.
+            'book_new' => $request->boolean('new'),
         ]);
     }
 
@@ -94,7 +94,7 @@ class AgendaController extends Controller
             notes: $request->nullableText('notes'),
         );
 
-        // An Appointment ending at 24:00 leaves no room on the Agenda's day to continue.
+        // An Appointment ending at 24:00 leaves no room on the grid's day to continue.
         if (! $appointment->ends_at->isSameDay($appointment->starts_at)) {
             return back();
         }
@@ -107,13 +107,13 @@ class AgendaController extends Controller
         ]);
     }
 
-    public function update(AppointmentRequest $request, Appointment $marcacao): RedirectResponse
+    public function update(AppointmentRequest $request, Appointment $appointment): RedirectResponse
     {
         $startsAt = $request->startsAt();
         $duration = (int) $request->duration();
 
         // Price, duration and Hourly rate stay as copied unless edited here.
-        $marcacao->update([
+        $appointment->update([
             'service_id' => $request->integer('service_id'),
             'starts_at' => $startsAt,
             'ends_at' => $startsAt->addMinutes($duration),
@@ -126,9 +126,9 @@ class AgendaController extends Controller
         return back();
     }
 
-    public function status(AppointmentStatusRequest $request, Appointment $marcacao): RedirectResponse
+    public function status(AppointmentStatusRequest $request, Appointment $appointment): RedirectResponse
     {
-        $this->statusDesk->change($marcacao, $request->string('status')->toString(), $request->user());
+        $this->statusDesk->change($appointment, $request->string('status')->toString(), $request->user());
 
         return back();
     }

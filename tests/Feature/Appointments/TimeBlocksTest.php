@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Agenda;
+namespace Tests\Feature\Appointments;
 
 use App\Models\TimeBlock;
 use App\Models\User;
@@ -24,7 +24,7 @@ class TimeBlocksTest extends TestCase
     /** @param  array<string, mixed>  $overrides */
     private function create(array $overrides = [], ?User $by = null)
     {
-        return $this->actingAs($by ?? $this->user)->post('/agenda/bloqueios', array_merge([
+        return $this->actingAs($by ?? $this->user)->post('/appointments/time-blocks', array_merge([
             'date' => '2026-11-23',
             'start_time' => '14:00',
             'end_time' => '16:30',
@@ -34,9 +34,9 @@ class TimeBlocksTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $this->post('/agenda/bloqueios', [])->assertRedirect('/login');
-        $this->put('/agenda/bloqueios/1', [])->assertRedirect('/login');
-        $this->delete('/agenda/bloqueios/1')->assertRedirect('/login');
+        $this->post('/appointments/time-blocks', [])->assertRedirect('/login');
+        $this->put('/appointments/time-blocks/1', [])->assertRedirect('/login');
+        $this->delete('/appointments/time-blocks/1')->assertRedirect('/login');
     }
 
     public function test_it_creates_a_time_block_for_the_logged_in_staff_member(): void
@@ -91,7 +91,7 @@ class TimeBlocksTest extends TestCase
     {
         $block = TimeBlock::factory()->create(['user_id' => $this->user->id]);
 
-        $this->actingAs($this->user)->put('/agenda/bloqueios/'.$block->id, [
+        $this->actingAs($this->user)->put('/appointments/time-blocks/'.$block->id, [
             'date' => '2026-11-24',
             'start_time' => '09:00',
             'end_time' => '10:00',
@@ -108,7 +108,7 @@ class TimeBlocksTest extends TestCase
     {
         $block = TimeBlock::factory()->create(['user_id' => $this->user->id]);
 
-        $this->actingAs($this->user)->delete('/agenda/bloqueios/'.$block->id)->assertRedirect();
+        $this->actingAs($this->user)->delete('/appointments/time-blocks/'.$block->id)->assertRedirect();
 
         $this->assertDatabaseMissing('time_blocks', ['id' => $block->id]);
     }
@@ -117,10 +117,10 @@ class TimeBlocksTest extends TestCase
     {
         $other = TimeBlock::factory()->create();
 
-        $this->actingAs($this->user)->put('/agenda/bloqueios/'.$other->id, [
+        $this->actingAs($this->user)->put('/appointments/time-blocks/'.$other->id, [
             'date' => '2026-11-24', 'start_time' => '09:00', 'end_time' => '10:00',
         ])->assertNotFound();
-        $this->actingAs($this->user)->delete('/agenda/bloqueios/'.$other->id)->assertNotFound();
+        $this->actingAs($this->user)->delete('/appointments/time-blocks/'.$other->id)->assertNotFound();
 
         $this->assertSame('2026-11-23 14:00:00', $other->fresh()->starts_at->toDateTimeString());
     }
@@ -133,12 +133,12 @@ class TimeBlocksTest extends TestCase
         $this->assertSame(['Formação', null], TimeBlock::query()->orderBy('id')->pluck('reason')->all());
     }
 
-    public function test_the_agenda_lists_only_the_logged_in_staff_members_blocks(): void
+    public function test_the_appointments_page_lists_only_the_logged_in_staff_members_blocks(): void
     {
         TimeBlock::factory()->create(['user_id' => $this->user->id, 'reason' => 'Minha']);
         TimeBlock::factory()->create(['reason' => 'Doutra pessoa']);
 
-        $this->actingAs($this->user)->get('/agenda?view=day&date=2026-11-23')->assertOk()
+        $this->actingAs($this->user)->get('/appointments?view=day&date=2026-11-23')->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('time_blocks', 1)
                 ->where('time_blocks.0.reason', 'Minha')
@@ -152,7 +152,7 @@ class TimeBlocksTest extends TestCase
     {
         TimeBlock::factory()->create(['user_id' => $this->user->id, 'starts_at' => '2026-11-30 10:00:00', 'ends_at' => '2026-11-30 11:00:00']);
 
-        $this->actingAs($this->user)->get('/agenda?view=week&date=2026-11-23')->assertInertia(fn (Assert $page) => $page->has('time_blocks', 0));
+        $this->actingAs($this->user)->get('/appointments?view=week&date=2026-11-23')->assertInertia(fn (Assert $page) => $page->has('time_blocks', 0));
     }
 
     public function test_a_multi_day_block_is_clipped_to_each_visible_day(): void
@@ -163,7 +163,7 @@ class TimeBlocksTest extends TestCase
             'ends_at' => '2026-11-24 09:00:00',
         ]);
 
-        $this->actingAs($this->user)->get('/agenda?view=week&date=2026-11-23')
+        $this->actingAs($this->user)->get('/appointments?view=week&date=2026-11-23')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('time_blocks', 2)
                 ->where('time_blocks.0.date', '2026-11-23')
@@ -177,7 +177,7 @@ class TimeBlocksTest extends TestCase
     {
         $this->create(['all_day' => true, 'end_date' => '2026-11-24']);
 
-        $this->actingAs($this->user)->get('/agenda?view=day&date=2026-11-23')
+        $this->actingAs($this->user)->get('/appointments?view=day&date=2026-11-23')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('time_blocks.0.all_day', true)
                 ->where('time_blocks.0.start_date', '2026-11-23')
