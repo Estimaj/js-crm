@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Produtos;
+namespace Tests\Feature\Products;
 
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -48,18 +48,18 @@ class StockMovementsTest extends TestCase
     public function test_guests_are_redirected_to_the_login_page(): void
     {
         $movement = $this->inbound(10_000);
-        $url = '/produtos/'.$this->product->id;
+        $url = '/products/'.$this->product->id;
 
         $this->get($url)->assertRedirect('/login');
-        $this->post($url.'/movimentos', [])->assertRedirect('/login');
-        $this->post($url.'/movimentos/'.$movement->id.'/reverter')->assertRedirect('/login');
+        $this->post($url.'/movements', [])->assertRedirect('/login');
+        $this->post($url.'/movements/'.$movement->id.'/reverse')->assertRedirect('/login');
     }
 
     public function test_the_product_page_lists_its_movements_newest_first(): void
     {
         $inbound = $this->inbound(50_000);
         $inbound->forceFill(['occurred_at' => now()->subDay()])->save();
-        $this->actingAs($this->user)->post('/produtos/'.$this->product->id.'/movimentos', [
+        $this->actingAs($this->user)->post('/products/'.$this->product->id.'/movements', [
             'direction' => 'decrease', 'quantity' => '5', 'reason' => 'Derramado',
         ]);
         StockMovement::query()->create([
@@ -71,9 +71,9 @@ class StockMovementsTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->get('/produtos/'.$this->product->id)
+            ->get('/products/'.$this->product->id)
             ->assertInertia(fn (Assert $page) => $page
-                ->component('produtos/show')
+                ->component('products/show')
                 ->where('product.stock', "45\u{00A0}ml")
                 ->has('movements', 2)
                 ->where('movements.0.type', 'adjustment')
@@ -90,7 +90,7 @@ class StockMovementsTest extends TestCase
     {
         $this->product->delete();
 
-        $this->actingAs($this->user)->get('/produtos/'.$this->product->id)->assertNotFound();
+        $this->actingAs($this->user)->get('/products/'.$this->product->id)->assertNotFound();
     }
 
     public function test_an_adjustment_changes_the_stock_and_copies_the_cost(): void
@@ -98,11 +98,11 @@ class StockMovementsTest extends TestCase
         $this->inbound(10_000);
 
         $this->actingAs($this->user)
-            ->post('/produtos/'.$this->product->id.'/movimentos', [
+            ->post('/products/'.$this->product->id.'/movements', [
                 'direction' => 'increase', 'quantity' => '2,5', 'reason' => 'Contagem',
             ])
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/produtos/'.$this->product->id);
+            ->assertRedirect('/products/'.$this->product->id);
 
         $movement = StockMovement::query()->where('type', 'adjustment')->sole();
         $this->assertSame(2_500, $movement->quantity);
@@ -117,7 +117,7 @@ class StockMovementsTest extends TestCase
     {
         $this->inbound(10_000);
 
-        $this->actingAs($this->user)->post('/produtos/'.$this->product->id.'/movimentos', [
+        $this->actingAs($this->user)->post('/products/'.$this->product->id.'/movements', [
             'direction' => 'decrease', 'quantity' => '4', 'reason' => 'Fora de prazo',
         ])->assertSessionHasNoErrors();
 
@@ -127,7 +127,7 @@ class StockMovementsTest extends TestCase
     public function test_an_adjustment_requires_a_reason(): void
     {
         $this->actingAs($this->user)
-            ->post('/produtos/'.$this->product->id.'/movimentos', ['direction' => 'increase', 'quantity' => '1', 'reason' => '  '])
+            ->post('/products/'.$this->product->id.'/movements', ['direction' => 'increase', 'quantity' => '1', 'reason' => '  '])
             ->assertSessionHasErrors('reason');
 
         $this->assertSame(0, StockMovement::query()->count());
@@ -135,7 +135,7 @@ class StockMovementsTest extends TestCase
 
     public function test_an_adjustment_needs_a_positive_quantity_and_a_direction(): void
     {
-        $url = '/produtos/'.$this->product->id.'/movimentos';
+        $url = '/products/'.$this->product->id.'/movements';
 
         $this->actingAs($this->user)->post($url, ['direction' => 'increase', 'quantity' => '0', 'reason' => 'x'])->assertSessionHasErrors('quantity');
         $this->actingAs($this->user)->post($url, ['direction' => 'increase', 'quantity' => 'abc', 'reason' => 'x'])->assertSessionHasErrors('quantity');
@@ -149,9 +149,9 @@ class StockMovementsTest extends TestCase
         $original = $this->inbound(10_000);
 
         $this->actingAs($this->user)
-            ->post('/produtos/'.$this->product->id.'/movimentos/'.$original->id.'/reverter')
+            ->post('/products/'.$this->product->id.'/movements/'.$original->id.'/reverse')
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/produtos/'.$this->product->id);
+            ->assertRedirect('/products/'.$this->product->id);
 
         $reversal = StockMovement::query()->where('type', 'reversal')->sole();
         $this->assertSame($original->id, $reversal->reverses_movement_id);
@@ -170,7 +170,7 @@ class StockMovementsTest extends TestCase
     public function test_a_movement_can_be_reversed_only_once(): void
     {
         $original = $this->inbound(10_000);
-        $url = '/produtos/'.$this->product->id.'/movimentos/'.$original->id.'/reverter';
+        $url = '/products/'.$this->product->id.'/movements/'.$original->id.'/reverse';
 
         $this->actingAs($this->user)->post($url)->assertSessionHasNoErrors();
         $this->actingAs($this->user)->post($url)->assertSessionHasErrors('reversal');
@@ -208,7 +208,7 @@ class StockMovementsTest extends TestCase
         ]);
 
         $this->actingAs($this->user)
-            ->post('/produtos/'.$this->product->id.'/movimentos/'.$movement->id.'/reverter')
+            ->post('/products/'.$this->product->id.'/movements/'.$movement->id.'/reverse')
             ->assertNotFound();
 
         $this->assertSame(0, StockMovement::query()->where('type', 'reversal')->count());
@@ -217,10 +217,10 @@ class StockMovementsTest extends TestCase
     public function test_the_page_marks_reversed_movements(): void
     {
         $original = $this->inbound(10_000);
-        $this->actingAs($this->user)->post('/produtos/'.$this->product->id.'/movimentos/'.$original->id.'/reverter');
+        $this->actingAs($this->user)->post('/products/'.$this->product->id.'/movements/'.$original->id.'/reverse');
 
         $this->actingAs($this->user)
-            ->get('/produtos/'.$this->product->id)
+            ->get('/products/'.$this->product->id)
             ->assertInertia(fn (Assert $page) => $page
                 ->where('movements.0.type', 'reversal')
                 ->where('movements.0.reverses_movement_id', $original->id)
@@ -231,7 +231,7 @@ class StockMovementsTest extends TestCase
     public function test_there_are_no_routes_to_edit_or_delete_a_movement(): void
     {
         $movement = $this->inbound(10_000);
-        $url = '/produtos/'.$this->product->id.'/movimentos/'.$movement->id;
+        $url = '/products/'.$this->product->id.'/movements/'.$movement->id;
 
         $this->actingAs($this->user)->put($url, ['quantity' => '1'])->assertNotFound();
         $this->actingAs($this->user)->patch($url, ['quantity' => '1'])->assertNotFound();

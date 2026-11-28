@@ -127,7 +127,7 @@ export default function Financeiro({
                                         <strong>{purchase.supplier}</strong>
                                     </td>
                                     <td>
-                                        <Link href={`/compras/${purchase.id}`} className="underline">
+                                        <Link href={`/purchases/${purchase.id}`} className="underline">
                                             Compra
                                         </Link>
                                     </td>

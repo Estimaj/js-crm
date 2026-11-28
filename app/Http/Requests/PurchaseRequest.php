@@ -34,7 +34,7 @@ class PurchaseRequest extends FormRequest
      */
     private function purchase(): ?Purchase
     {
-        $purchase = $this->route('compra');
+        $purchase = $this->route('purchase');
 
         return $purchase instanceof Purchase ? $purchase : null;
     }

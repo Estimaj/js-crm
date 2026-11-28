@@ -23,10 +23,10 @@ interface PurchaseRow {
     total: string;
 }
 
-export default function FornecedoresShow({ supplier, purchases }: { supplier: SupplierDetail; purchases: PurchaseRow[] }) {
+export default function SuppliersShow({ supplier, purchases }: { supplier: SupplierDetail; purchases: PurchaseRow[] }) {
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Fornecedores', href: '/fornecedores' },
-        { title: supplier.name, href: `/fornecedores/${supplier.id}` },
+        { title: 'Fornecedores', href: '/suppliers' },
+        { title: supplier.name, href: `/suppliers/${supplier.id}` },
     ];
 
     return (
@@ -39,10 +39,10 @@ export default function FornecedoresShow({ supplier, purchases }: { supplier: Su
                 subtitle={[supplier.phone, supplier.email, supplier.nif && `NIF ${supplier.nif}`].filter(Boolean).join(' · ') || undefined}
             >
                 <Button asChild variant="outline">
-                    <Link href={`/fornecedores/${supplier.id}/edit`}>Editar</Link>
+                    <Link href={`/suppliers/${supplier.id}/edit`}>Editar</Link>
                 </Button>
                 <Button asChild>
-                    <Link href={`/compras/create?fornecedor=${supplier.id}`}>Nova compra</Link>
+                    <Link href={`/purchases/create?supplier=${supplier.id}`}>Nova compra</Link>
                 </Button>
             </PageHeader>
 
@@ -76,7 +76,7 @@ export default function FornecedoresShow({ supplier, purchases }: { supplier: Su
                                         <td className="text-right">
                                             <RowMenu label={`Ações da compra de ${purchase.date}`}>
                                                 <DropdownMenuItem asChild>
-                                                    <Link href={`/compras/${purchase.id}`}>Ver</Link>
+                                                    <Link href={`/purchases/${purchase.id}`}>Ver</Link>
                                                 </DropdownMenuItem>
                                             </RowMenu>
                                         </td>

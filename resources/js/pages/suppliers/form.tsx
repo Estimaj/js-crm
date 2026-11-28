@@ -15,7 +15,7 @@ interface SupplierValues {
     nif: string | null;
 }
 
-export default function FornecedoresForm({ supplier }: { supplier: SupplierValues | null }) {
+export default function SuppliersForm({ supplier }: { supplier: SupplierValues | null }) {
     const { data, setData, post, put, errors, processing } = useForm({
         name: supplier?.name ?? '',
         phone: supplier?.phone ?? '',
@@ -25,17 +25,17 @@ export default function FornecedoresForm({ supplier }: { supplier: SupplierValue
 
     const title = supplier ? 'Editar fornecedor' : 'Novo fornecedor';
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Fornecedores', href: '/fornecedores' },
-        { title, href: supplier ? `/fornecedores/${supplier.id}/edit` : '/fornecedores/create' },
+        { title: 'Fornecedores', href: '/suppliers' },
+        { title, href: supplier ? `/suppliers/${supplier.id}/edit` : '/suppliers/create' },
     ];
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
         if (supplier) {
-            put(`/fornecedores/${supplier.id}`);
+            put(`/suppliers/${supplier.id}`);
         } else {
-            post('/fornecedores');
+            post('/suppliers');
         }
     };
 
@@ -67,7 +67,7 @@ export default function FornecedoresForm({ supplier }: { supplier: SupplierValue
                         <InputError message={errors.nif} />
                     </FormField>
 
-                    <FormActions processing={processing} cancelHref="/fornecedores" />
+                    <FormActions processing={processing} cancelHref="/suppliers" />
                 </form>
             </FormCard>
         </AppLayout>

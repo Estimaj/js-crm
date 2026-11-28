@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class ComprasController extends Controller
+class PurchasesController extends Controller
 {
     private const PER_PAGE = 15;
 
@@ -26,11 +26,11 @@ class ComprasController extends Controller
 
     /**
      * Purchases under review come first, so they are easy to find; the
-     * `estado` filter narrows the list to one status.
+     * `status` filter narrows the list to one status.
      */
     public function index(Request $request): Response
     {
-        $status = $request->string('estado')->toString();
+        $status = $request->string('status')->toString();
         $status = PurchaseStatus::tryFrom($status)->value ?? '';
 
         $purchases = Purchase::query()
@@ -52,7 +52,7 @@ class ComprasController extends Controller
                 'total' => Format::money(PurchaseTotalsService::listed($purchase)),
             ]);
 
-        return Inertia::render('compras/index', [
+        return Inertia::render('purchases/index', [
             'purchases' => $purchases,
             'status' => $status,
             'under_review_count' => Purchase::query()->where('status', PurchaseStatus::UnderReview->value)->count(),
@@ -62,9 +62,9 @@ class ComprasController extends Controller
 
     public function create(Request $request): Response
     {
-        return Inertia::render('compras/form', [
+        return Inertia::render('purchases/form', [
             'purchase' => null,
-            'supplier_id' => $request->integer('fornecedor') ?: null,
+            'supplier_id' => $request->integer('supplier') ?: null,
             ...$this->formOptions(),
         ]);
     }
@@ -73,23 +73,23 @@ class ComprasController extends Controller
     {
         $purchase = $this->desk->create($request->safe()->only(['supplier_id', 'purchase_date', 'vat_rate']), $request->lineAttributes());
 
-        return to_route('compras.show', $purchase);
+        return to_route('purchases.show', $purchase);
     }
 
-    public function show(Purchase $compra): Response
+    public function show(Purchase $purchase): Response
     {
-        $compra->load(['supplier', 'lines.product']);
+        $purchase->load(['supplier', 'lines.product']);
 
-        return Inertia::render('compras/show', [
+        return Inertia::render('purchases/show', [
             'purchase' => [
-                'id' => $compra->id,
-                'date' => Format::date($compra->purchase_date),
-                'supplier' => ['id' => $compra->supplier->id, 'name' => $compra->supplier->name],
-                'status' => $compra->status,
-                'vat_rate' => $compra->vat_rate,
-                'confirmed_at' => $compra->confirmed_at === null ? null : Format::date($compra->confirmed_at),
-                'total' => Format::money(PurchaseTotalsService::of($compra)),
-                'lines' => $compra->lines->map(function (PurchaseLine $line) {
+                'id' => $purchase->id,
+                'date' => Format::date($purchase->purchase_date),
+                'supplier' => ['id' => $purchase->supplier->id, 'name' => $purchase->supplier->name],
+                'status' => $purchase->status,
+                'vat_rate' => $purchase->vat_rate,
+                'confirmed_at' => $purchase->confirmed_at === null ? null : Format::date($purchase->confirmed_at),
+                'total' => Format::money(PurchaseTotalsService::of($purchase)),
+                'lines' => $purchase->lines->map(function (PurchaseLine $line) {
                     $unit = QuantityUnit::from($line->product->unit);
 
                     return [
@@ -104,59 +104,59 @@ class ComprasController extends Controller
         ]);
     }
 
-    public function edit(Purchase $compra): Response|RedirectResponse
+    public function edit(Purchase $purchase): Response|RedirectResponse
     {
-        if ($compra->isConfirmed()) {
-            return to_route('compras.show', $compra);
+        if ($purchase->isConfirmed()) {
+            return to_route('purchases.show', $purchase);
         }
 
-        $compra->load('lines.product');
+        $purchase->load('lines.product');
 
-        return Inertia::render('compras/form', [
+        return Inertia::render('purchases/form', [
             'purchase' => [
-                'id' => $compra->id,
-                'supplier_id' => $compra->supplier_id,
-                'purchase_date' => $compra->purchase_date->toDateString(),
-                'vat_rate' => $compra->vat_rate,
-                'lines' => $compra->lines->map(fn (PurchaseLine $line) => [
+                'id' => $purchase->id,
+                'supplier_id' => $purchase->supplier_id,
+                'purchase_date' => $purchase->purchase_date->toDateString(),
+                'vat_rate' => $purchase->vat_rate,
+                'lines' => $purchase->lines->map(fn (PurchaseLine $line) => [
                     'product_id' => $line->product_id,
                     'packages' => (string) intdiv((int) $line->units_received, $line->product->content_quantity),
                     'total_paid' => Format::moneyInput((int) $line->total_paid),
                 ])->values(),
             ],
             'supplier_id' => null,
-            ...$this->formOptions($compra),
+            ...$this->formOptions($purchase),
         ]);
     }
 
     /**
      * Lines can only change while the Purchase is under review.
      */
-    public function update(PurchaseRequest $request, Purchase $compra): RedirectResponse
+    public function update(PurchaseRequest $request, Purchase $purchase): RedirectResponse
     {
-        $this->desk->update($compra, $request->safe()->only(['supplier_id', 'purchase_date', 'vat_rate']), $request->lineAttributes());
+        $this->desk->update($purchase, $request->safe()->only(['supplier_id', 'purchase_date', 'vat_rate']), $request->lineAttributes());
 
-        return to_route('compras.show', $compra);
+        return to_route('purchases.show', $purchase);
     }
 
-    public function confirm(Request $request, Purchase $compra): RedirectResponse
+    public function confirm(Request $request, Purchase $purchase): RedirectResponse
     {
-        if (! $this->desk->confirm($compra, $request->user())) {
-            return to_route('compras.show', $compra)
+        if (! $this->desk->confirm($purchase, $request->user())) {
+            return to_route('purchases.show', $purchase)
                 ->withErrors(['confirm' => 'Esta compra não pode ser confirmada.']);
         }
 
-        return to_route('compras.show', $compra);
+        return to_route('purchases.show', $purchase);
     }
 
     /**
      * Soft-deletes the Purchase. A confirmed one gives its stock back.
      */
-    public function destroy(Request $request, Purchase $compra): RedirectResponse
+    public function destroy(Request $request, Purchase $purchase): RedirectResponse
     {
-        $this->desk->delete($compra, $request->user());
+        $this->desk->delete($purchase, $request->user());
 
-        return to_route('compras.index');
+        return to_route('purchases.index');
     }
 
     /**

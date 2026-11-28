@@ -8,7 +8,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Package } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Stock e Material', href: '/produtos' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Stock e Material', href: '/products' }];
 
 interface ProductRow {
     id: number;
@@ -21,7 +21,7 @@ interface ProductRow {
     last_purchase: string | null;
 }
 
-export default function ProdutosIndex({ products, search, summary }: { products: Paginator<ProductRow>; search: string; summary: StockSummaryData }) {
+export default function ProductsIndex({ products, search, summary }: { products: Paginator<ProductRow>; search: string; summary: StockSummaryData }) {
     const [query, setQuery] = useState(search);
     const firstRender = useRef(true);
 
@@ -33,7 +33,7 @@ export default function ProdutosIndex({ products, search, summary }: { products:
         }
 
         const timer = setTimeout(
-            () => router.get('/produtos', query.trim() === '' ? {} : { search: query }, { preserveState: true, preserveScroll: true, replace: true }),
+            () => router.get('/products', query.trim() === '' ? {} : { search: query }, { preserveState: true, preserveScroll: true, replace: true }),
             300,
         );
 
@@ -42,7 +42,7 @@ export default function ProdutosIndex({ products, search, summary }: { products:
 
     const archive = (product: ProductRow) => {
         if (window.confirm(`Arquivar "${product.name}"? Deixa de aparecer na lista, mas o histórico é mantido.`)) {
-            router.delete(`/produtos/${product.id}`, { preserveScroll: true });
+            router.delete(`/products/${product.id}`, { preserveScroll: true });
         }
     };
 
@@ -50,7 +50,7 @@ export default function ProdutosIndex({ products, search, summary }: { products:
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Stock e Material" />
 
-            <StockHeader summary={summary} active="/produtos" />
+            <StockHeader summary={summary} active="/products" />
 
             <TableCard search={{ value: query, onChange: setQuery, placeholder: 'Pesquisar por nome' }} paginator={products}>
                 {products.data.length === 0 ? (
@@ -74,7 +74,7 @@ export default function ProdutosIndex({ products, search, summary }: { products:
                             {products.data.map((product) => (
                                 <tr key={product.id}>
                                     <td>
-                                        <Link href={`/produtos/${product.id}`} className="flex items-center gap-3">
+                                        <Link href={`/products/${product.id}`} className="flex items-center gap-3">
                                             <span
                                                 aria-hidden
                                                 className="grid size-9 shrink-0 place-items-center rounded-lg border border-[#eee8e1] bg-[#f8f5f1] text-[#796250]"
@@ -94,10 +94,10 @@ export default function ProdutosIndex({ products, search, summary }: { products:
                                     <td className="text-right">
                                         <RowMenu label={`Ações de ${product.name}`}>
                                             <DropdownMenuItem asChild>
-                                                <Link href={`/produtos/${product.id}`}>Ver movimentos</Link>
+                                                <Link href={`/products/${product.id}`}>Ver movimentos</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem asChild>
-                                                <Link href={`/produtos/${product.id}/edit`}>Editar</Link>
+                                                <Link href={`/products/${product.id}/edit`}>Editar</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem onSelect={() => archive(product)}>Arquivar</DropdownMenuItem>
                                         </RowMenu>

@@ -3,19 +3,19 @@
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\ClientFilesController;
 use App\Http\Controllers\ClientsController;
-use App\Http\Controllers\ComprasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DefinicoesController;
 use App\Http\Controllers\ExpensesController;
 use App\Http\Controllers\FinanceiroController;
-use App\Http\Controllers\FornecedoresController;
 use App\Http\Controllers\ObligationsController;
 use App\Http\Controllers\ObrigacoesController;
 use App\Http\Controllers\PaymentsController;
-use App\Http\Controllers\ProdutosController;
+use App\Http\Controllers\ProductsController;
+use App\Http\Controllers\PurchasesController;
 use App\Http\Controllers\RelatoriosController;
 use App\Http\Controllers\ServicosController;
 use App\Http\Controllers\StockMovementsController;
+use App\Http\Controllers\SuppliersController;
 use App\Http\Controllers\TimeBlocksController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,19 +46,16 @@ Route::middleware(['auth'])->group(function () {
     Route::get('clients/{client}/files/{file}', [ClientFilesController::class, 'show'])->name('clients.files.show');
     Route::delete('clients/{client}/files/{file}', [ClientFilesController::class, 'destroy'])->name('clients.files.destroy');
 
-    Route::resource('produtos', ProdutosController::class)
-        ->parameters(['produtos' => 'produto'])
+    Route::resource('products', ProductsController::class)
         ->except('show');
-    Route::get('produtos/{produto}', [ProdutosController::class, 'show'])->name('produtos.show');
-    Route::post('produtos/{produto}/movimentos', [StockMovementsController::class, 'store'])->name('produtos.movimentos.store');
-    Route::post('produtos/{produto}/movimentos/{movimento}/reverter', [StockMovementsController::class, 'reverse'])->name('produtos.movimentos.reverse');
+    Route::get('products/{product}', [ProductsController::class, 'show'])->name('products.show');
+    Route::post('products/{product}/movements', [StockMovementsController::class, 'store'])->name('products.movements.store');
+    Route::post('products/{product}/movements/{movement}/reverse', [StockMovementsController::class, 'reverse'])->name('products.movements.reverse');
 
-    Route::resource('fornecedores', FornecedoresController::class)
-        ->parameters(['fornecedores' => 'fornecedor']);
+    Route::resource('suppliers', SuppliersController::class);
 
-    Route::resource('compras', ComprasController::class)
-        ->parameters(['compras' => 'compra']);
-    Route::post('compras/{compra}/confirmar', [ComprasController::class, 'confirm'])->name('compras.confirm');
+    Route::resource('purchases', PurchasesController::class);
+    Route::post('purchases/{purchase}/confirm', [PurchasesController::class, 'confirm'])->name('purchases.confirm');
 
     Route::resource('servicos', ServicosController::class)
         ->parameters(['servicos' => 'servico'])

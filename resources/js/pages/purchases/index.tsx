@@ -7,7 +7,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginator } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Compras', href: '/compras' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Compras', href: '/purchases' }];
 
 interface PurchaseRow {
     id: number;
@@ -24,7 +24,7 @@ const filters = [
     { value: 'confirmed', label: 'Confirmadas' },
 ];
 
-export default function ComprasIndex({
+export default function PurchasesIndex({
     purchases,
     status,
     under_review_count,
@@ -39,7 +39,7 @@ export default function ComprasIndex({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Compras" />
 
-            <StockHeader summary={summary} active="/compras" />
+            <StockHeader summary={summary} active="/purchases" />
 
             <TableCard
                 paginator={purchases}
@@ -47,7 +47,7 @@ export default function ComprasIndex({
                     <div className="flex flex-wrap items-center gap-2">
                         {filters.map((filter) => (
                             <Button key={filter.value} asChild variant={status === filter.value ? 'default' : 'outline'} size="sm">
-                                <Link href={filter.value ? `/compras?estado=${filter.value}` : '/compras'} preserveScroll>
+                                <Link href={filter.value ? `/purchases?status=${filter.value}` : '/purchases'} preserveScroll>
                                     {filter.label}
                                 </Link>
                             </Button>
@@ -80,7 +80,7 @@ export default function ComprasIndex({
                             {purchases.data.map((purchase) => (
                                 <tr key={purchase.id}>
                                     <td>
-                                        <Link href={`/compras/${purchase.id}`}>{purchase.date}</Link>
+                                        <Link href={`/purchases/${purchase.id}`}>{purchase.date}</Link>
                                     </td>
                                     <td>
                                         <strong>{purchase.supplier}</strong>
@@ -93,7 +93,7 @@ export default function ComprasIndex({
                                     <td className="text-right">
                                         <RowMenu label={`Ações da compra de ${purchase.date}`}>
                                             <DropdownMenuItem asChild>
-                                                <Link href={`/compras/${purchase.id}`}>Ver</Link>
+                                                <Link href={`/purchases/${purchase.id}`}>Ver</Link>
                                             </DropdownMenuItem>
                                         </RowMenu>
                                     </td>

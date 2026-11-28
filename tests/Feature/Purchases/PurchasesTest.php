@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Compras;
+namespace Tests\Feature\Purchases;
 
 use App\Models\Product;
 use App\Models\Purchase;
@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class ComprasTest extends TestCase
+class PurchasesTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -31,6 +31,22 @@ class ComprasTest extends TestCase
         $this->product = Product::factory()->create(['name' => 'Tinta', 'unit' => 'ml', 'content_quantity' => 60_000, 'total_cost' => 6_000]);
     }
 
+    public function test_old_portuguese_addresses_return_404_without_redirect(): void
+    {
+        $purchase = Purchase::factory()->create();
+
+        $this->actingAs($this->user)->get('/compras')->assertNotFound();
+        $this->actingAs($this->user)->get("/compras/{$purchase->id}")->assertNotFound();
+        $this->actingAs($this->user)->post("/compras/{$purchase->id}/confirmar")->assertNotFound();
+    }
+
+    public function test_the_supplier_link_opens_a_new_purchase_with_that_supplier_chosen(): void
+    {
+        $this->actingAs($this->user)->get("/purchases/create?supplier={$this->supplier->id}")->assertInertia(fn (Assert $page) => $page
+            ->component('purchases/form')
+            ->where('supplier_id', $this->supplier->id));
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
@@ -47,7 +63,7 @@ class ComprasTest extends TestCase
 
     private function underReview(): Purchase
     {
-        $this->actingAs($this->user)->post('/compras', $this->payload())->assertRedirect();
+        $this->actingAs($this->user)->post('/purchases', $this->payload())->assertRedirect();
 
         return Purchase::query()->latest('id')->firstOrFail();
     }
@@ -55,7 +71,7 @@ class ComprasTest extends TestCase
     private function confirmed(): Purchase
     {
         $purchase = $this->underReview();
-        $this->actingAs($this->user)->post("/compras/{$purchase->id}/confirmar")->assertRedirect();
+        $this->actingAs($this->user)->post("/purchases/{$purchase->id}/confirm")->assertRedirect();
 
         return $purchase->refresh();
     }
@@ -67,8 +83,8 @@ class ComprasTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $this->get('/compras')->assertRedirect('/login');
-        $this->post('/compras', $this->payload())->assertRedirect('/login');
+        $this->get('/purchases')->assertRedirect('/login');
+        $this->post('/purchases', $this->payload())->assertRedirect('/login');
     }
 
     public function test_a_new_purchase_is_under_review_and_adds_no_stock(): void
@@ -87,7 +103,7 @@ class ComprasTest extends TestCase
     public function test_confirming_sets_unit_cost_and_creates_one_inbound_movement_per_line(): void
     {
         $other = Product::factory()->create(['unit' => 'g', 'content_quantity' => 3_000, 'total_cost' => 1_000]);
-        $this->actingAs($this->user)->post('/compras', $this->payload([
+        $this->actingAs($this->user)->post('/purchases', $this->payload([
             'lines' => [
                 ['product_id' => $this->product->id, 'packages' => '3', 'total_paid' => '18'],
                 ['product_id' => $other->id, 'packages' => '1', 'total_paid' => '1'],
@@ -95,7 +111,7 @@ class ComprasTest extends TestCase
         ]));
         $purchase = Purchase::query()->sole();
 
-        $this->actingAs($this->user)->post("/compras/{$purchase->id}/confirmar")->assertRedirect("/compras/{$purchase->id}");
+        $this->actingAs($this->user)->post("/purchases/{$purchase->id}/confirm")->assertRedirect("/purchases/{$purchase->id}");
 
         $purchase->refresh();
         $this->assertSame('confirmed', $purchase->status);
@@ -121,7 +137,7 @@ class ComprasTest extends TestCase
     {
         $purchase = $this->confirmed();
 
-        $this->actingAs($this->user)->post("/compras/{$purchase->id}/confirmar")->assertSessionHasErrors('confirm');
+        $this->actingAs($this->user)->post("/purchases/{$purchase->id}/confirm")->assertSessionHasErrors('confirm');
 
         $this->assertSame(180_000, $this->stock());
     }
@@ -130,7 +146,7 @@ class ComprasTest extends TestCase
     {
         $purchase = Purchase::factory()->create(['supplier_id' => $this->supplier->id]);
 
-        $this->actingAs($this->user)->post("/compras/{$purchase->id}/confirmar")->assertSessionHasErrors('confirm');
+        $this->actingAs($this->user)->post("/purchases/{$purchase->id}/confirm")->assertSessionHasErrors('confirm');
 
         $this->assertSame('under_review', $purchase->refresh()->status);
     }
@@ -139,9 +155,9 @@ class ComprasTest extends TestCase
     {
         $purchase = $this->underReview();
 
-        $this->actingAs($this->user)->put("/compras/{$purchase->id}", $this->payload([
+        $this->actingAs($this->user)->put("/purchases/{$purchase->id}", $this->payload([
             'lines' => [['product_id' => $this->product->id, 'packages' => '1', 'total_paid' => '7,5']],
-        ]))->assertRedirect("/compras/{$purchase->id}");
+        ]))->assertRedirect("/purchases/{$purchase->id}");
 
         $line = $purchase->lines()->sole();
         $this->assertSame(60_000, $line->units_received);
@@ -154,22 +170,22 @@ class ComprasTest extends TestCase
         $this->supplier->delete();
         $this->product->delete();
 
-        $this->actingAs($this->user)->put("/compras/{$purchase->id}", $this->payload([
+        $this->actingAs($this->user)->put("/purchases/{$purchase->id}", $this->payload([
             'lines' => [['product_id' => $this->product->id, 'packages' => '2', 'total_paid' => '12']],
-        ]))->assertRedirect("/compras/{$purchase->id}")->assertSessionHasNoErrors();
+        ]))->assertRedirect("/purchases/{$purchase->id}")->assertSessionHasNoErrors();
 
         $this->assertSame(120_000, $purchase->lines()->sole()->units_received);
-        $this->actingAs($this->user)->post('/compras', $this->payload())->assertSessionHasErrors(['supplier_id', 'lines.0.product_id']);
+        $this->actingAs($this->user)->post('/purchases', $this->payload())->assertSessionHasErrors(['supplier_id', 'lines.0.product_id']);
     }
 
     public function test_a_confirmed_purchase_cannot_be_edited(): void
     {
         $purchase = $this->confirmed();
 
-        $this->actingAs($this->user)->put("/compras/{$purchase->id}", $this->payload([
+        $this->actingAs($this->user)->put("/purchases/{$purchase->id}", $this->payload([
             'lines' => [['product_id' => $this->product->id, 'packages' => '9', 'total_paid' => '1']],
         ]))->assertForbidden();
-        $this->actingAs($this->user)->get("/compras/{$purchase->id}/edit")->assertRedirect("/compras/{$purchase->id}");
+        $this->actingAs($this->user)->get("/purchases/{$purchase->id}/edit")->assertRedirect("/purchases/{$purchase->id}");
 
         $this->assertSame(180_000, $purchase->lines()->sole()->units_received);
     }
@@ -178,7 +194,7 @@ class ComprasTest extends TestCase
     {
         $purchase = $this->underReview();
 
-        $this->actingAs($this->user)->delete("/compras/{$purchase->id}")->assertRedirect('/compras');
+        $this->actingAs($this->user)->delete("/purchases/{$purchase->id}")->assertRedirect('/purchases');
 
         $this->assertSoftDeleted($purchase);
         $this->assertSame(0, StockMovement::query()->count());
@@ -189,7 +205,7 @@ class ComprasTest extends TestCase
         $purchase = $this->confirmed();
         $inbound = StockMovement::query()->where('type', 'inbound')->sole();
 
-        $this->actingAs($this->user)->delete("/compras/{$purchase->id}")->assertRedirect('/compras');
+        $this->actingAs($this->user)->delete("/purchases/{$purchase->id}")->assertRedirect('/purchases');
 
         $this->assertSoftDeleted($purchase);
         $reversal = StockMovement::query()->where('type', 'reversal')->sole();
@@ -204,13 +220,13 @@ class ComprasTest extends TestCase
         $archived = Supplier::factory()->create();
         $archived->delete();
 
-        $this->actingAs($this->user)->post('/compras', $this->payload(['lines' => [], 'purchase_date' => 'ontem']))
+        $this->actingAs($this->user)->post('/purchases', $this->payload(['lines' => [], 'purchase_date' => 'ontem']))
             ->assertSessionHasErrors(['lines', 'purchase_date']);
-        $this->actingAs($this->user)->post('/compras', $this->payload(['supplier_id' => $archived->id]))
+        $this->actingAs($this->user)->post('/purchases', $this->payload(['supplier_id' => $archived->id]))
             ->assertSessionHasErrors('supplier_id');
-        $this->actingAs($this->user)->post('/compras', $this->payload(['lines' => [['product_id' => 9999, 'packages' => '0', 'total_paid' => '0']]]))
+        $this->actingAs($this->user)->post('/purchases', $this->payload(['lines' => [['product_id' => 9999, 'packages' => '0', 'total_paid' => '0']]]))
             ->assertSessionHasErrors(['lines.0.product_id', 'lines.0.packages', 'lines.0.total_paid']);
-        $this->actingAs($this->user)->post('/compras', $this->payload(['lines' => [['product_id' => $this->product->id, 'packages' => '1,5', 'total_paid' => 'abc']]]))
+        $this->actingAs($this->user)->post('/purchases', $this->payload(['lines' => [['product_id' => $this->product->id, 'packages' => '1,5', 'total_paid' => 'abc']]]))
             ->assertSessionHasErrors(['lines.0.packages', 'lines.0.total_paid']);
 
         $this->assertSame(0, Purchase::query()->count());
@@ -222,8 +238,8 @@ class ComprasTest extends TestCase
         $review = $this->underReview();
         $confirmed->update(['purchase_date' => '2026-11-25']);
 
-        $this->actingAs($this->user)->get('/compras')->assertInertia(fn (Assert $page) => $page
-            ->component('compras/index')
+        $this->actingAs($this->user)->get('/purchases')->assertInertia(fn (Assert $page) => $page
+            ->component('purchases/index')
             ->where('under_review_count', 1)
             ->where('purchases.data.0.id', $review->id)
             ->where('purchases.data.0.status', 'under_review')
@@ -231,7 +247,7 @@ class ComprasTest extends TestCase
             ->where('purchases.data.1.supplier', 'Beleza SA')
             ->where('purchases.data.1.total', "18,00\u{00A0}€"));
 
-        $this->actingAs($this->user)->get('/compras?estado=under_review')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get('/purchases?status=under_review')->assertInertia(fn (Assert $page) => $page
             ->has('purchases.data', 1)
             ->where('purchases.data.0.id', $review->id));
     }
@@ -241,9 +257,9 @@ class ComprasTest extends TestCase
         $this->confirmed();
         $deleted = $this->confirmed();
         $this->underReview();
-        $this->actingAs($this->user)->delete("/compras/{$deleted->id}");
+        $this->actingAs($this->user)->delete("/purchases/{$deleted->id}");
 
-        $this->actingAs($this->user)->get("/produtos/{$this->product->id}")->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get("/products/{$this->product->id}")->assertInertia(fn (Assert $page) => $page
             ->has('cost_history', 1)
             ->where('cost_history.0.supplier', 'Beleza SA')
             ->where('cost_history.0.date', '20/11/2026')
@@ -255,8 +271,8 @@ class ComprasTest extends TestCase
         $purchase = $this->confirmed();
         Purchase::factory()->create();
 
-        $this->actingAs($this->user)->get("/fornecedores/{$this->supplier->id}")->assertInertia(fn (Assert $page) => $page
-            ->component('fornecedores/show')
+        $this->actingAs($this->user)->get("/suppliers/{$this->supplier->id}")->assertInertia(fn (Assert $page) => $page
+            ->component('suppliers/show')
             ->has('purchases', 1)
             ->where('purchases.0.id', $purchase->id)
             ->where('purchases.0.status', 'confirmed'));
@@ -272,15 +288,15 @@ class ComprasTest extends TestCase
         $nextMonth = $this->confirmed();
         $nextMonth->update(['purchase_date' => '2026-12-01']);
         $deleted = $this->confirmed();
-        $this->actingAs($this->user)->delete("/compras/{$deleted->id}");
+        $this->actingAs($this->user)->delete("/purchases/{$deleted->id}");
 
         $expected = fn (Assert $page) => $page
             ->where('summary.products', 1)
             ->where('summary.below_minimum', 0)
             ->where('summary.purchases_this_month', "18,00\u{00A0}€");
 
-        $this->actingAs($this->user)->get('/compras')->assertInertia($expected);
-        $this->actingAs($this->user)->get('/produtos')->assertInertia($expected);
+        $this->actingAs($this->user)->get('/purchases')->assertInertia($expected);
+        $this->actingAs($this->user)->get('/products')->assertInertia($expected);
     }
 
     public function test_the_stock_summary_counts_products_below_their_minimum(): void
@@ -289,7 +305,7 @@ class ComprasTest extends TestCase
         $this->confirmed();
         Product::factory()->create(['minimum_quantity' => 0]);
 
-        $this->actingAs($this->user)->get('/produtos')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get('/products')->assertInertia(fn (Assert $page) => $page
             ->where('summary.products', 2)
             ->where('summary.below_minimum', 1));
     }
@@ -301,33 +317,33 @@ class ComprasTest extends TestCase
         $latest = $this->confirmed();
         $latest->update(['purchase_date' => '2026-11-10']);
         // Neither under review nor deleted Purchases count, even if they are newer.
-        $this->actingAs($this->user)->post('/compras', $this->payload(['purchase_date' => '2026-11-22']));
+        $this->actingAs($this->user)->post('/purchases', $this->payload(['purchase_date' => '2026-11-22']));
         $deleted = $this->confirmed();
         $deleted->update(['purchase_date' => '2026-11-21']);
-        $this->actingAs($this->user)->delete("/compras/{$deleted->id}");
+        $this->actingAs($this->user)->delete("/purchases/{$deleted->id}");
         Product::factory()->create(['name' => 'Zinco']);
 
-        $this->actingAs($this->user)->get('/produtos')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get('/products')->assertInertia(fn (Assert $page) => $page
             ->where('products.data.0.name', 'Tinta')
             ->where('products.data.0.last_purchase', "10/11/2026 · 180\u{00A0}ml · 18,00\u{00A0}€")
             ->where('products.data.1.last_purchase', null));
     }
 
-    public function test_produtos_and_compras_are_paginated_by_fifteen(): void
+    public function test_products_and_purchases_are_paginated_by_fifteen(): void
     {
         Product::factory()->count(16)->create();
         Purchase::factory()->count(16)->create(['supplier_id' => $this->supplier->id]);
 
-        $this->actingAs($this->user)->get('/produtos')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get('/products')->assertInertia(fn (Assert $page) => $page
             ->has('products.data', 15)
             ->where('products.total', 17));
-        $this->actingAs($this->user)->get('/produtos?page=2')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get('/products?page=2')->assertInertia(fn (Assert $page) => $page
             ->has('products.data', 2));
 
-        $this->actingAs($this->user)->get('/compras')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get('/purchases')->assertInertia(fn (Assert $page) => $page
             ->has('purchases.data', 15)
             ->where('purchases.total', 16));
-        $this->actingAs($this->user)->get('/compras?page=2')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->user)->get('/purchases?page=2')->assertInertia(fn (Assert $page) => $page
             ->has('purchases.data', 1));
     }
 
@@ -335,9 +351,9 @@ class ComprasTest extends TestCase
     {
         $purchase = $this->underReview();
 
-        $this->actingAs($this->user)->get('/compras')->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/index'));
-        $this->actingAs($this->user)->get('/compras/create')->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/form'));
-        $this->actingAs($this->user)->get("/compras/{$purchase->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/show'));
-        $this->actingAs($this->user)->get("/compras/{$purchase->id}/edit")->assertOk()->assertInertia(fn (Assert $page) => $page->component('compras/form'));
+        $this->actingAs($this->user)->get('/purchases')->assertOk()->assertInertia(fn (Assert $page) => $page->component('purchases/index'));
+        $this->actingAs($this->user)->get('/purchases/create')->assertOk()->assertInertia(fn (Assert $page) => $page->component('purchases/form'));
+        $this->actingAs($this->user)->get("/purchases/{$purchase->id}")->assertOk()->assertInertia(fn (Assert $page) => $page->component('purchases/show'));
+        $this->actingAs($this->user)->get("/purchases/{$purchase->id}/edit")->assertOk()->assertInertia(fn (Assert $page) => $page->component('purchases/form'));
     }
 }

@@ -6,7 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Fornecedores', href: '/fornecedores' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Fornecedores', href: '/suppliers' }];
 
 interface SupplierRow {
     id: number;
@@ -16,10 +16,10 @@ interface SupplierRow {
     nif: string | null;
 }
 
-export default function FornecedoresIndex({ suppliers }: { suppliers: SupplierRow[] }) {
+export default function SuppliersIndex({ suppliers }: { suppliers: SupplierRow[] }) {
     const archive = (supplier: SupplierRow) => {
         if (window.confirm(`Arquivar "${supplier.name}"? Deixa de aparecer na lista, mas as compras são mantidas.`)) {
-            router.delete(`/fornecedores/${supplier.id}`, { preserveScroll: true });
+            router.delete(`/suppliers/${supplier.id}`, { preserveScroll: true });
         }
     };
 
@@ -29,7 +29,7 @@ export default function FornecedoresIndex({ suppliers }: { suppliers: SupplierRo
 
             <PageHeader label="Parceiros do salão" title="Fornecedores" subtitle="Mantenha os contactos e compras organizados.">
                 <Button asChild>
-                    <Link href="/fornecedores/create">Novo fornecedor</Link>
+                    <Link href="/suppliers/create">Novo fornecedor</Link>
                 </Button>
             </PageHeader>
 
@@ -53,7 +53,7 @@ export default function FornecedoresIndex({ suppliers }: { suppliers: SupplierRo
                             {suppliers.map((supplier) => (
                                 <tr key={supplier.id}>
                                     <td>
-                                        <Link href={`/fornecedores/${supplier.id}`}>
+                                        <Link href={`/suppliers/${supplier.id}`}>
                                             <strong>{supplier.name}</strong>
                                         </Link>
                                     </td>
@@ -63,10 +63,10 @@ export default function FornecedoresIndex({ suppliers }: { suppliers: SupplierRo
                                     <td className="text-right">
                                         <RowMenu label={`Ações de ${supplier.name}`}>
                                             <DropdownMenuItem asChild>
-                                                <Link href={`/fornecedores/${supplier.id}`}>Ver</Link>
+                                                <Link href={`/suppliers/${supplier.id}`}>Ver</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem asChild>
-                                                <Link href={`/fornecedores/${supplier.id}/edit`}>Editar</Link>
+                                                <Link href={`/suppliers/${supplier.id}/edit`}>Editar</Link>
                                             </DropdownMenuItem>
                                             <DropdownMenuItem onSelect={() => archive(supplier)}>Arquivar</DropdownMenuItem>
                                         </RowMenu>

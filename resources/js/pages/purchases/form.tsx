@@ -26,7 +26,7 @@ interface PurchaseValues {
 const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
 const labelClass = 'text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase';
 
-export default function ComprasForm({
+export default function PurchasesForm({
     purchase,
     supplier_id,
     suppliers,
@@ -53,8 +53,8 @@ export default function ComprasForm({
 
     const title = purchase ? `Editar compra #${purchase.id}` : 'Nova compra';
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Compras', href: '/compras' },
-        { title, href: purchase ? `/compras/${purchase.id}/edit` : '/compras/create' },
+        { title: 'Compras', href: '/purchases' },
+        { title, href: purchase ? `/purchases/${purchase.id}/edit` : '/purchases/create' },
     ];
 
     const setLine = (index: number, values: Partial<LineValues>) =>
@@ -67,9 +67,9 @@ export default function ComprasForm({
         e.preventDefault();
 
         if (purchase) {
-            put(`/compras/${purchase.id}`);
+            put(`/purchases/${purchase.id}`);
         } else {
-            post('/compras');
+            post('/purchases');
         }
     };
 
@@ -219,7 +219,7 @@ export default function ComprasForm({
                         </Button>
                     </section>
 
-                    <FormActions processing={processing} cancelHref={purchase ? `/compras/${purchase.id}` : '/compras'} />
+                    <FormActions processing={processing} cancelHref={purchase ? `/purchases/${purchase.id}` : '/purchases'} />
                 </form>
             </FormCard>
         </AppLayout>

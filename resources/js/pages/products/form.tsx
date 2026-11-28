@@ -22,7 +22,7 @@ const units = [
     { value: 'unit', label: 'Unidades (un)' },
 ];
 
-export default function ProdutosForm({ product }: { product: ProductValues | null }) {
+export default function ProductsForm({ product }: { product: ProductValues | null }) {
     const { data, setData, post, put, errors, processing } = useForm({
         name: product?.name ?? '',
         unit: product?.unit ?? 'ml',
@@ -33,17 +33,17 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
 
     const title = product ? 'Editar produto' : 'Novo produto';
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Stock e Material', href: '/produtos' },
-        { title, href: product ? `/produtos/${product.id}/edit` : '/produtos/create' },
+        { title: 'Stock e Material', href: '/products' },
+        { title, href: product ? `/products/${product.id}/edit` : '/products/create' },
     ];
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
         if (product) {
-            put(`/produtos/${product.id}`);
+            put(`/products/${product.id}`);
         } else {
-            post('/produtos');
+            post('/products');
         }
     };
 
@@ -115,7 +115,7 @@ export default function ProdutosForm({ product }: { product: ProductValues | nul
                         <InputError message={errors.minimum_quantity} />
                     </FormField>
 
-                    <FormActions processing={processing} cancelHref="/produtos" />
+                    <FormActions processing={processing} cancelHref="/products" />
                 </form>
             </FormCard>
         </AppLayout>

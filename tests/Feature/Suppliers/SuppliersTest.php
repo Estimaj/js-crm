@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Fornecedores;
+namespace Tests\Feature\Suppliers;
 
 use App\Models\Supplier;
 use App\Models\User;
@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-class FornecedoresTest extends TestCase
+class SuppliersTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -20,6 +20,14 @@ class FornecedoresTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create();
+    }
+
+    public function test_old_portuguese_addresses_return_404_without_redirect(): void
+    {
+        $supplier = Supplier::factory()->create();
+
+        $this->actingAs($this->user)->get('/fornecedores')->assertNotFound();
+        $this->actingAs($this->user)->get("/fornecedores/{$supplier->id}")->assertNotFound();
     }
 
     /**
@@ -40,12 +48,12 @@ class FornecedoresTest extends TestCase
     {
         $supplier = Supplier::factory()->create();
 
-        $this->get('/fornecedores')->assertRedirect('/login');
-        $this->get('/fornecedores/create')->assertRedirect('/login');
-        $this->post('/fornecedores', $this->validInput())->assertRedirect('/login');
-        $this->get('/fornecedores/'.$supplier->id.'/edit')->assertRedirect('/login');
-        $this->put('/fornecedores/'.$supplier->id, $this->validInput())->assertRedirect('/login');
-        $this->delete('/fornecedores/'.$supplier->id)->assertRedirect('/login');
+        $this->get('/suppliers')->assertRedirect('/login');
+        $this->get('/suppliers/create')->assertRedirect('/login');
+        $this->post('/suppliers', $this->validInput())->assertRedirect('/login');
+        $this->get('/suppliers/'.$supplier->id.'/edit')->assertRedirect('/login');
+        $this->put('/suppliers/'.$supplier->id, $this->validInput())->assertRedirect('/login');
+        $this->delete('/suppliers/'.$supplier->id)->assertRedirect('/login');
     }
 
     public function test_the_list_shows_suppliers_by_name_without_archived_ones(): void
@@ -55,10 +63,10 @@ class FornecedoresTest extends TestCase
         Supplier::factory()->create(['name' => 'Arquivado'])->delete();
 
         $this->actingAs($this->user)
-            ->get('/fornecedores')
+            ->get('/suppliers')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('fornecedores/index')
+                ->component('suppliers/index')
                 ->has('suppliers', 2)
                 ->where('suppliers.0.name', 'Alfa')
                 ->where('suppliers.1.name', 'Zeta')
@@ -68,9 +76,9 @@ class FornecedoresTest extends TestCase
     public function test_a_staff_member_can_create_a_supplier(): void
     {
         $this->actingAs($this->user)
-            ->post('/fornecedores', $this->validInput())
+            ->post('/suppliers', $this->validInput())
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/fornecedores');
+            ->assertRedirect('/suppliers');
 
         $supplier = Supplier::query()->sole();
         $this->assertSame('Distribuidora Beleza', $supplier->name);
@@ -82,7 +90,7 @@ class FornecedoresTest extends TestCase
     public function test_only_the_name_is_required_and_blank_fields_are_stored_as_null(): void
     {
         $this->actingAs($this->user)
-            ->post('/fornecedores', ['name' => '  Só nome  ', 'phone' => '', 'email' => '', 'nif' => ''])
+            ->post('/suppliers', ['name' => '  Só nome  ', 'phone' => '', 'email' => '', 'nif' => ''])
             ->assertSessionHasNoErrors();
 
         $supplier = Supplier::query()->sole();
@@ -97,9 +105,9 @@ class FornecedoresTest extends TestCase
         $supplier = Supplier::factory()->create(['name' => 'Alfa', 'nif' => '123456789']);
 
         $this->actingAs($this->user)
-            ->get('/fornecedores/'.$supplier->id.'/edit')
+            ->get('/suppliers/'.$supplier->id.'/edit')
             ->assertInertia(fn (Assert $page) => $page
-                ->component('fornecedores/form')
+                ->component('suppliers/form')
                 ->where('supplier.name', 'Alfa')
                 ->where('supplier.nif', '123456789'));
     }
@@ -109,9 +117,9 @@ class FornecedoresTest extends TestCase
         $supplier = Supplier::factory()->create(['phone' => '911111111']);
 
         $this->actingAs($this->user)
-            ->put('/fornecedores/'.$supplier->id, $this->validInput(['name' => 'Novo nome', 'phone' => '']))
+            ->put('/suppliers/'.$supplier->id, $this->validInput(['name' => 'Novo nome', 'phone' => '']))
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/fornecedores');
+            ->assertRedirect('/suppliers');
 
         $supplier->refresh();
         $this->assertSame('Novo nome', $supplier->name);
@@ -123,14 +131,14 @@ class FornecedoresTest extends TestCase
         $supplier = Supplier::factory()->create();
 
         $this->actingAs($this->user)
-            ->delete('/fornecedores/'.$supplier->id)
-            ->assertRedirect('/fornecedores');
+            ->delete('/suppliers/'.$supplier->id)
+            ->assertRedirect('/suppliers');
 
         $this->assertSoftDeleted($supplier);
         $this->actingAs($this->user)
-            ->get('/fornecedores')
+            ->get('/suppliers')
             ->assertInertia(fn (Assert $page) => $page->has('suppliers', 0));
-        $this->actingAs($this->user)->get('/fornecedores/'.$supplier->id.'/edit')->assertNotFound();
+        $this->actingAs($this->user)->get('/suppliers/'.$supplier->id.'/edit')->assertNotFound();
     }
 
     /**
@@ -140,7 +148,7 @@ class FornecedoresTest extends TestCase
     public function test_invalid_input_is_rejected(array $input, string $field): void
     {
         $this->actingAs($this->user)
-            ->post('/fornecedores', $this->validInput($input))
+            ->post('/suppliers', $this->validInput($input))
             ->assertSessionHasErrors($field);
 
         $this->assertSame(0, Supplier::query()->count());
@@ -166,7 +174,7 @@ class FornecedoresTest extends TestCase
         $supplier = Supplier::factory()->create(['name' => 'Alfa']);
 
         $this->actingAs($this->user)
-            ->put('/fornecedores/'.$supplier->id, $this->validInput(['name' => '']))
+            ->put('/suppliers/'.$supplier->id, $this->validInput(['name' => '']))
             ->assertSessionHasErrors('name');
 
         $this->assertSame('Alfa', $supplier->fresh()?->name);
