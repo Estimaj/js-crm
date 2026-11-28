@@ -8,7 +8,7 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { Clock, Sparkles } from 'lucide-react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Serviços e Preços', href: '/servicos' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Serviços e Preços', href: '/services' }];
 
 interface ServiceRow {
     id: number;
@@ -23,10 +23,10 @@ interface ServiceRow {
 // v0's card tints, in turn.
 const tints = ['bg-mocha-soft text-mocha', 'bg-sage-soft text-sage', 'bg-amber-soft text-amber', 'bg-stone-soft text-stone'];
 
-export default function ServicosIndex({ services }: { services: ServiceRow[] }) {
+export default function ServicesIndex({ services }: { services: ServiceRow[] }) {
     const archive = (service: ServiceRow) => {
         if (window.confirm(`Arquivar "${service.name}"? Deixa de aparecer na lista e na marcação, mas o histórico é mantido.`)) {
-            router.delete(`/servicos/${service.id}`, { preserveScroll: true });
+            router.delete(`/services/${service.id}`, { preserveScroll: true });
         }
     };
 
@@ -36,7 +36,7 @@ export default function ServicosIndex({ services }: { services: ServiceRow[] }) 
 
             <PageHeader label="Catálogo do salão" title="Serviços e preços" subtitle="Os seus serviços, organizados num só lugar.">
                 <Button asChild>
-                    <Link href="/servicos/create">Novo serviço</Link>
+                    <Link href="/services/create">Novo serviço</Link>
                 </Button>
             </PageHeader>
 
@@ -55,7 +55,7 @@ export default function ServicosIndex({ services }: { services: ServiceRow[] }) 
                                 <Sparkles aria-hidden className="size-5" />
                                 <RowMenu label={`Ações de ${service.name}`}>
                                     <DropdownMenuItem asChild>
-                                        <Link href={`/servicos/${service.id}/edit`}>Editar</Link>
+                                        <Link href={`/services/${service.id}/edit`}>Editar</Link>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onSelect={() => archive(service)}>Arquivar</DropdownMenuItem>
                                 </RowMenu>

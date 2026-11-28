@@ -39,6 +39,8 @@ The Clients area uses English names (ADR 0007). `ClientsController` serves the l
 
 The Stock area uses English names too (ADR 0007). `ProductsController` serves the product pages at `/products`, with the product's movements and cost history on `/products/{product}` (the React page `products/show`). `StockMovementsController` records a movement at `/products/{product}/movements` and reverses one at `/products/{product}/movements/{movement}/reverse`, under the route names `products.movements.store` and `products.movements.reverse`. `PurchasesController` serves the purchase pages at `/purchases`, confirms a purchase at `/purchases/{purchase}/confirm` and filters the list through the `status` query name. `SuppliersController` serves the supplier pages at `/suppliers`, and a supplier's link to a new purchase opens `/purchases/create?supplier={id}`. The header tabs keep their Portuguese labels (Produtos, Compras) and open the renamed pages. The old Portuguese addresses do not redirect. Its tests live in `tests/Feature/Products`, `tests/Feature/Purchases` and `tests/Feature/Suppliers`.
 
+The Services area uses English names too (ADR 0007). `ServicesController` serves the services and prices pages at `/services`, with the create, edit and archive pages under it, as the React pages `services/index` and `services/form`, under the route names `services.*`. The sidebar title stays Portuguese (Serviços e preços) and opens `/services`. The old Portuguese address does not redirect. Its tests live in `tests/Feature/Services`.
+
 ## Dependency direction
 
 Dependencies point down this list. A layer may import the layers below it and never the ones above.

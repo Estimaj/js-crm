@@ -13,7 +13,7 @@ use App\Http\Controllers\PaymentsController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\PurchasesController;
 use App\Http\Controllers\RelatoriosController;
-use App\Http\Controllers\ServicosController;
+use App\Http\Controllers\ServicesController;
 use App\Http\Controllers\StockMovementsController;
 use App\Http\Controllers\SuppliersController;
 use App\Http\Controllers\TimeBlocksController;
@@ -57,8 +57,8 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('purchases', PurchasesController::class);
     Route::post('purchases/{purchase}/confirm', [PurchasesController::class, 'confirm'])->name('purchases.confirm');
 
-    Route::resource('servicos', ServicosController::class)
-        ->parameters(['servicos' => 'servico'])
+    Route::resource('services', ServicesController::class)
+        ->parameters(['services' => 'service'])
         ->except('show');
 
     Route::get('financeiro', FinanceiroController::class)->name('financeiro');

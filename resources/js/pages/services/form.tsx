@@ -50,7 +50,7 @@ function formatMoney(thousandths: number): string {
     return `${thousandths < 0 && cents > 0 ? '-' : ''}${euros}${NBSP}€`;
 }
 
-export default function ServicosForm({
+export default function ServicesForm({
     service,
     hourly_rate,
     products,
@@ -77,8 +77,8 @@ export default function ServicosForm({
 
     const title = service ? 'Editar serviço' : 'Novo serviço';
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Serviços e Preços', href: '/servicos' },
-        { title, href: service ? `/servicos/${service.id}/edit` : '/servicos/create' },
+        { title: 'Serviços e Preços', href: '/services' },
+        { title, href: service ? `/services/${service.id}/edit` : '/services/create' },
     ];
 
     // Same arithmetic as the server, in integers: thousandths, rounded half up.
@@ -105,9 +105,9 @@ export default function ServicosForm({
         e.preventDefault();
 
         if (service) {
-            put(`/servicos/${service.id}`);
+            put(`/services/${service.id}`);
         } else {
-            post('/servicos');
+            post('/services');
         }
     };
 
@@ -250,7 +250,7 @@ export default function ServicosForm({
                         </dd>
                     </dl>
 
-                    <FormActions processing={processing} cancelHref="/servicos" />
+                    <FormActions processing={processing} cancelHref="/services" />
                 </form>
             </FormCard>
         </AppLayout>

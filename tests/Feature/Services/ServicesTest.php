@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Servicos;
+namespace Tests\Feature\Services;
 
 use App\Models\Product;
 use App\Models\Service;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class ServicosTest extends TestCase
+class ServicesTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -39,16 +39,25 @@ class ServicosTest extends TestCase
         ], $overrides);
     }
 
+    public function test_old_portuguese_addresses_return_404_without_redirect(): void
+    {
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)->get('/servicos')->assertNotFound();
+        $this->actingAs($this->user)->get('/servicos/create')->assertNotFound();
+        $this->actingAs($this->user)->get('/servicos/'.$service->id.'/edit')->assertNotFound();
+    }
+
     public function test_guests_are_redirected_to_the_login_page(): void
     {
         $service = Service::factory()->create();
 
-        $this->get('/servicos')->assertRedirect('/login');
-        $this->get('/servicos/create')->assertRedirect('/login');
-        $this->post('/servicos', $this->validInput())->assertRedirect('/login');
-        $this->get('/servicos/'.$service->id.'/edit')->assertRedirect('/login');
-        $this->put('/servicos/'.$service->id, $this->validInput())->assertRedirect('/login');
-        $this->delete('/servicos/'.$service->id)->assertRedirect('/login');
+        $this->get('/services')->assertRedirect('/login');
+        $this->get('/services/create')->assertRedirect('/login');
+        $this->post('/services', $this->validInput())->assertRedirect('/login');
+        $this->get('/services/'.$service->id.'/edit')->assertRedirect('/login');
+        $this->put('/services/'.$service->id, $this->validInput())->assertRedirect('/login');
+        $this->delete('/services/'.$service->id)->assertRedirect('/login');
     }
 
     public function test_a_service_is_created_with_its_products(): void
@@ -56,13 +65,13 @@ class ServicosTest extends TestCase
         $colour = Product::factory()->create();
         $shampoo = Product::factory()->create();
 
-        $this->actingAs($this->user)->post('/servicos', $this->validInput([
+        $this->actingAs($this->user)->post('/services', $this->validInput([
             'uses_colour_formula' => true,
             'products' => [
                 ['product_id' => $colour->id, 'quantity' => '30,5'],
                 ['product_id' => $shampoo->id, 'quantity' => '10'],
             ],
-        ]))->assertRedirect('/servicos');
+        ]))->assertRedirect('/services');
 
         $service = Service::query()->sole();
         $this->assertSame('Corte', $service->name);
@@ -85,10 +94,10 @@ class ServicosTest extends TestCase
         Service::factory()->create(['name' => 'Arquivado'])->delete();
 
         $this->actingAs($this->user)
-            ->get('/servicos')
+            ->get('/services')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('servicos/index')
+                ->component('services/index')
                 ->has('services', 1)
                 ->where('services.0.name', 'Cor')
                 ->where('services.0.duration', '1h 30min')
@@ -104,7 +113,7 @@ class ServicosTest extends TestCase
         Service::factory()->create(['duration_minutes' => 60, 'price' => 10_000]);
 
         $this->actingAs($this->user)
-            ->get('/servicos')
+            ->get('/services')
             ->assertInertia(fn (Assert $page) => $page
                 // Cost 30 €, price 10 €: a margin of −20 € is −200% of the price.
                 ->where('services.0.margin_percent', -200));
@@ -115,7 +124,7 @@ class ServicosTest extends TestCase
         Service::factory()->create(['price' => 0]);
 
         $this->actingAs($this->user)
-            ->get('/servicos')
+            ->get('/services')
             ->assertInertia(fn (Assert $page) => $page->where('services.0.margin_percent', null));
     }
 
@@ -128,13 +137,13 @@ class ServicosTest extends TestCase
         $service = Service::factory()->create(['duration_minutes' => 60, 'price' => 10_000]);
         $service->serviceProducts()->create(['product_id' => $product->id, 'quantity' => 10_000]);
 
-        $this->actingAs($this->user)->get('/servicos')
+        $this->actingAs($this->user)->get('/services')
             ->assertInertia(fn (Assert $page) => $page->where('services.0.cost', "1,00\u{00A0}€"));
 
         // Changing the Hourly rate changes the cost with no write to the Service.
         Setting::current()->update(['hourly_rate' => 6_000]);
 
-        $this->actingAs($this->user)->get('/servicos')
+        $this->actingAs($this->user)->get('/services')
             ->assertInertia(fn (Assert $page) => $page->where('services.0.cost', "7,00\u{00A0}€"));
     }
 
@@ -156,15 +165,15 @@ class ServicosTest extends TestCase
         $service = Service::factory()->create();
         $service->serviceProducts()->create(['product_id' => $product->id, 'quantity' => 30_500]);
 
-        $this->actingAs($this->user)->get('/servicos/create')
+        $this->actingAs($this->user)->get('/services/create')
             ->assertInertia(fn (Assert $page) => $page
-                ->component('servicos/form')
+                ->component('services/form')
                 ->where('service', null)
                 ->where('hourly_rate', 12_000)
                 ->has('products', 1)
                 ->where('products.0.cost_per_unit', 100));
 
-        $this->actingAs($this->user)->get('/servicos/'.$service->id.'/edit')
+        $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('service.name', $service->name)
                 ->where('service.price', '30,00')
@@ -179,10 +188,10 @@ class ServicosTest extends TestCase
         $service = Service::factory()->create();
         $service->serviceProducts()->create(['product_id' => $old->id, 'quantity' => 1_000]);
 
-        $this->actingAs($this->user)->put('/servicos/'.$service->id, $this->validInput([
+        $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
             'name' => 'Brushing',
             'products' => [['product_id' => $new->id, 'quantity' => '2']],
-        ]))->assertRedirect('/servicos');
+        ]))->assertRedirect('/services');
 
         $this->assertSame('Brushing', $service->fresh()->name);
         $line = $service->serviceProducts()->sole();
@@ -199,49 +208,49 @@ class ServicosTest extends TestCase
 
         $payload = $this->validInput(['products' => [['product_id' => $product->id, 'quantity' => '12']]]);
 
-        $this->actingAs($this->user)->get('/servicos/'.$service->id.'/edit')
+        $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')
             ->assertInertia(fn (Assert $page) => $page->has('products', 1));
-        $this->actingAs($this->user)->get('/servicos')->assertOk();
-        $this->actingAs($this->user)->put('/servicos/'.$service->id, $payload)->assertSessionDoesntHaveErrors();
+        $this->actingAs($this->user)->get('/services')->assertOk();
+        $this->actingAs($this->user)->put('/services/'.$service->id, $payload)->assertSessionDoesntHaveErrors();
         $this->assertSame(12_000, $service->serviceProducts()->sole()->quantity);
 
         // A new Service cannot pick it.
-        $this->actingAs($this->user)->post('/servicos', $payload)->assertSessionHasErrors('products.0.product_id');
+        $this->actingAs($this->user)->post('/services', $payload)->assertSessionHasErrors('products.0.product_id');
     }
 
     public function test_archiving_removes_the_service_from_the_list_but_keeps_it(): void
     {
         $service = Service::factory()->create();
 
-        $this->actingAs($this->user)->delete('/servicos/'.$service->id)->assertRedirect('/servicos');
+        $this->actingAs($this->user)->delete('/services/'.$service->id)->assertRedirect('/services');
 
         $this->assertSoftDeleted($service);
-        $this->actingAs($this->user)->get('/servicos')->assertInertia(fn (Assert $page) => $page->has('services', 0));
-        $this->actingAs($this->user)->get('/servicos/'.$service->id.'/edit')->assertNotFound();
+        $this->actingAs($this->user)->get('/services')->assertInertia(fn (Assert $page) => $page->has('services', 0));
+        $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')->assertNotFound();
     }
 
     public function test_the_input_is_validated(): void
     {
         $product = Product::factory()->create();
 
-        $this->actingAs($this->user)->post('/servicos', $this->validInput([
+        $this->actingAs($this->user)->post('/services', $this->validInput([
             'name' => '',
             'duration_minutes' => '0',
             'price' => 'abc',
         ]))->assertSessionHasErrors(['name', 'duration_minutes', 'price']);
 
-        $this->actingAs($this->user)->post('/servicos', $this->validInput(['duration_minutes' => '1,5']))
+        $this->actingAs($this->user)->post('/services', $this->validInput(['duration_minutes' => '1,5']))
             ->assertSessionHasErrors('duration_minutes');
 
-        $this->actingAs($this->user)->post('/servicos', $this->validInput(['products' => [
+        $this->actingAs($this->user)->post('/services', $this->validInput(['products' => [
             ['product_id' => 9999, 'quantity' => '0'],
         ]]))->assertSessionHasErrors(['products.0.product_id', 'products.0.quantity']);
 
-        $this->actingAs($this->user)->post('/servicos', $this->validInput(['products' => [
+        $this->actingAs($this->user)->post('/services', $this->validInput(['products' => [
             ['product_id' => $product->id, 'quantity' => 'abc'],
         ]]))->assertSessionHasErrors('products.0.quantity');
 
-        $this->actingAs($this->user)->post('/servicos', $this->validInput(['products' => [
+        $this->actingAs($this->user)->post('/services', $this->validInput(['products' => [
             ['product_id' => $product->id, 'quantity' => '1'],
             ['product_id' => $product->id, 'quantity' => '2'],
         ]]))->assertSessionHasErrors('products.1.product_id');

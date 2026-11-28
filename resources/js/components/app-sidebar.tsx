@@ -32,7 +32,7 @@ const navGroups: NavGroup[] = [
     {
         title: 'Gestão',
         items: [
-            { title: 'Serviços e preços', url: '/servicos', icon: Scissors },
+            { title: 'Serviços e preços', url: '/services', icon: Scissors },
             // Compras is a tab of Stock e material.
             { title: 'Stock e material', url: '/products', icon: Package, match: ['/purchases'] },
             { title: 'Fornecedores', url: '/suppliers', icon: Truck },
