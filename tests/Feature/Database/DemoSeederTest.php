@@ -5,6 +5,7 @@ namespace Tests\Feature\Database;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseLine;
@@ -107,6 +108,7 @@ class DemoSeederTest extends TestCase
         (new DemoSeeder)->run();
         $first = Client::orderBy('id')->pluck('name')->all();
 
+        Payment::query()->forceDelete();
         StockMovement::query()->delete();
         TimeBlock::query()->delete();
         Appointment::query()->forceDelete();
@@ -347,6 +349,34 @@ class DemoSeederTest extends TestCase
             Appointment::pluck('status')->unique()->sort()->values()->all(),
         );
         $this->assertGreaterThan(0, StockMovement::where('type', 'outbound')->count());
+    }
+
+    public function test_each_completed_appointment_is_paid_and_a_few_stay_outstanding()
+    {
+        Carbon::setTestNow('2026-11-18 10:00:00');
+
+        (new DemoSeeder)->run();
+
+        $completed = Appointment::completed()->with('payments')->get();
+        $this->assertGreaterThan(0, $completed->count());
+        $this->assertSame($completed->count(), Payment::count());
+
+        $outstanding = 0;
+
+        foreach ($completed as $appointment) {
+            $this->assertCount(1, $appointment->payments);
+            $payment = $appointment->payments->first();
+            $this->assertLessThanOrEqual($appointment->price, $payment->amount);
+            $this->assertSame($appointment->starts_at->toDateString(), $payment->received_on->toDateString());
+            $outstanding += $appointment->outstandingBalance() > 0 ? 1 : 0;
+        }
+
+        $this->assertGreaterThanOrEqual(2, $outstanding);
+        $this->assertLessThan($completed->count() / 2, $outstanding);
+        $this->assertEqualsCanonicalizing(
+            ['bank_transfer', 'card', 'cash'],
+            Payment::pluck('method')->unique()->values()->all(),
+        );
     }
 
     public function test_the_default_seeder_creates_only_the_login()

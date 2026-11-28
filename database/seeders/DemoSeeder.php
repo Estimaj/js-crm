@@ -42,6 +42,7 @@ class DemoSeeder extends Seeder
             $this->call(ServicesDemoSeeder::class);
             $this->call(PurchasesDemoSeeder::class);
             $this->call(AppointmentsDemoSeeder::class);
+            $this->call(PaymentsDemoSeeder::class);
         } finally {
             config(['app.faker_locale' => $default]);
         }
