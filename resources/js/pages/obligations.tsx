@@ -1,3 +1,4 @@
+import LinkedExpenseOfferDialog, { type LinkedExpenseOffer, offerFrom } from '@/components/linked-expense-offer-dialog';
 import { NumberCard } from '@/components/number-card';
 import ObligationDialog, { type EditableObligation } from '@/components/obligation-dialog';
 import { PageHeader } from '@/components/page-header';
@@ -27,7 +28,28 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<ObligationRow | null>(null);
 
-    const markDone = (obligation: ObligationRow) => router.post(`/obligations/${obligation.id}/done`, {}, { preserveScroll: true });
+    const [offering, setOffering] = useState<ObligationRow | null>(null);
+    const [offer, setOffer] = useState<LinkedExpenseOffer>(offerFrom({ description: '', amount: '' }));
+    const [offerErrors, setOfferErrors] = useState<Record<string, string | undefined>>({});
+    const [saving, setSaving] = useState(false);
+
+    // An Obligation with an amount and no linked Expense offers a paid Expense first; skipping is the default.
+    const markDone = (obligation: ObligationRow, accepted = false) => {
+        if (!accepted && offering === null && obligation.amount_input !== '' && !obligation.has_expense) {
+            setOffer(offerFrom({ description: obligation.description, amount: obligation.amount_input }));
+            setOfferErrors({});
+            setOffering(obligation);
+            return;
+        }
+
+        router.post(`/obligations/${obligation.id}/done`, accepted ? { expense: offer } : {}, {
+            preserveScroll: true,
+            onStart: () => setSaving(true),
+            onFinish: () => setSaving(false),
+            onSuccess: () => setOffering(null),
+            onError: (errors) => setOfferErrors(errors),
+        });
+    };
 
     const remove = (obligation: ObligationRow) => {
         if (window.confirm(`Apagar a obrigação "${obligation.description}"? Esta ação não pode ser desfeita.`)) {
@@ -98,6 +120,23 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
                 </TableCard>
             </div>
 
+            {offering && (
+                <LinkedExpenseOfferDialog
+                    title="Registar despesa paga?"
+                    description="Regista já o pagamento desta obrigação em Despesas, como paga. Pode alterar os valores ou saltar."
+                    defaultAnswer="skip"
+                    offer={offer}
+                    onOfferChange={setOffer}
+                    errors={offerErrors}
+                    processing={saving}
+                    skipLabel="Saltar"
+                    acceptLabel="Registar despesa paga"
+                    acceptLabelShort="Registar"
+                    onAccept={() => markDone(offering, true)}
+                    onSkip={() => markDone(offering)}
+                    onClose={() => markDone(offering)}
+                />
+            )}
             {adding && <ObligationDialog today={today} onClose={() => setAdding(false)} />}
             {editing && <ObligationDialog key={editing.id} today={today} obligation={editing} onClose={() => setEditing(null)} />}
         </AppLayout>

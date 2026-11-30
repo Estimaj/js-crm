@@ -25,7 +25,18 @@ class ObligationRequest extends FormRequest
             'due_date' => ['required', 'date_format:Y-m-d'],
             'amount' => ['nullable', 'string', new MoneyFormat(allowZero: false)],
             'status' => ['required', 'string', Rule::enum(ObligationStatus::class)],
-            // The answer to "Criar despesa associada?": present means yes, with the offered values.
+            ...self::linkedExpenseRules(),
+        ];
+    }
+
+    /**
+     * The rules for the answer to "Criar despesa associada?": present means yes, with the offered values.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public static function linkedExpenseRules(): array
+    {
+        return [
             'expense' => ['nullable', 'array'],
             'expense.description' => ['required_with:expense', 'string', 'max:255'],
             'expense.amount' => ['required_with:expense', 'string', new MoneyFormat(allowZero: false)],
@@ -37,12 +48,22 @@ class ObligationRequest extends FormRequest
     /**
      * @return array<string, string>
      */
+    public static function linkedExpenseAttributeNames(): array
+    {
+        return [
+            'expense.description' => 'descrição da despesa associada', 'expense.amount' => 'valor da despesa associada',
+            'expense.vat_rate' => 'IVA da despesa associada', 'expense.kind' => 'tipo da despesa associada',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
     public function attributes(): array
     {
         return [
             'type' => 'tipo', 'description' => 'descrição', 'due_date' => 'prazo', 'amount' => 'valor', 'status' => 'estado',
-            'expense.description' => 'descrição da despesa associada', 'expense.amount' => 'valor da despesa associada',
-            'expense.vat_rate' => 'IVA da despesa associada', 'expense.kind' => 'tipo da despesa associada',
+            ...self::linkedExpenseAttributeNames(),
         ];
     }
 
@@ -71,8 +92,15 @@ class ObligationRequest extends FormRequest
      */
     public function linkedExpenseAttributes(): ?array
     {
-        $data = $this->validated('expense');
+        return self::linkedExpenseFrom($this->validated('expense'));
+    }
 
+    /**
+     * @param  array{description: string, amount: string, vat_rate: int|string, kind: string}|null  $data  The validated `expense` answer.
+     * @return array{description: string, amount: int, vat_rate: int, kind: string}|null
+     */
+    public static function linkedExpenseFrom(?array $data): ?array
+    {
         if ($data === null) {
             return null;
         }
