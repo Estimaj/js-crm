@@ -64,8 +64,14 @@ final class ObligationsService
             'date' => $obligation->due_date->toDateString(),
             'vat_rate' => $expense->vat_rate,
             'kind' => $expense->kind->value,
-            'status' => $obligation->status === ObligationStatus::Done ? ExpenseStatus::Paid->value : ExpenseStatus::Pending->value,
+            'status' => $this->expenseStatus($obligation),
         ]);
+    }
+
+    /** To do is pending, done is paid. */
+    private function expenseStatus(Obligation $obligation): string
+    {
+        return $obligation->status === ObligationStatus::Done ? ExpenseStatus::Paid->value : ExpenseStatus::Pending->value;
     }
 
     /**
@@ -82,7 +88,7 @@ final class ObligationsService
 
         $expense = $this->expenses->create($linkedExpense + [
             'date' => $obligation->due_date->toDateString(),
-            'status' => $obligation->status === ObligationStatus::Done ? ExpenseStatus::Paid->value : ExpenseStatus::Pending->value,
+            'status' => $this->expenseStatus($obligation),
         ]);
 
         $obligation->update(['expense_id' => $expense->id]);
