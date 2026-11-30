@@ -238,13 +238,16 @@ final class StackUpTest extends TestCase
         $this->assertStringNotContainsString('DemoSeeder', $this->calls());
     }
 
-    public function test_demo_data_mode_loads_the_demo_data_into_the_running_stack_and_starts_nothing(): void
+    public function test_demo_data_mode_resets_the_running_stack_then_loads_the_demo_data_and_starts_nothing(): void
     {
         $p = $this->up([], 'demo-data');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $calls = $this->calls();
+        $this->assertStringContainsString('php artisan migrate:fresh --seed --force', $calls);
         $this->assertStringContainsString('php artisan db:seed --class=DemoSeeder --force', $calls);
+        // DemoSeeder skips when a client exists, so the reset comes first.
+        $this->assertLessThan(strpos($calls, 'DemoSeeder'), strpos($calls, 'migrate:fresh'));
         $this->assertStringNotContainsString('up -d', $calls);
         $this->assertStringNotContainsString('npm run build', $calls);
         $this->assertStringNotContainsString('curl', $calls);
@@ -258,6 +261,17 @@ final class StackUpTest extends TestCase
 
         $this->assertNotSame(0, $p->getExitCode());
         $this->assertStringContainsString('The demo data did not load', $p->getErrorOutput());
+    }
+
+    public function test_demo_data_mode_fails_and_loads_nothing_when_the_reset_fails(): void
+    {
+        $this->fake('docker', 'echo "docker $*" >> "$FAKE_DIR/calls"; [ "$1" = info ] && exit 0; case "$*" in *migrate:fresh*) exit 1 ;; esac; exit 0');
+
+        $p = $this->up([], 'demo-data');
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('The database did not reset', $p->getErrorOutput());
+        $this->assertStringNotContainsString('DemoSeeder', $this->calls());
     }
 
     public function test_an_unknown_argument_is_refused(): void

@@ -28,7 +28,8 @@ final class PagePlan
 {
     /**
      * The database states a screenshot pass can run in: empty is the fresh database
-     * with the testing login only, demo is the same database after DemoSeeder.
+     * with the testing login only, demo is a fresh database with the testing login
+     * and DemoSeeder, so nothing the empty pass saved is left.
      */
     public const STATES = ['empty', 'demo'];
 

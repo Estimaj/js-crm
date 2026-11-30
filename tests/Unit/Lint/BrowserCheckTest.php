@@ -164,8 +164,19 @@ SH);
         $this->assertStringContainsString('Browser check: ran: empty and demo states', $prompt);
         $this->assertStringContainsString($this->dir.'/state/issue-5/round-1/screenshots', $prompt);
         $this->assertStringContainsString('named <state>-<page>-<width>.png', $prompt);
+        $this->assertStringContainsString('the steps run once, at desktop width', $prompt);
         $this->assertStringNotContainsString('php artisan dusk', $prompt);
         $this->assertSame($this->dir.'/state/issue-5/round-1/screenshots', trim($this->file('shots')));
+    }
+
+    public function test_with_a_plan_the_review_is_pointed_at_the_planning_report_for_the_pages_left_out(): void
+    {
+        $this->snippet('uiux_review 5 7 1 main pass ""');
+        $prompt = $this->file('prompt-review');
+
+        $this->assertStringContainsString('The page plan is in '.$this->dir.'/state/issue-5/round-1/plan.json', $prompt);
+        $this->assertStringContainsString("The planning session's report is in ".$this->dir.'/state/issue-5/round-1/uiux-plan.log', $prompt);
+        $this->assertStringContainsString('the pages it left out', $prompt);
     }
 
     public function test_each_pass_gets_its_own_state_and_artifacts_folder(): void
@@ -284,7 +295,7 @@ SH);
         $this->assertStringContainsString('Line 1: ## Round 1: UI/UX', $prompt);
         $this->assertStringContainsString('what you understood the change to be', $prompt);
         $this->assertStringContainsString('what a person needs to confirm', $prompt);
-        $this->assertStringContainsString('every page you left out', $prompt);
+        $this->assertStringContainsString('every page the plan left out', $prompt);
         $this->assertStringContainsString('how you checked it anyway', $prompt);
         $this->assertStringContainsString('Verdict: pass', $prompt);
     }
@@ -339,6 +350,7 @@ SH);
         $this->assertStringStartsWith('skipped, no page plan', $this->round('browser-check'));
         $this->assertStringContainsString('There is no page plan', $prompt);
         $this->assertStringNotContainsString('The page plan is in', $prompt);
+        $this->assertStringNotContainsString("The planning session's report is in", $prompt);
         $this->assertStringContainsString('why there are no screenshots: the planning session wrote no page plan', $prompt);
         $this->assertSame('', trim($this->file('shots')));
     }

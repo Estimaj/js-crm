@@ -379,6 +379,8 @@ SH);
         $this->assertStringContainsString('unresolved', $prompt);
         $this->assertStringContainsString('does not create', $prompt);
         $this->assertStringContainsString('database/seeders/DemoSeeder.php', $prompt);
+        $this->assertStringContainsString('The steps run once, at desktop width', $prompt);
+        $this->assertStringContainsString('starts again from a fresh database', $prompt);
         $this->assertStringContainsString('Write nothing into the repository', $prompt);
         $this->assertStringContainsString('Do not post a comment', $prompt);
         $this->assertStringNotContainsString('php artisan dusk', $prompt);

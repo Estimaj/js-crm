@@ -621,7 +621,7 @@ Rules:
 - Include at most five pages that are reached only through shared files, and give the reason for each choice in your final message.
 - Give each page a URL path that exists in the route table. The runner checks each planned page on a fresh database and again with the demo data of database/seeders/DemoSeeder.php, so read that seeder and the ones it calls for the records a page lists. A page that needs a record the seed does not create stays in the plan, and your final message names the record it needs.
 - A changed file you cannot trace to any page is named in your final message as unresolved. Do not guess.
-- A changed dialog, form step, menu or any state that only an interaction reaches gets its own entry with "steps": the actions the browser runs after the visit and before the screenshot. Read the changed components for the button texts, field names and the text that shows the state is open. Each step has exactly one action: {"press": "<button text>"}, {"click": "<CSS selector>"}, {"type": "<field name or CSS selector>", "value": "<text>"}, {"select": "<field name or CSS selector>", "value": "<option value>"} or {"waitForText": "<text>"}. End the steps with a waitForText on the text the state shows, so a step that misses fails instead of screenshotting the wrong thing. Prefer steps that open a state without saving it. A step that saves changes the data for the pages after it, so put such an entry last.
+- A changed dialog, form step, menu or any state that only an interaction reaches gets its own entry with "steps": the actions the browser runs after the visit and before the screenshot. Read the changed components for the button texts, field names and the text that shows the state is open. Each step has exactly one action: {"press": "<button text>"}, {"click": "<CSS selector>"}, {"type": "<field name or CSS selector>", "value": "<text>"}, {"select": "<field name or CSS selector>", "value": "<option value>"} or {"waitForText": "<text>"}. End the steps with a waitForText on the text the state shows, so a step that misses fails instead of screenshotting the wrong thing. The steps run once, at desktop width, and the phone screenshot is the same state after a resize. Prefer steps that open a state without saving it. A step that saves changes the data for the pages after it in the same state, so put such an entry last. The demo state starts again from a fresh database, so nothing the empty state saved carries over.
 - An entry whose steps need records that only the demo data creates (a row to click, for example) gets "states": ["demo"]. Without "states" an entry runs in both the empty and the demo state.
 - Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "obligations", "path": "/obligations", "reason": "..."}, {"page": "obligations/offer", "path": "/obligations", "reason": "...", "states": ["demo"], "steps": [{"press": "Adicionar obrigação"}, {"type": "amount", "value": "120,00"}, {"press": "Guardar"}, {"waitForText": "Criar despesa associada?"}]}]}. Each page needs a distinct "page" label.
 - Write nothing into the repository: no file under the worktree is created, edited or deleted.
@@ -632,16 +632,16 @@ EOF
 # What the UI/UX review session does: look at the screenshots the runner took of the
 # planned pages in both database states, then post the comment. The browser check's
 # result is passed in, so the review says what ran and what did not.
-uiux_review_instructions() { # mode detail plan-file screenshots-dir
+uiux_review_instructions() { # mode detail plan-file screenshots-dir plan-log
     if [ -s "$3" ]; then
-        echo "The page plan is in $3: read it for each page the change affects and why."
+        echo "The page plan is in $3: read it for each page the change affects and why. The planning session's report is in $5: read it for the changed files it could not trace to a page and the pages it left out."
     else
         echo "There is no page plan. Find the pages the change affects from the changed files under resources/, routes/ and app/Http/Controllers/."
     fi
     if [ "$1" = app ]; then
         cat <<EOF
 
-The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. An entry with steps shows the state its steps reached. When a step failed, the browser check line names the dusk log, which lists each failed step, and that image shows where the page stopped. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. An entry with steps shows the state its steps reached: the steps run once, at desktop width, and the phone image is that same state after a resize. When a step failed, the browser check line names the dusk log, which lists each failed step, and that image shows where the page stopped. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
 EOF
     else
         cat <<EOF
@@ -653,7 +653,7 @@ EOF
 
 Besides Passed, Failed, Wrong and Right, your comment has these sections, each as a ### heading:
 - ### Understanding: what you understood the change to be, and what a person needs to confirm that you cannot.
-- ### Pages left out: every page you left out of the plan (each unresolved file too), and for each one how you checked it anyway, or "not checked".
+- ### Pages left out: every page the plan left out (each unresolved file too), and for each one how you checked it anyway, or "not checked".
 EOF
 }
 
@@ -680,7 +680,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
         if [ "$key" = uiux ]; then
             echo
-            uiux_review_instructions "$mode" "$detail" "$dir/plan.json" "$dir/screenshots"
+            uiux_review_instructions "$mode" "$detail" "$dir/plan.json" "$dir/screenshots" "$dir/uiux-plan.log"
         fi
         echo
         echo "Write your comment to $body, then post it once with:"

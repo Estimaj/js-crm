@@ -12,6 +12,8 @@ use Throwable;
  * desktop and phone width, signed in with the testing login that seeding
  * creates in local and testing. A page's steps run after the visit and before
  * the screenshot, so a dialog that only an interaction opens is captured too.
+ * The steps run once, at desktop width; the phone screenshot is the same state
+ * after a resize.
  * Images go to the state folder only.
  */
 class PageScreenshotsTest extends DuskTestCase
@@ -80,9 +82,23 @@ class PageScreenshotsTest extends DuskTestCase
                 ->waitUntil("window.location.pathname !== '/login'", 15);
 
             foreach ($pages as $entry) {
+                // A page without steps is visited at each width. A page with steps runs them
+                // once, at the first width, and the other widths resize that same state: a
+                // step that saves would otherwise save again, or find its row already changed.
+                $visited = false;
+
                 foreach (self::WIDTHS as $width => [$w, $h]) {
                     $name = PagePlan::screenshotName($state, $entry['page'], $width);
-                    $browser->resize($w, $h)->visit($entry['path'])->pause(500);
+                    $browser->resize($w, $h);
+
+                    if ($entry['steps'] !== [] && $visited) {
+                        $browser->pause(500)->screenshot($name);
+
+                        continue;
+                    }
+
+                    $browser->visit($entry['path'])->pause(500);
+                    $visited = true;
 
                     // A step that fails still leaves a screenshot of where it stopped, and the
                     // other pages still run. The test fails at the end and names each failure.
