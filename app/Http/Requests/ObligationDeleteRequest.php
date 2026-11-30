@@ -16,7 +16,7 @@ class ObligationDeleteRequest extends FormRequest
         return ['delete_expense' => ['nullable', 'boolean']];
     }
 
-    /** True only when the user chose to delete the linked Expense; keep is the default. */
+    /** True only when the user chose to delete the Linked expense; keep is the default. */
     public function deleteExpense(): bool
     {
         return $this->boolean('delete_expense');
