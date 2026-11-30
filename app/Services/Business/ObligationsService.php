@@ -142,6 +142,7 @@ final class ObligationsService
     public function ordered(): array
     {
         return Obligation::query()
+            ->with('expense')
             ->orderByRaw("case status when 'todo' then 0 else 1 end")
             ->orderBy('due_date')
             ->orderBy('id')

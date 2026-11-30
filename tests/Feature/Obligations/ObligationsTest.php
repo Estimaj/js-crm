@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Obligations;
 
+use App\Models\Expense;
 use App\Models\Obligation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,6 +68,48 @@ class ObligationsTest extends TestCase
                 ->where('obligations.1.amount_input', '')
                 ->where('obligations.1.status_label', 'Tratada')
             );
+    }
+
+    public function test_each_row_carries_the_status_of_its_linked_expense_or_none(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Obligation::factory()->create(['description' => 'A', 'due_date' => '2026-12-01', 'expense_id' => Expense::factory()->pending()->create()->id]);
+        Obligation::factory()->create(['description' => 'B', 'due_date' => '2026-12-02', 'expense_id' => Expense::factory()->paid()->create()->id]);
+        Obligation::factory()->create(['description' => 'C', 'due_date' => '2026-12-03']);
+
+        $this->get('/obligations')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('obligations.0.expense_status', 'pending')
+                ->where('obligations.1.expense_status', 'paid')
+                ->where('obligations.2.expense_status', null)
+            );
+    }
+
+    public function test_the_expense_status_follows_mark_done_set_to_todo_and_save(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $obligation = Obligation::factory()->create(['due_date' => '2026-12-01', 'amount' => 50_000, 'expense_id' => Expense::factory()->pending()->create()->id]);
+
+        $this->post("/obligations/{$obligation->id}/done");
+        $this->get('/obligations')->assertInertia(fn (Assert $page) => $page->where('obligations.0.expense_status', 'paid'));
+
+        $this->put("/obligations/{$obligation->id}", [
+            'type' => $obligation->type->value,
+            'description' => 'Nova',
+            'due_date' => '2026-12-01',
+            'amount' => '500,00',
+            'status' => 'todo',
+        ]);
+        $this->get('/obligations')->assertInertia(fn (Assert $page) => $page->where('obligations.0.expense_status', 'pending'));
+
+        $this->put("/obligations/{$obligation->id}", [
+            'type' => $obligation->type->value,
+            'description' => 'Nova',
+            'due_date' => '2026-12-01',
+            'amount' => '500,00',
+            'status' => 'done',
+        ]);
+        $this->get('/obligations')->assertInertia(fn (Assert $page) => $page->where('obligations.0.expense_status', 'paid'));
     }
 
     public function test_the_tones_follow_the_status_and_the_due_date(): void

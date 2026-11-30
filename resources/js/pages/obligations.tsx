@@ -7,6 +7,7 @@ import { StatusPill } from '@/components/status-pill';
 import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -24,6 +25,32 @@ type ObligationRow = EditableObligation & {
     status_label: string;
     tone: 'danger' | 'warning' | 'neutral';
 };
+
+/** The Despesa associada's status, with a tooltip on the link rule. It opens on keyboard focus as well as on hover. */
+function LinkedExpenseStatus({ status }: { status: ObligationRow['expense_status'] }) {
+    if (status === null) {
+        return <span className="text-muted-foreground">Sem despesa associada</span>;
+    }
+
+    return (
+        <TooltipProvider delayDuration={150}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <button
+                        type="button"
+                        className="cursor-help rounded-full focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+                    >
+                        <StatusPill status={status === 'paid' ? 'paid' : 'pending'}>{status === 'paid' ? 'Paga' : 'Pendente'}</StatusPill>
+                    </button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">
+                    A despesa associada segue a obrigação. Alterações à descrição, ao valor, à data ou ao estado em Despesas são substituídas da
+                    próxima vez que a obrigação for guardada.
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
 
 export default function Obligations({ cards, obligations, today }: { cards: Cards; obligations: ObligationRow[]; today: string }) {
     const [adding, setAdding] = useState(false);
@@ -97,6 +124,7 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
                                 <th>Prazo</th>
                                 <th className="text-right">Valor</th>
                                 <th>Estado</th>
+                                <th>Despesa associada</th>
                                 <th />
                             </tr>
                         </thead>
@@ -112,6 +140,9 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
                                     <td>
                                         <StatusPill status={obligation.tone}>{obligation.status_label}</StatusPill>
                                     </td>
+                                    <td onClick={(e) => e.stopPropagation()}>
+                                        <LinkedExpenseStatus status={obligation.expense_status} />
+                                    </td>
                                     <td className="text-right" onClick={(e) => e.stopPropagation()}>
                                         <RowMenu label={`Ações da obrigação ${obligation.description}`}>
                                             {obligation.status === 'todo' && (
@@ -124,7 +155,7 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
                             ))}
                             {obligations.length === 0 && (
                                 <tr>
-                                    <td colSpan={6} className="text-muted-foreground text-center">
+                                    <td colSpan={7} className="text-muted-foreground text-center">
                                         Ainda não há obrigações.
                                     </td>
                                 </tr>

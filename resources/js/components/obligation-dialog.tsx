@@ -17,6 +17,7 @@ export type EditableObligation = {
     amount_input: string;
     status: string;
     has_expense: boolean;
+    expense_status: 'pending' | 'paid' | null;
 };
 
 /** The form card in a dialog that adds an Obligation, or edits `obligation` when given. The amount is typed in euros and may stay empty. */
