@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { type ReactNode } from 'react';
 
 /**
- * Asks whether to delete an Obligation's Despesa associada too, when the Obligation is deleted or its amount is cleared.
+ * Asks whether to delete an Obligation's Linked expense too, when the Obligation is deleted or its amount is cleared.
  * Keep is the default: it has focus, and closing the dialog does nothing.
  */
 export default function DeleteLinkedExpenseDialog({

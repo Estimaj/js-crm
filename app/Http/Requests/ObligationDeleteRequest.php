@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Deletes an Obligation, optionally carrying the user's answer to delete its Despesa associada too. */
+/** Deletes an Obligation, optionally carrying the user's answer to delete its Linked expense too. */
 class ObligationDeleteRequest extends FormRequest
 {
     /**
