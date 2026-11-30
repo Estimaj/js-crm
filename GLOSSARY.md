@@ -133,14 +133,19 @@ _Portuguese_: Margem da visita
 ### Expenses
 
 **Expense**:
-A cost the salon records by hand that is not a Purchase, such as rent or software, with a description, amount, date, VAT rate (23% or 0%), kind (fixed, variable or other) and status (paid or pending). A pending Expense is a cost still to pay and does not count in the salon's figures until it is paid. Once paid, it counts on its own date, not on the day it was marked paid, and it keeps when it was marked paid.
+A cost the salon records that is not a Purchase, such as rent or software, either by hand or as an Obligation's **Linked expense**, with a description, amount, date, VAT rate (23% or 0%), kind (fixed, variable or other) and status (paid or pending). A pending Expense is a cost still to pay. It counts in Expected balance, but not in Profit, until it is paid. Once paid, it counts on its own date, not on the day it was marked paid, and it keeps when it was marked paid.
 _Avoid_: Cost, bill, outgoing
 _Portuguese_: Despesa
 
 **Obligation**:
-A task the salon must do for the tax or social-security authorities by a due date, such as an IVA declaration or a Segurança Social contribution. It has a type (IVA, Segurança Social, IRS or other), a description, an optional amount and a status (to do or done). An Obligation with no amount yet is still to be confirmed. It is a reminder: its amount never counts in the salon's figures, and money paid to the authorities is recorded as an Expense.
+A task the salon must do for the tax or social-security authorities by a due date, such as an IVA declaration or a Segurança Social contribution. It has a type (IVA, Segurança Social, IRS or other), a description, an optional amount and a status (to do or done). An Obligation with no amount yet is still to be confirmed. Its amount never counts in the salon's figures. Its **Linked expense**, if it has one, counts as any Expense does.
 _Avoid_: Tax, deadline, reminder
 _Portuguese_: Obrigação
+
+**Linked expense**:
+The Expense recorded for an Obligation, at most one each. It follows the Obligation's description, amount, due date and status (to do means pending, done means paid), overwriting edits made to those fields on the Expense. Its VAT and kind are not followed.
+_Avoid_: Obligation expense, payment
+_Portuguese_: Despesa associada
 
 **VAT**:
 The 23% tax included in the salon's prices and in most of its costs (some costs, such as government fees, have none). The salon is outside the VAT regime, so VAT is shown for reference only and never counts in its figures: the VAT in its Revenue, the VAT in its paid Expenses and confirmed Purchases, and the difference, which the salon would owe if its Revenue holds more.

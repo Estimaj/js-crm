@@ -27,6 +27,7 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
     - [`docs/adr/0005-specs-in-github-issues.md`](docs/adr/0005-specs-in-github-issues.md): specs and tickets live in GitHub issues.
     - [`docs/adr/0006-structure-enforced-by-phpstan.md`](docs/adr/0006-structure-enforced-by-phpstan.md): folder layout enforced by PHPStan rules.
     - [`docs/adr/0007-code-is-english-ui-is-portuguese.md`](docs/adr/0007-code-is-english-ui-is-portuguese.md): code and names in English, screens in Portuguese.
+    - [`docs/adr/0008-linked-expense-mirrors-obligation.md`](docs/adr/0008-linked-expense-mirrors-obligation.md): a linked Expense mirrors its Obligation.
 - Agent docs:
     - [`docs/agents/domain.md`](docs/agents/domain.md): how skills read the domain docs.
     - [`docs/agents/environments.md`](docs/agents/environments.md): running Sail, worktrees and cloud sandboxes.
