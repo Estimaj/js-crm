@@ -3,9 +3,8 @@ import { FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { selectClass } from '@/lib/select-class';
 import { type ReactNode } from 'react';
-
-const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
 
 export type LinkedExpenseOffer = { description: string; amount: string; vat_rate: string; kind: string };
 
