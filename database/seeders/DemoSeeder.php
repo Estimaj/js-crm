@@ -8,7 +8,9 @@ use Illuminate\Database\Seeder;
 /**
  * Fills the store with one month of demo data, on request only
  * (`php artisan db:seed --class=DemoSeeder`). It runs in local and testing,
- * and does nothing when any Client already exists.
+ * and does nothing when any Client already exists. Every module's dates fall
+ * in that month except the Obligations, which sit on business days around the
+ * run day (see ObligationsDemoSeeder).
  */
 class DemoSeeder extends Seeder
 {

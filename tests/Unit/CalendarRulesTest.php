@@ -88,6 +88,56 @@ class CalendarRulesTest extends TestCase
         $this->assertSame('2026-12-09', $rules->nextBusinessDay(CarbonImmutable::parse('2026-12-07'))->toDateString());
     }
 
+    public function test_a_business_day_from_the_cutoff_counts_business_days_each_way(): void
+    {
+        // Wednesday 18 Nov 2026.
+        $rules = CalendarRules::runningOn(CarbonImmutable::parse('2026-11-18'));
+
+        $this->assertSame('2026-11-18', $rules->businessDayFromCutoff(0)->toDateString());
+        $this->assertSame('2026-11-19', $rules->businessDayFromCutoff(1)->toDateString());
+        // 19, 20, 23, 24, 25, 26, 27, then Monday 30.
+        $this->assertSame('2026-11-30', $rules->businessDayFromCutoff(8)->toDateString());
+        $this->assertSame('2026-11-17', $rules->businessDayFromCutoff(-1)->toDateString());
+        // 17, 16, 13, 12, 11, 10, 9, 6, then 5.
+        $this->assertSame('2026-11-05', $rules->businessDayFromCutoff(-9)->toDateString());
+    }
+
+    public function test_a_business_day_from_the_cutoff_starts_at_the_next_business_day_when_the_run_date_is_not_one(): void
+    {
+        // Saturday 28 Nov 2026: Monday 30 is the first business day on or after it, 1 Dec is a holiday.
+        $saturday = CalendarRules::runningOn(CarbonImmutable::parse('2026-11-28'));
+
+        $this->assertSame('2026-11-30', $saturday->businessDayFromCutoff(0)->toDateString());
+        $this->assertSame('2026-12-02', $saturday->businessDayFromCutoff(1)->toDateString());
+        $this->assertSame('2026-11-27', $saturday->businessDayFromCutoff(-1)->toDateString());
+
+        // Good Friday 2026 (a holiday) before Easter weekend.
+        $goodFriday = CalendarRules::runningOn(CarbonImmutable::parse('2026-04-03'));
+
+        $this->assertSame('2026-04-06', $goodFriday->businessDayFromCutoff(0)->toDateString());
+        $this->assertSame('2026-04-02', $goodFriday->businessDayFromCutoff(-1)->toDateString());
+        $this->assertSame('2026-04-01', $goodFriday->businessDayFromCutoff(-2)->toDateString());
+    }
+
+    public function test_a_business_day_from_the_cutoff_always_falls_on_the_right_side_of_the_cutoff(): void
+    {
+        for ($day = CarbonImmutable::parse('2026-01-01'); $day <= CarbonImmutable::parse('2027-12-31'); $day = $day->addDay()) {
+            $rules = CalendarRules::runningOn($day);
+
+            foreach ([-12, -9, -1] as $offset) {
+                $date = $rules->businessDayFromCutoff($offset);
+                $this->assertTrue($rules->isBusinessDay($date), $day->toDateString().' '.$offset);
+                $this->assertTrue($rules->isBeforeCutoff($date), $day->toDateString().' '.$offset);
+            }
+
+            foreach ([0, 1, 8, 15] as $offset) {
+                $date = $rules->businessDayFromCutoff($offset);
+                $this->assertTrue($rules->isBusinessDay($date), $day->toDateString().' '.$offset);
+                $this->assertTrue($rules->isFromCutoffOn($date), $day->toDateString().' '.$offset);
+            }
+        }
+    }
+
     public function test_the_cutoff_splits_days_at_the_run_date(): void
     {
         $rules = CalendarRules::runningOn(CarbonImmutable::parse('2026-11-28 15:30'));
