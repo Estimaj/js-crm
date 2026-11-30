@@ -409,6 +409,17 @@ SH);
         $this->assertStringContainsString('sends this list to the parent spec', $prompt);
     }
 
+    public function test_the_standards_prompt_does_not_block_on_a_glossary_entry_the_change_made_stale(): void
+    {
+        $this->snippet('run_reviewer 5 7 1 main Standards');
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/standards.prompt.md');
+
+        // Ticket #250 failed on this: the Obligation entry no longer described the change,
+        // and the implementer may not edit GLOSSARY.md.
+        $this->assertStringContainsString('an existing entry the change makes incomplete or wrong, both go under ### Glossary and the verdict stays pass', $prompt);
+        $this->assertStringContainsString('"- Update <entry>: <what it must say now>"', $prompt);
+    }
+
     public function test_only_the_uiux_prompt_offers_the_unverified_verdict(): void
     {
         foreach (['Standards' => 'standards', 'Spec' => 'spec', 'Security' => 'security'] as $name => $key) {

@@ -23,7 +23,8 @@
 # code reviewed again. A retry that was asked for a fix and made no commit fails the
 # ticket, because a new review would see the same code. A ticket that uses all its
 # rounds without passing fails too. Glossary terms the Standards reviewer found
-# missing go to the parent spec as a follow-up when the ticket stacks.
+# missing, and entries it found stale, go to the parent spec as a follow-up when
+# the ticket stacks.
 # Each failure adds the failed label, comments on the issue with the round and the
 # reason, records the issue as failed and stops the stack there.
 #
@@ -582,7 +583,7 @@ read_verdict() { # body-file
 
 reviewer_focus() { # name issue issue-file
     case "$1" in
-        Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md and the ADRs in docs/adr/. The names in the changes should match GLOSSARY.md. A term the change introduces that GLOSSARY.md does not define is not a reason for changes: list it under ### Glossary and keep the verdict pass, unless the issue's acceptance criteria ask for the glossary entry. Glossary edits belong to domain-modeling." ;;
+        Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md and the ADRs in docs/adr/. The names in the changes should match GLOSSARY.md. A glossary gap is not a reason for changes, unless the issue's acceptance criteria ask for the glossary entry: a term the change introduces that GLOSSARY.md does not define, and an existing entry the change makes incomplete or wrong, both go under ### Glossary and the verdict stays pass. The implementer may not edit GLOSSARY.md; glossary edits belong to domain-modeling." ;;
         Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion the code can show. CI runs the lint, format, typecheck, test and static analysis commands, so do not try to run them or write about them. A check you did not run is not a point under Wrong." ;;
         UIUX) echo "Judge the user interface of the pages this change affects, at desktop and phone width." ;;
         Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
@@ -632,9 +633,11 @@ EOF
 # planned pages in both database states, then post the comment. The browser check's
 # result is passed in, so the review says what ran and what did not.
 uiux_review_instructions() { # mode detail plan-file screenshots-dir
-    cat <<EOF
-The page plan is in $3: read it for each page the change affects and why.
-EOF
+    if [ -s "$3" ]; then
+        echo "The page plan is in $3: read it for each page the change affects and why."
+    else
+        echo "There is no page plan. Find the pages the change affects from the changed files under resources/, routes/ and app/Http/Controllers/."
+    fi
     if [ "$1" = app ]; then
         cat <<EOF
 
@@ -695,7 +698,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         echo "Use \"human decision\" only for a choice an agent cannot make. You post once and never edit. If the post is refused, fix the file and post again."
         if [ "$key" = standards ]; then
             echo
-            echo "Besides Passed, Failed, Wrong and Right, your comment has a ### Glossary section. List each term the change introduces that GLOSSARY.md does not define, one per line as \"- <term> (<Portuguese term, if the UI uses one>): <what it means in this change>\". Write \"Nothing.\" when every term is defined. The runner sends this list to the parent spec as a follow-up, so a missing term never needs a retry."
+            echo "Besides Passed, Failed, Wrong and Right, your comment has a ### Glossary section, one line per glossary gap. A term the change introduces that GLOSSARY.md does not define: \"- <term> (<Portuguese term, if the UI uses one>): <what it means in this change>\". An existing entry the change makes incomplete or wrong: \"- Update <entry>: <what it must say now>\". Write \"Nothing.\" when there is no gap. The runner sends this list to the parent spec as a follow-up, so a glossary gap never needs a retry."
         fi
     } >"$prompt"
     [ "$key" != uiux ] || extra=$'Understanding\nPages left out'
@@ -863,23 +866,22 @@ run_browser_passes() { # round-dir
 }
 
 # Runs the UI/UX check of a round, once CI has finished. The planning session wrote the
-# page plan while the other reviewers ran. Without a plan there is no check. With a plan,
-# green CI and a working preflight, the browser passes run first, then the review session
-# reads the screenshots and posts the comment. Otherwise the review runs without
-# screenshots and says why. Writes the browser-check status to the round's browser-check file.
+# page plan while the other reviewers ran. With a plan, green CI and a working preflight,
+# the browser passes run first, then the review session reads the screenshots and posts
+# the comment. Otherwise (no plan included) the review runs without screenshots and says why. Writes the browser-check status to the round's browser-check file.
 uiux_review() { # issue pr round parent ci preflight-failure
     local n=$1 pr=$2 round=$3 parent=$4 ci=$5 pre=$6 dir before mode=none detail status
     dir=$(round_dir "$n" "$round")
     # The planning session may still be writing the plan.
     [ -z "$UIUX_PLAN_PID" ] || wait "$UIUX_PLAN_PID" || true
     UIUX_PLAN_PID=""
-    if [ ! -s "$dir/plan.json" ]; then
-        echo "skipped, no page plan (log: $dir/uiux-plan.log)" >"$dir/browser-check"
-        echo "The page plan was not written, so the UI/UX check did not run. See $dir/uiux-plan.log." >"$dir/uiux.log"
-        return 0
-    fi
     before=$(git -C "$WORKTREE" rev-parse HEAD)
-    if [ -n "$pre" ]; then
+    # Without a plan there is nothing to screenshot, but the review still runs on the
+    # code. A round without a UI/UX comment would only be reviewed again on the same code.
+    if [ ! -s "$dir/plan.json" ]; then
+        status="skipped, no page plan (log: $dir/uiux-plan.log)"
+        detail="the planning session wrote no page plan, so the app was not started (log: $dir/uiux-plan.log)"
+    elif [ -n "$pre" ]; then
         status="skipped, preflight failed: $pre"
         detail="the preflight checks failed, so the app was not started: $pre"
     elif [ "$ci" != pass ]; then
@@ -1035,8 +1037,8 @@ flag_unverified() { # issue pr-url reviewers-file round-dir
     echo "#$n needs a person to check: $url"
 }
 
-# Prints the entries of the ### Glossary section of the Standards comment, or nothing
-# when the section says "Nothing." or is missing.
+# Prints the entries of the ### Glossary section of the Standards comment (terms to add
+# and entries to update), or nothing when the section says "Nothing." or is missing.
 glossary_entries() { # standards-comment-file
     [ -s "$1" ] || return 0
     awk '
@@ -1067,13 +1069,13 @@ send_glossary_followup() { # issue pr-url round-dir
     target=${target:-$n}
     body="$dir/glossary-comment.md"
     {
-        printf '## Glossary terms to add (from #%s)\n\n' "$n"
-        printf 'The Standards review of %s found terms the change uses that GLOSSARY.md does not define. Add them with the domain-modeling skill:\n\n' "$url"
+        printf '## Glossary terms to add or update (from #%s)\n\n' "$n"
+        printf 'The Standards review of %s found terms the change uses that GLOSSARY.md does not define, or entries the change made incomplete. Make these changes with the domain-modeling skill:\n\n' "$url"
         printf '%s\n' "$entries"
     } >"$body"
     gh issue comment "$target" --repo "$REPO" --body-file "$body" >/dev/null \
         || { echo "warning: could not post the glossary follow-up on #$target" >&2; return 0; }
-    echo "#$n: glossary terms to add were sent to #$target"
+    echo "#$n: glossary terms to add or update were sent to #$target"
 }
 
 # Collects the reviewers' comments of a round into one file for the implementer.

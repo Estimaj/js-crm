@@ -326,17 +326,37 @@ SH);
         $this->assertContains('dusk empty', $this->events());
     }
 
-    public function test_without_a_page_plan_there_is_no_browser_check_and_no_review_session(): void
+    public function test_without_a_page_plan_the_app_is_not_started_and_the_review_runs_on_the_code(): void
     {
         unlink($this->dir.'/state/issue-5/round-1/plan.json');
 
         $p = $this->snippet('uiux_review 5 7 1 main pass ""');
+        $prompt = $this->file('prompt-review');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame([], $this->events());
+        // No stack and no browser test, but a review session, so the round gets a UI/UX comment.
+        $this->assertSame(['review'], $this->events());
         $this->assertStringStartsWith('skipped, no page plan', $this->round('browser-check'));
-        $this->assertStringContainsString('The page plan was not written', $this->round('uiux.log'));
-        $this->assertFileDoesNotExist($this->dir.'/prompt-review');
+        $this->assertStringContainsString('There is no page plan', $prompt);
+        $this->assertStringNotContainsString('The page plan is in', $prompt);
+        $this->assertStringContainsString('why there are no screenshots: the planning session wrote no page plan', $prompt);
+        $this->assertSame('', trim($this->file('shots')));
+    }
+
+    public function test_without_a_page_plan_the_round_gets_a_uiux_row_from_the_review(): void
+    {
+        unlink($this->dir.'/state/issue-5/round-1/plan.json');
+        $round = $this->dir.'/state/issue-5/round-1';
+        // The review posts its comment, as post-review-comment.sh would.
+        $this->script('claude', <<<SH
+printf '## Round 1: UI/UX\\n\\nVerdict: unverified the dialog\\n' > $round/uiux-comment.md
+echo https://github.com/o/r/pull/7#issuecomment-1 > $round/uiux-comment-url
+SH);
+
+        $p = $this->snippet('uiux_review 5 7 1 main pass ""; collect_reviewers 5 1 1; tail -n 1 "$(round_dir 5 1)/reviewers.tsv"');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame("UI/UX\tunverified the dialog\thttps://github.com/o/r/pull/7#issuecomment-1\n", $p->getOutput());
     }
 
     public function test_the_start_comment_states_a_failed_preflight_and_the_index_keeps_it(): void

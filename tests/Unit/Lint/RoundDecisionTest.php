@@ -291,7 +291,7 @@ SH);
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertStringContainsString('issue comment 249 --repo o/r --body-file', $this->calls());
         $comment = (string) file_get_contents($this->dir.'/issue-comment.md');
-        $this->assertStringContainsString('## Glossary terms to add (from #5)', $comment);
+        $this->assertStringContainsString('## Glossary terms to add or update (from #5)', $comment);
         $this->assertStringContainsString('- Linked expense (Despesa associada): the Expense an Obligation creates.', $comment);
         $this->assertStringNotContainsString('### Right', $comment);
     }
