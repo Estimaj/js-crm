@@ -15,3 +15,7 @@ The stacked run picks only tickets, which have a `## Parent` section. See [`issu
 ## The `failed` label
 
 `scripts/implement-stack.sh` adds a sixth label, `failed`, to a ticket that did not pass its rounds or needs a human decision, and comments why. It is not a triage role. Create it once in the repository (`gh label create failed --repo Estimaj/js-crm`); without it the script only warns.
+
+## The `needs-human-check` label
+
+The script adds `needs-human-check` to a stacked pull request whose UI/UX check was `unverified`, and comments on the pull request with what a person must look at. Remove the label once someone has checked it. Create it once in the repository (`gh label create needs-human-check --repo Estimaj/js-crm`); without it the script only warns.

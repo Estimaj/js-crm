@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Starts this worktree's own app stack (Sail: app and MySQL) on ports nothing
-# else on the host is using, with its database migrated and seeded.
+# else on the host is using, with its database migrated and seeded with the
+# testing login only, so the app starts empty.
 #
 # Before it starts anything it checks that:
 #   - APP_ENV in .env is local or testing,
@@ -20,10 +21,15 @@
 # `docker compose -p <name>`. Only this worktree's .env and its own compose
 # project are touched.
 #
-# Usage: scripts/stack-up.sh [preflight]
+# Usage: scripts/stack-up.sh [preflight | demo-data]
 #
 # With "preflight" it runs the checks above and stops, so a caller can learn
 # whether a start would be refused without starting anything.
+#
+# With "demo-data" it resets the database of the stack that is already running
+# to the testing login only, loads the demo data and starts nothing else. The
+# browser check runs the empty state first, then this, then the populated state,
+# so nothing the empty state saved is left in the demo state.
 #
 # See docs/agents/environments.md.
 
@@ -194,10 +200,28 @@ preflight() {
     check_frontend
 }
 
+# Resets the database of the stack that is running to the testing login only, then
+# loads the demo data (DemoSeeder). DemoSeeder does nothing when a client already
+# exists, so without the reset a client saved before this would leave the demo
+# state without its demo data.
+load_demo_data() {
+    log "Resetting the database of $STACK_NAME"
+    compose exec -T laravel.test php artisan migrate:fresh --seed --force \
+        || die "The database did not reset. See: docker compose -p $STACK_NAME logs"
+    log "Loading the demo data into $STACK_NAME"
+    compose exec -T laravel.test php artisan db:seed --class=DemoSeeder --force \
+        || die "The demo data did not load. See: docker compose -p $STACK_NAME logs"
+}
+
 main() {
     preflight
     [ "${1:-}" != preflight ] || return 0
     STACK_NAME=$(stack_name)
+    if [ "${1:-}" = demo-data ]; then
+        load_demo_data
+        return 0
+    fi
+    [ -z "${1:-}" ] || die "unknown argument: $1 (usage: stack-up.sh [preflight | demo-data])"
     choose_ports
     build_frontend
     start_stack "$(env_get APP_PORT)"

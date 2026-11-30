@@ -14,7 +14,8 @@ final class ReviewersConfigTest extends TestCase
 {
     private const POST = 'Bash(scripts/post-review-comment.sh:*)';
 
-    private const DUSK = 'Bash(php artisan dusk tests/Browser/PageScreenshotsTest.php)';
+    /** The browser test the runner runs, in each database state. Reviewers never run it. */
+    private const DUSK_COMMAND = 'php artisan dusk tests/Browser/PageScreenshotsTest.php';
 
     private const SCRIPT = __DIR__.'/../../../scripts/post-review-comment.sh';
 
@@ -69,18 +70,23 @@ final class ReviewersConfigTest extends TestCase
         }
     }
 
-    public function test_only_the_post_call_is_allowed_for_standards_spec_and_security(): void
+    public function test_every_reviewer_is_allowed_only_the_post_call(): void
     {
-        foreach (['standards', 'spec', 'security'] as $name) {
-            $this->assertSame([self::POST], $this->config['reviewers'][$name]['allow'], $name);
+        foreach ($this->config['reviewers'] as $name => $reviewer) {
+            $this->assertSame([self::POST], $reviewer['allow'], $name);
         }
     }
 
-    public function test_uiux_adds_only_the_exact_dusk_run_with_no_wildcard_on_php_or_shell(): void
+    public function test_the_runner_runs_the_browser_test_with_the_exact_command_and_no_wildcard(): void
     {
-        $this->assertEqualsCanonicalizing([self::POST, self::DUSK], $this->config['reviewers']['uiux']['allow']);
-        $this->assertStringNotContainsString('*', self::DUSK);
+        $runner = (string) file_get_contents(__DIR__.'/../../../scripts/implement-stack.sh');
 
+        $this->assertStringContainsString(self::DUSK_COMMAND, $runner);
+        $this->assertStringNotContainsString('dusk tests/Browser/*', $runner);
+    }
+
+    public function test_no_allow_list_has_a_wildcard_on_php_or_shell(): void
+    {
         foreach ($this->config['reviewers'] as $name => $reviewer) {
             foreach ($reviewer['allow'] as $entry) {
                 $this->assertDoesNotMatchRegularExpression('/^Bash\((php|sh|bash|zsh|env|npx?|composer)\b.*\*/', $entry, $name);

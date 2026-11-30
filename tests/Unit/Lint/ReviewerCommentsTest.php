@@ -68,7 +68,9 @@ SH);
 
     private function body(string $heading = '## Round 1: Standards', string $verdict = 'Verdict: pass'): string
     {
-        return "$heading\n\n### Passed\nTests.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nLayout.\n\n$verdict\n";
+        $glossary = str_ends_with($heading, ': Standards') ? "### Glossary\nNothing.\n\n" : '';
+
+        return "$heading\n\n### Passed\nTests.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nLayout.\n\n$glossary$verdict\n";
     }
 
     private function post(string $body, ?array $env = null): Process
@@ -171,8 +173,6 @@ SH);
         $this->fakePhp("echo '[]'\n");
         file_put_contents($this->dir.'/claude', "#!/bin/sh\necho \"[\$REVIEW_HEADING] \$REVIEW_SCREENSHOT_DIR\" >> \"\$FAKE_DIR/seen\"\n");
         $round = $this->dir.'/state/issue-5/round-1';
-        mkdir($round.'/screenshots', 0777, true);
-        file_put_contents($round.'/screenshots/stale-desktop.png', 'old');
 
         $this->snippet('run_reviewer 5 7 1 main UIUX app http://x');
         $this->snippet('run_reviewer 5 7 1 main UIUX none "no app"');
@@ -182,8 +182,6 @@ SH);
             "[## Round 1: UI/UX] $round/screenshots\n[## Round 1: UI/UX] \n[## Round 1: Standards] \n",
             (string) file_get_contents($this->dir.'/seen'),
         );
-        // Screenshots left by an earlier run are removed before the reviewer starts.
-        $this->assertFileDoesNotExist($round.'/screenshots/stale-desktop.png');
     }
 
     public function test_the_reviewer_is_told_the_runner_attaches_the_screenshots(): void
@@ -254,6 +252,31 @@ SH);
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
     }
 
+    public function test_an_unverified_verdict_needs_what_a_person_must_check(): void
+    {
+        $env = ['REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env();
+        $heading = '## Round 1: UI/UX';
+
+        $this->assertNotSame(0, $this->post($this->body($heading, 'Verdict: unverified'), $env)->getExitCode());
+        $p = $this->post($this->body($heading, 'Verdict: unverified Does the offer dialog fit at phone width?'), $env);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('pr comment', $this->calls());
+    }
+
+    public function test_only_the_uiux_reviewer_may_post_an_unverified_verdict(): void
+    {
+        foreach (['Standards', 'Spec', 'Security'] as $name) {
+            $env = ['REVIEW_HEADING' => "## Round 1: $name"] + $this->env();
+            $p = $this->post($this->body("## Round 1: $name", 'Verdict: unverified Could not read the migration.'), $env);
+
+            $this->assertNotSame(0, $p->getExitCode(), $name);
+            $this->assertStringContainsString('only the UI/UX reviewer may give the verdict unverified', $p->getErrorOutput());
+        }
+
+        $this->assertFileDoesNotExist($this->dir.'/calls');
+    }
+
     public function test_the_post_call_cannot_edit_or_delete(): void
     {
         $this->post($this->body());
@@ -308,33 +331,45 @@ SH);
     public function test_the_route_table_is_written_to_the_state_folder_before_the_uiux_reviewer_starts(): void
     {
         $this->fakePhp("echo '[{\"uri\":\"clients\",\"name\":\"clients.index\"}]'\n");
-        file_put_contents($this->dir.'/claude', "#!/bin/sh\ncp \"\$(dirname \"\$REVIEW_URL_FILE\")/routes.json\" \"\$FAKE_DIR/seen-by-reviewer.json\"\n");
-        $p = $this->snippet('run_reviewer 5 7 1 main UIUX');
+        $routes = $this->dir.'/state/issue-5/round-1/routes.json';
+        $seen = $this->dir.'/seen-by-planner.json';
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\ncp '$routes' '$seen'\n");
+        $p = $this->snippet('run_uiux_plan 5 7 1 main');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertStringContainsString('route:list --json', (string) file_get_contents($this->dir.'/php-args'));
-        $this->assertFileExists($this->dir.'/state/issue-5/round-1/routes.json');
-        $this->assertStringContainsString('clients.index', (string) file_get_contents($this->dir.'/seen-by-reviewer.json'));
+        $this->assertFileExists($routes);
+        $this->assertStringContainsString('clients.index', (string) file_get_contents($seen));
     }
 
-    public function test_the_uiux_reviewer_does_not_start_when_the_route_table_cannot_be_written(): void
+    public function test_the_planning_session_does_not_start_when_the_route_table_cannot_be_written(): void
     {
         $this->fakePhp("echo boom >&2\nexit 1\n");
         file_put_contents($this->dir.'/claude', "#!/bin/sh\ntouch \"\$FAKE_DIR/claude-ran\"\n");
-        $p = $this->snippet('run_reviewer 5 7 1 main UIUX');
+        $p = $this->snippet('run_uiux_plan 5 7 1 main');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertFileDoesNotExist($this->dir.'/claude-ran');
         $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-1/routes.json');
-        $this->assertStringContainsString('could not write the route table', (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux.log'));
+        $this->assertStringContainsString('could not write the route table', (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux-plan.log'));
     }
 
-    public function test_the_uiux_prompt_tells_the_reviewer_how_to_plan_its_pages(): void
+    public function test_the_planning_session_sets_no_review_variables_so_the_post_call_refuses(): void
+    {
+        // The harness passes the review variables to every snippet, so check the function itself.
+        $script = (string) file_get_contents(__DIR__.'/../../../scripts/implement-stack.sh');
+        preg_match('/^run_uiux_plan\(\) \{[^\n]*\n(.*?)^\}$/ms', $script, $m);
+
+        $this->assertNotEmpty($m[1] ?? '');
+        $this->assertStringNotContainsString('REVIEW_', $m[1]);
+    }
+
+    public function test_the_uiux_planning_prompt_tells_the_reviewer_how_to_plan_its_pages(): void
     {
         $this->fakePhp("echo '[]'\n");
-        $this->snippet('run_reviewer 5 7 1 main UIUX');
+        $this->snippet('run_uiux_plan 5 7 1 main');
         $round = $this->dir.'/state/issue-5/round-1';
-        $prompt = (string) file_get_contents($round.'/uiux.prompt.md');
+        $prompt = (string) file_get_contents($round.'/uiux-plan.prompt.md');
 
         $this->assertStringContainsString("$round/routes.json", $prompt);
         $this->assertStringContainsString("$round/plan.json", $prompt);
@@ -343,7 +378,72 @@ SH);
         $this->assertStringContainsString('at most five pages', $prompt);
         $this->assertStringContainsString('unresolved', $prompt);
         $this->assertStringContainsString('does not create', $prompt);
+        $this->assertStringContainsString('database/seeders/DemoSeeder.php', $prompt);
+        $this->assertStringContainsString('The steps run once, at desktop width', $prompt);
+        $this->assertStringContainsString('starts again from a fresh database', $prompt);
         $this->assertStringContainsString('Write nothing into the repository', $prompt);
+        $this->assertStringContainsString('Do not post a comment', $prompt);
+        $this->assertStringNotContainsString('php artisan dusk', $prompt);
+    }
+
+    public function test_the_uiux_review_prompt_names_the_browser_check_states_and_the_unverified_verdict(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_reviewer 5 7 1 main UIUX app "ran: empty and demo states"');
+        $round = $this->dir.'/state/issue-5/round-1';
+        $prompt = (string) file_get_contents($round.'/uiux.prompt.md');
+
+        $this->assertStringContainsString('Browser check: ran: empty and demo states', $prompt);
+        $this->assertStringContainsString("$round/screenshots", $prompt);
+        $this->assertStringContainsString('empty-obligations-desktop.png', $prompt);
+        $this->assertStringContainsString('Verdict: unverified <what a person must check>', $prompt);
+        $this->assertStringNotContainsString('php artisan dusk', $prompt);
+    }
+
+    public function test_the_standards_prompt_does_not_block_on_a_glossary_term_the_criteria_do_not_ask_for(): void
+    {
+        $this->snippet('run_reviewer 5 7 1 main Standards');
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/standards.prompt.md');
+
+        $this->assertStringContainsString('not a reason for changes', $prompt);
+        $this->assertStringContainsString('unless the issue\'s acceptance criteria ask for the glossary entry', $prompt);
+        $this->assertStringContainsString('### Glossary section', $prompt);
+        $this->assertStringContainsString('sends this list to the parent spec', $prompt);
+    }
+
+    public function test_the_standards_prompt_does_not_block_on_a_glossary_entry_the_change_made_stale(): void
+    {
+        $this->snippet('run_reviewer 5 7 1 main Standards');
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/standards.prompt.md');
+
+        // Ticket #250 failed on this: the Obligation entry no longer described the change,
+        // and the implementer may not edit GLOSSARY.md.
+        $this->assertStringContainsString('an existing entry the change makes incomplete or wrong, both go under ### Glossary and the verdict stays pass', $prompt);
+        $this->assertStringContainsString('"- Update <entry>: <what it must say now>"', $prompt);
+    }
+
+    public function test_only_the_uiux_prompt_offers_the_unverified_verdict(): void
+    {
+        foreach (['Standards' => 'standards', 'Spec' => 'spec', 'Security' => 'security'] as $name => $key) {
+            $this->snippet("run_reviewer 5 7 1 main $name");
+            $prompt = (string) file_get_contents($this->dir."/state/issue-5/round-1/$key.prompt.md");
+
+            $this->assertStringContainsString('Verdict: pass | Verdict: changes | Verdict: human decision', $prompt, $name);
+            $this->assertStringNotContainsString('unverified', $prompt, $name);
+        }
+    }
+
+    public function test_the_planning_prompt_explains_steps_and_states_for_a_dialog(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_uiux_plan 5 7 1 main');
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux-plan.prompt.md');
+
+        $this->assertStringContainsString('"steps"', $prompt);
+        $this->assertStringContainsString('{"press": "<button text>"}', $prompt);
+        $this->assertStringContainsString('{"waitForText": "<text>"}', $prompt);
+        $this->assertStringContainsString('"states": ["demo"]', $prompt);
+        $this->assertStringContainsString('A step that saves changes the data', $prompt);
     }
 
     public function test_the_other_reviewers_get_no_route_table_or_planning_instructions(): void
@@ -355,9 +455,9 @@ SH);
         $this->assertStringNotContainsString('plan.json', (string) file_get_contents($round.'/standards.prompt.md'));
     }
 
-    public function test_the_reviewer_allow_lists_hold_only_the_post_call_for_the_three_reviewers(): void
+    public function test_the_reviewer_allow_lists_hold_only_the_post_call_for_every_reviewer(): void
     {
-        foreach (['standards', 'spec', 'security'] as $key) {
+        foreach (['standards', 'spec', 'security', 'uiux'] as $key) {
             $p = $this->snippet("reviewer_allow $key");
             $this->assertSame("Bash(scripts/post-review-comment.sh:*)\n", $p->getOutput());
         }
