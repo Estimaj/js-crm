@@ -60,7 +60,7 @@ export default function LinkedExpenseOfferDialog({
             label="Criar despesa associada"
             title={title}
             description={description}
-            onClose={onClose}
+            onClose={() => !processing && onClose()}
             start={start}
             end={
                 <>
