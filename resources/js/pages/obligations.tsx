@@ -52,7 +52,7 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
         });
     };
 
-    // An Obligation with a linked Expense asks whether to delete the Expense too; keep is the default.
+    // An Obligation with a Linked expense asks whether to delete the Expense too; keep is the default.
     const [deleting, setDeleting] = useState<ObligationRow | null>(null);
 
     const remove = (obligation: ObligationRow, deleteExpense = false) => {

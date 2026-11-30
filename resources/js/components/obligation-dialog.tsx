@@ -35,7 +35,7 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
     // Marking an Obligation done from the form offers a paid Expense, which is skipped by default.
     const markingDone = obligation !== undefined && obligation.status !== 'done' && data.status === 'done';
 
-    // Clearing the amount of an Obligation that has a linked Expense asks whether to delete the Expense too; keep is the default.
+    // Clearing the amount of an Obligation that has a Linked expense asks whether to delete the Expense too; keep is the default.
     const clearingAmount = obligation !== undefined && obligation.has_expense && obligation.amount_input !== '' && data.amount.trim() === '';
 
     const save = (accepted: boolean, deleteExpense = false) => {

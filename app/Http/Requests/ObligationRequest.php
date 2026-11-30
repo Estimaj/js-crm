@@ -30,7 +30,7 @@ class ObligationRequest extends FormRequest
         ];
     }
 
-    /** The user's answer to delete the linked Expense too when the amount is cleared; keep is the default. */
+    /** The user's answer to delete the Linked expense too when the amount is cleared; keep is the default. */
     public function deleteExpense(): bool
     {
         return $this->boolean('delete_expense');

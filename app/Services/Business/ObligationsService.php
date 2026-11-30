@@ -33,7 +33,7 @@ final class ObligationsService
     /**
      * @param  array{type: string, description: string, due_date: string, amount: int|null, status: string}  $attributes  Amount in thousandths, or null while to be confirmed.
      * @param  array{description: string, amount: int, vat_rate: int, kind: string}|null  $linkedExpense  The accepted offer of a Despesa associada, or null when declined.
-     * @param  bool  $deleteExpense  The user's answer to delete the linked Expense too; only honoured when the amount is cleared.
+     * @param  bool  $deleteExpense  The user's answer to delete the Linked expense too; only honoured when the amount is cleared.
      */
     public function update(Obligation $obligation, array $attributes, ?array $linkedExpense = null, bool $deleteExpense = false): Obligation
     {
@@ -121,7 +121,7 @@ final class ObligationsService
         });
     }
 
-    /** Deletes the Obligation. Its linked Expense stays in Despesas, unlinked, unless the user answered to delete it too. */
+    /** Deletes the Obligation. Its Linked expense stays in Despesas, unlinked, unless the user answered to delete it too. */
     public function delete(Obligation $obligation, bool $deleteExpense = false): void
     {
         DB::transaction(function () use ($obligation, $deleteExpense) {
