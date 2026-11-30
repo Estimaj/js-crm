@@ -67,6 +67,26 @@ final class CalendarRules
     }
 
     /**
+     * The business day that many business days from the cutoff. From the
+     * cutoff on, 0 is the first business day on or after the cutoff and 1 the
+     * one after it. Before the cutoff, -1 is the last business day strictly
+     * before it and -2 the one before that. So a negative offset is always
+     * before the cutoff and a non-negative one never is.
+     */
+    public function businessDayFromCutoff(int $offset): CarbonImmutable
+    {
+        $step = $offset < 0 ? -1 : 1;
+        $day = $offset < 0 ? $this->cutoff->subDay() : $this->cutoff;
+        $skip = $offset < 0 ? -$offset - 1 : $offset;
+
+        for (; ; $day = $day->addDays($step)) {
+            if ($this->isBusinessDay($day) && $skip-- === 0) {
+                return $day;
+            }
+        }
+    }
+
+    /**
      * Fixed holidays as month-day strings. 5 October, 1 November and
      * 1 December were suspended from 2013 to 2015.
      *
