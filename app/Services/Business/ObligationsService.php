@@ -33,12 +33,22 @@ final class ObligationsService
     /**
      * @param  array{type: string, description: string, due_date: string, amount: int|null, status: string}  $attributes  Amount in thousandths, or null while to be confirmed.
      * @param  array{description: string, amount: int, vat_rate: int, kind: string}|null  $linkedExpense  The accepted offer of a Despesa associada, or null when declined.
+     * @param  bool  $deleteExpense  The user's answer to delete the linked Expense too; only honoured when the amount is cleared.
      */
-    public function update(Obligation $obligation, array $attributes, ?array $linkedExpense = null): Obligation
+    public function update(Obligation $obligation, array $attributes, ?array $linkedExpense = null, bool $deleteExpense = false): Obligation
     {
-        return DB::transaction(function () use ($obligation, $attributes, $linkedExpense) {
+        return DB::transaction(function () use ($obligation, $attributes, $linkedExpense, $deleteExpense) {
+            $expense = $obligation->expense;
+            $clearing = $attributes['amount'] === null && $obligation->amount !== null;
             $obligation->update($attributes);
-            $this->mirrorExpense($obligation);
+
+            if ($clearing && $deleteExpense && $expense !== null) {
+                $obligation->update(['expense_id' => null]);
+                $this->expenses->delete($expense);
+            } else {
+                $this->mirrorExpense($obligation);
+            }
+
             $this->linkExpense($obligation, $linkedExpense);
 
             return $obligation;
@@ -111,9 +121,17 @@ final class ObligationsService
         });
     }
 
-    public function delete(Obligation $obligation): void
+    /** Deletes the Obligation. Its linked Expense stays in Despesas, unlinked, unless the user answered to delete it too. */
+    public function delete(Obligation $obligation, bool $deleteExpense = false): void
     {
-        $obligation->delete();
+        DB::transaction(function () use ($obligation, $deleteExpense) {
+            $expense = $obligation->expense;
+            $obligation->delete();
+
+            if ($deleteExpense && $expense !== null) {
+                $this->expenses->delete($expense);
+            }
+        });
     }
 
     /**

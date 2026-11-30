@@ -1,3 +1,4 @@
+import DeleteLinkedExpenseDialog from '@/components/delete-linked-expense-dialog';
 import LinkedExpenseOfferDialog, { type LinkedExpenseOffer, offerFrom } from '@/components/linked-expense-offer-dialog';
 import { NumberCard } from '@/components/number-card';
 import ObligationDialog, { type EditableObligation } from '@/components/obligation-dialog';
@@ -51,9 +52,22 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
         });
     };
 
-    const remove = (obligation: ObligationRow) => {
-        if (window.confirm(`Apagar a obrigação "${obligation.description}"? Esta ação não pode ser desfeita.`)) {
-            router.delete(`/obligations/${obligation.id}`, { preserveScroll: true });
+    // An Obligation with a linked Expense asks whether to delete the Expense too; keep is the default.
+    const [deleting, setDeleting] = useState<ObligationRow | null>(null);
+
+    const remove = (obligation: ObligationRow, deleteExpense = false) => {
+        if (obligation.has_expense && deleting === null) {
+            setDeleting(obligation);
+            return;
+        }
+        if (obligation.has_expense || window.confirm(`Apagar a obrigação "${obligation.description}"? Esta ação não pode ser desfeita.`)) {
+            router.delete(`/obligations/${obligation.id}`, {
+                data: deleteExpense ? { delete_expense: true } : {},
+                preserveScroll: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onSuccess: () => setDeleting(null),
+            });
         }
     };
 
@@ -135,6 +149,23 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
                     onAccept={() => markDone(offering, true)}
                     onSkip={() => markDone(offering)}
                     onClose={() => markDone(offering)}
+                />
+            )}
+            {deleting && (
+                <DeleteLinkedExpenseDialog
+                    title="Apagar a obrigação e a despesa associada?"
+                    description={`A obrigação "${deleting.description}" tem uma despesa associada. Por defeito a despesa fica em Despesas, sem ligação a nada. Pode apagá-la também. A obrigação é apagada nos dois casos e esta ação não pode ser desfeita.`}
+                    processing={saving}
+                    keepLabel="Apagar e manter despesa"
+                    deleteLabel="Apagar também a despesa"
+                    onKeep={() => remove(deleting)}
+                    onDelete={() => remove(deleting, true)}
+                    onClose={() => setDeleting(null)}
+                    start={
+                        <Button type="button" variant="ghost" disabled={saving} onClick={() => setDeleting(null)}>
+                            Cancelar
+                        </Button>
+                    }
                 />
             )}
             {adding && <ObligationDialog today={today} onClose={() => setAdding(false)} />}
