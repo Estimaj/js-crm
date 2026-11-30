@@ -289,12 +289,17 @@ SH);
         $this->assertStringContainsString('Verdict: pass', $prompt);
     }
 
-    public function test_the_other_reviewers_get_no_extra_sections(): void
+    public function test_standards_needs_a_glossary_section_and_the_others_no_extra_sections(): void
     {
         $this->snippet('run_reviewer 5 7 1 main Standards');
 
-        $this->assertSame('', $this->file('extra'));
+        $this->assertSame('Glossary', $this->file('extra'));
         $this->assertSame("## Round 1: Standards\n", $this->file('heading'));
+
+        $this->snippet('run_reviewer 5 7 1 main Spec');
+
+        $this->assertSame('', $this->file('extra'));
+        $this->assertSame("## Round 1: Spec\n", $this->file('heading'));
     }
 
     public function test_the_planning_session_runs_alone_and_writes_its_prompt_without_a_browser(): void

@@ -32,7 +32,9 @@
 # The body must have the sections Passed, Failed, Wrong and Right, and its last
 # line must be one of: "Verdict: pass", "Verdict: changes", "Verdict: unverified"
 # followed by what a person must check, or "Verdict: human decision" followed by
-# the question a person must answer.
+# the question a person must answer. Only the UI/UX reviewer (a heading that ends
+# in ": UI/UX") may post "unverified": the other reviewers read code, which they
+# can always see.
 #
 # The reviewers' allow-list needs a wildcard for the body file's path, which
 # changes every round. These checks are what keep the call to one comment.
@@ -69,7 +71,12 @@ last=$(awk 'NF { line = $0 } END { print line }' "$1")
 case "$last" in
     "Verdict: pass" | "Verdict: changes") ;;
     "Verdict: human decision "?*) ;;
-    "Verdict: unverified "?*) ;;
+    "Verdict: unverified "?*)
+        case "$REVIEW_HEADING" in
+            *": UI/UX") ;;
+            *) fail "only the UI/UX reviewer may give the verdict unverified; use pass, changes or human decision" ;;
+        esac
+        ;;
     *) fail "the last line must be \"Verdict: pass\", \"Verdict: changes\", \"Verdict: unverified <what a person must check>\" or \"Verdict: human decision <question>\"" ;;
 esac
 

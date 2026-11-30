@@ -47,10 +47,27 @@ It holds two tests. One screenshots the sign-in page (`/login`) at desktop 1280 
 **Screenshot a plan of pages.** `PageScreenshotsTest` reads `plan.json` from `$DUSK_ARTIFACTS_DIR`, signs in with the testing login that `stack-up.sh` creates, and screenshots each listed page at both widths. The runner runs it twice, with `DUSK_SCREENSHOT_STATE` set to `empty` (a fresh database) and to `demo` (after `stack-up.sh demo-data`), and the images are named `<state>-<page>-<width>.png`. Reviewers never run it:
 
 ```json
-{ "pages": [{ "page": "clients/history", "path": "/clients/1" }] }
+{
+    "pages": [
+        { "page": "obligations", "path": "/obligations" },
+        {
+            "page": "obligations/offer",
+            "path": "/obligations",
+            "states": ["demo"],
+            "steps": [
+                { "press": "Adicionar obrigação" },
+                { "type": "amount", "value": "120,00" },
+                { "press": "Guardar" },
+                { "waitForText": "Criar despesa associada?" }
+            ]
+        }
+    ]
+}
 ```
 
 `page` labels the images and `path` is the URL path on the running app. Each page gets `<page>-desktop.png` and `<page>-phone.png` (slashes become dashes, so `clients-history-desktop.png`). A missing or malformed plan fails the test with a message that says what is wrong. The app must have the testing login, or the sign-in fails: `stack-up.sh` creates it.
+
+`steps` are optional actions run after the visit and before the screenshot, so a dialog or form step that only an interaction opens is captured. Each step has one action: `press` (a button by its text or a selector), `click` (a CSS selector), `type` and `select` (a field by its name or a selector, with a `value`) or `waitForText`. A step that fails does not stop the run: the page is screenshotted where it stopped, the other pages still run, and the test fails at the end with each failed step listed. `states` limits an entry to `empty` or `demo`, for steps that need a record only the demo data creates. Without it an entry runs in both.
 
 **Where files go.** Screenshots, console logs and page sources are written outside the repository, to `$DUSK_ARTIFACTS_DIR/{screenshots,console,source}`. Without `DUSK_ARTIFACTS_DIR` the folder is `js-crm-dusk` in the system temp directory. The runner sets it to its state folder. The sign-in files are `sign-in-desktop.png` and `sign-in-phone.png`.
 
@@ -86,7 +103,9 @@ Ports come from what is listening (`lsof`), counting up from 8000 (`APP_PORT`), 
 
 `bash scripts/stack-up.sh preflight` runs the three checks and starts nothing.
 
-**The UI/UX check in the stacked runner.** A ticket that changes no file under `resources/`, `routes/` or `app/Http/Controllers/` runs no UI/UX check. For any other ticket a planning session starts alongside the other reviewers. It has no browser and posts nothing, and it writes `plan.json`, the pages the change affects. The runner runs `stack-up.sh preflight` before the round starts and states a failure in the round's start comment, which also says the browser check is skipped. Once CI has finished, with green CI, a passing preflight and a plan, the runner runs the browser test on every planned page twice. The first pass starts from `stack-down.sh stop`, which removes the volumes, so it sees an empty database. The second pass runs after `stack-up.sh demo-data`. The runner then stops the stack before the review starts, so the reviewer never sees a running app. With CI not green, after a failed preflight or start, or without a plan, the review runs without screenshots and its comment says why. The review session reads the screenshots of both states and posts the comment. `post-review-comment.sh` attaches each planned page's `*-desktop.png` and `*-phone.png` from the round's `screenshots` folder to the comment with `gh pr comment --attach`, so both states show inline. An image over 10 MB is not attached and the comment names it. Nothing is committed and the pull request body is never edited. Afterwards the runner resets the worktree to the commit it had before the review started. The UI/UX reviewer may give the verdict `unverified` when it cannot see a changed screen or dialog. The ticket still stacks, and the round's index names the check for a person. A `human decision` verdict fails the ticket at once.
+**The UI/UX check in the stacked runner.** A ticket that changes no file under `resources/`, `routes/` or `app/Http/Controllers/` runs no UI/UX check. For any other ticket a planning session starts alongside the other reviewers. It has no browser and posts nothing, and it writes `plan.json`, the pages the change affects. The runner runs `stack-up.sh preflight` before the round starts and states a failure in the round's start comment, which also says the browser check is skipped. Once CI has finished, with green CI, a passing preflight and a plan, the runner runs the browser test on every planned page twice. The first pass starts from `stack-down.sh stop`, which removes the volumes, so it sees an empty database. The second pass runs after `stack-up.sh demo-data`. The runner then stops the stack before the review starts, so the reviewer never sees a running app. With CI not green, after a failed preflight or start, or without a plan, the review runs without screenshots and its comment says why. The review session reads the screenshots of both states and posts the comment. `post-review-comment.sh` attaches each planned page's `*-desktop.png` and `*-phone.png` from the round's `screenshots` folder to the comment with `gh pr comment --attach`, so both states show inline. An image over 10 MB is not attached and the comment names it. Nothing is committed and the pull request body is never edited. Afterwards the runner resets the worktree to the commit it had before the review started. Only the UI/UX reviewer may give the verdict `unverified`, when the screenshots do not show a changed screen or dialog; `post-review-comment.sh` refuses it from the others. The ticket still stacks, and the runner adds the `needs-human-check` label to the pull request with a comment that says what to check. A `human decision` verdict fails the ticket at once.
+
+**Retries and follow-ups.** A retry goes back to the implementer only when there is something to fix: red CI, an important code review finding or a reviewer that asked for changes. When a reviewer only failed to post, the next round reviews the same code again without a new attempt. A retry that was asked for a fix and made no commit fails the ticket. The Standards reviewer lists terms the change uses that `GLOSSARY.md` does not define in a `### Glossary` section instead of asking for changes, and when the ticket stacks the runner posts that list on the parent spec (or the ticket, when it has none) as a follow-up for the domain-modeling skill.
 
 ## Stop a worktree's stack
 

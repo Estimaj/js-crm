@@ -68,7 +68,9 @@ SH);
 
     private function body(string $heading = '## Round 1: Standards', string $verdict = 'Verdict: pass'): string
     {
-        return "$heading\n\n### Passed\nTests.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nLayout.\n\n$verdict\n";
+        $glossary = str_ends_with($heading, ': Standards') ? "### Glossary\nNothing.\n\n" : '';
+
+        return "$heading\n\n### Passed\nTests.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nLayout.\n\n$glossary$verdict\n";
     }
 
     private function post(string $body, ?array $env = null): Process
@@ -252,11 +254,27 @@ SH);
 
     public function test_an_unverified_verdict_needs_what_a_person_must_check(): void
     {
-        $this->assertNotSame(0, $this->post($this->body(verdict: 'Verdict: unverified'))->getExitCode());
-        $p = $this->post($this->body(verdict: 'Verdict: unverified Does the offer dialog fit at phone width?'));
+        $env = ['REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env();
+        $heading = '## Round 1: UI/UX';
+
+        $this->assertNotSame(0, $this->post($this->body($heading, 'Verdict: unverified'), $env)->getExitCode());
+        $p = $this->post($this->body($heading, 'Verdict: unverified Does the offer dialog fit at phone width?'), $env);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertStringContainsString('pr comment', $this->calls());
+    }
+
+    public function test_only_the_uiux_reviewer_may_post_an_unverified_verdict(): void
+    {
+        foreach (['Standards', 'Spec', 'Security'] as $name) {
+            $env = ['REVIEW_HEADING' => "## Round 1: $name"] + $this->env();
+            $p = $this->post($this->body("## Round 1: $name", 'Verdict: unverified Could not read the migration.'), $env);
+
+            $this->assertNotSame(0, $p->getExitCode(), $name);
+            $this->assertStringContainsString('only the UI/UX reviewer may give the verdict unverified', $p->getErrorOutput());
+        }
+
+        $this->assertFileDoesNotExist($this->dir.'/calls');
     }
 
     public function test_the_post_call_cannot_edit_or_delete(): void
@@ -387,6 +405,32 @@ SH);
 
         $this->assertStringContainsString('not a reason for changes', $prompt);
         $this->assertStringContainsString('unless the issue\'s acceptance criteria ask for the glossary entry', $prompt);
+        $this->assertStringContainsString('### Glossary section', $prompt);
+        $this->assertStringContainsString('sends this list to the parent spec', $prompt);
+    }
+
+    public function test_only_the_uiux_prompt_offers_the_unverified_verdict(): void
+    {
+        foreach (['Standards' => 'standards', 'Spec' => 'spec', 'Security' => 'security'] as $name => $key) {
+            $this->snippet("run_reviewer 5 7 1 main $name");
+            $prompt = (string) file_get_contents($this->dir."/state/issue-5/round-1/$key.prompt.md");
+
+            $this->assertStringContainsString('Verdict: pass | Verdict: changes | Verdict: human decision', $prompt, $name);
+            $this->assertStringNotContainsString('unverified', $prompt, $name);
+        }
+    }
+
+    public function test_the_planning_prompt_explains_steps_and_states_for_a_dialog(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_uiux_plan 5 7 1 main');
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux-plan.prompt.md');
+
+        $this->assertStringContainsString('"steps"', $prompt);
+        $this->assertStringContainsString('{"press": "<button text>"}', $prompt);
+        $this->assertStringContainsString('{"waitForText": "<text>"}', $prompt);
+        $this->assertStringContainsString('"states": ["demo"]', $prompt);
+        $this->assertStringContainsString('A step that saves changes the data', $prompt);
     }
 
     public function test_the_other_reviewers_get_no_route_table_or_planning_instructions(): void

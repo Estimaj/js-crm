@@ -71,6 +71,9 @@ esac
 if [ -n "${REVIEW_URL_FILE:-}" ]; then
   body="${REVIEW_URL_FILE%-url}.md"
   key=$(basename "$REVIEW_URL_FILE" -comment-url)
+  # FAKE_SILENT_<NAME>_ROUND=<n> makes that reviewer post nothing in round n.
+  silent="FAKE_SILENT_$(echo "$key" | tr a-z A-Z)_ROUND"
+  if [ -n "${!silent:-}" ] && [[ "$REVIEW_HEADING" == "## Round ${!silent}:"* ]]; then exit 0; fi
   var="FAKE_VERDICT_$(echo "$key" | tr a-z A-Z)"
   verdict="${!var:-pass}"
   printf '%s\n\n### Passed\nNothing.\n\nVerdict: %s\n' "$REVIEW_HEADING" "$verdict" > "$body"
@@ -189,30 +192,137 @@ SH);
         $this->assertStringContainsString('ci-1.log', $prompt);
     }
 
-    public function test_an_unverified_check_does_not_stop_the_ticket_and_the_index_names_it(): void
+    /**
+     * Runs one function of the runner with the same fakes, in the round folder of issue 5.
+     */
+    private function snippet(string $code): Process
     {
-        $p = $this->runStack('pass', 3, ['FAKE_VERDICT_STANDARDS' => 'unverified Does the offer dialog fit at phone width?']);
+        $script = realpath(__DIR__.'/../../../scripts/implement-stack.sh');
+        if (! is_dir($this->dir.'/state/issue-5/round-1')) {
+            mkdir($this->dir.'/state/issue-5/round-1', 0777, true);
+        }
+        $p = new Process(['bash', '-c', "source $script; STATE_DIR={$this->dir}/state; REPO=o/r; $code"], $this->dir.'/state/issue-5/round-1', [
+            'PATH' => $this->dir.':'.getenv('PATH'),
+            'FAKE_DIR' => $this->dir,
+        ]);
+        $p->run();
+
+        return $p;
+    }
+
+    private function reviewers(string $rows): string
+    {
+        file_put_contents($this->dir.'/reviewers.tsv', $rows);
+
+        return $this->dir.'/reviewers.tsv';
+    }
+
+    public function test_an_unverified_uiux_check_passes_the_round(): void
+    {
+        $tsv = $this->reviewers("Standards\tpass\turl\nUI/UX\tunverified Does the offer dialog fit?\turl\n");
+
+        $this->assertSame("pass\n", $this->snippet("decide_round pass 0 $tsv")->getOutput());
+    }
+
+    public function test_an_unverified_verdict_from_another_reviewer_does_not_pass_and_asks_for_no_fix(): void
+    {
+        $tsv = $this->reviewers("Standards\tunverified Could not read it\turl\nUI/UX\tpass\turl\n");
+
+        $this->assertSame("retry\n", $this->snippet("decide_round pass 0 $tsv")->getOutput());
+        $this->assertSame("0\n", $this->snippet("retry_needs_fix pass 0 $tsv")->getOutput());
+        $this->assertSame("Standards (unverified Could not read it)\n", $this->snippet("not_passing_reviewers $tsv")->getOutput());
+    }
+
+    public function test_only_failed_ci_findings_or_changes_ask_the_implementer_for_a_fix(): void
+    {
+        $missing = $this->reviewers("Standards\tpass\turl\nSpec\tno comment\t(see log)\n");
+
+        $this->assertSame("0\n", $this->snippet("retry_needs_fix pass 0 $missing")->getOutput());
+        $this->assertSame("1\n", $this->snippet("retry_needs_fix fail 0 $missing")->getOutput());
+        $this->assertSame("1\n", $this->snippet("retry_needs_fix pass 2 $missing")->getOutput());
+        $changes = $this->reviewers("Standards\tchanges\turl\nSpec\tno comment\t(see log)\n");
+        $this->assertSame("1\n", $this->snippet("retry_needs_fix pass 0 $changes")->getOutput());
+    }
+
+    public function test_a_reviewer_that_posts_no_comment_is_reviewed_again_without_a_new_attempt(): void
+    {
+        $p = $this->runStack('pass', 3, ['FAKE_SILENT_SPEC_ROUND' => '1', 'FAKE_NO_RETRY_COMMIT' => '1']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getOutput().$p->getErrorOutput());
         $this->assertStringContainsString("\tstacked\t", $this->state());
+        $this->assertStringContainsString('Spec'."\tno comment", (string) file_get_contents($this->dir.'/state/issue-5/round-1/reviewers.tsv'));
+        $this->assertFileExists($this->dir.'/state/issue-5/round-2/start-comment-id');
+        // The implementer was not asked again: it had nothing to fix.
+        $this->assertFileDoesNotExist($this->dir.'/state/issue-5/implement-2.prompt.md');
+        $this->assertStringContainsString('the same code is reviewed again', $p->getOutput());
         $this->assertStringNotContainsString('--add-label failed', $this->calls());
-        $this->assertStringContainsString('#5 needs a person to check (Standards): Does the offer dialog fit at phone width?', $p->getOutput());
-        $this->assertStringContainsString(
-            'Standards: unverified Does the offer dialog fit at phone width?',
-            (string) file_get_contents($this->dir.'/state/issue-5/round-1/index.md'),
-        );
     }
 
-    public function test_a_human_decision_still_fails_the_ticket_when_another_check_is_unverified(): void
+    public function test_an_unverified_check_labels_the_pull_request_and_says_what_to_check(): void
     {
-        $p = $this->runStack('pass', 3, [
-            'FAKE_VERDICT_STANDARDS' => 'unverified Does the offer dialog fit at phone width?',
-            'FAKE_VERDICT_SECURITY' => 'human decision Which salon?',
-        ]);
+        $tsv = $this->reviewers("Standards\tpass\turl\nUI/UX\tunverified Does the offer dialog fit at phone width?\thttps://github.com/o/r/pull/7#issuecomment-1\n");
+        $p = $this->snippet("flag_unverified 5 https://github.com/o/r/pull/7 $tsv {$this->dir}/state/issue-5/round-1");
 
-        $this->assertNotSame(0, $p->getExitCode());
-        $this->assertStringContainsString('issue edit 5 --repo o/r --add-label failed', $this->calls());
-        $this->assertStringNotContainsString("\tstacked\t", $this->state());
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('pr edit 7 --repo o/r --add-label needs-human-check', $this->calls());
+        $this->assertStringContainsString('pr comment 7 --repo o/r --body-file', $this->calls());
+        $body = (string) file_get_contents($this->dir.'/state/issue-5/round-1/needs-check-comment.md');
+        $this->assertStringContainsString('## Needs a person to check', $body);
+        $this->assertStringContainsString('- UI/UX: Does the offer dialog fit at phone width? ([review](https://github.com/o/r/pull/7#issuecomment-1))', $body);
+        $this->assertStringContainsString('#5 needs a person to check', $p->getOutput());
+    }
+
+    public function test_a_round_with_nothing_unverified_adds_no_label(): void
+    {
+        $tsv = $this->reviewers("Standards\tpass\turl\nUI/UX\tpass\turl\n");
+        $this->snippet("flag_unverified 5 https://github.com/o/r/pull/7 $tsv {$this->dir}/state/issue-5/round-1");
+
+        $this->assertSame('', $this->calls());
+    }
+
+    public function test_missing_glossary_terms_go_to_the_parent_spec(): void
+    {
+        $round = $this->dir.'/state/issue-5/round-1';
+        $this->snippet(':');
+        file_put_contents($round.'/issue.md', "# A ticket\n\n## Parent\n\nPart of #249\n\n## What to build\n\nSee #12.\n");
+        file_put_contents($round.'/standards-comment.md', "## Round 1: Standards\n\n### Passed\nx\n\n### Glossary\n- Linked expense (Despesa associada): the Expense an Obligation creates.\n\n### Right\nx\n\nVerdict: pass\n");
+        $p = $this->snippet("send_glossary_followup 5 https://github.com/o/r/pull/7 $round");
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('issue comment 249 --repo o/r --body-file', $this->calls());
+        $comment = (string) file_get_contents($this->dir.'/issue-comment.md');
+        $this->assertStringContainsString('## Glossary terms to add (from #5)', $comment);
+        $this->assertStringContainsString('- Linked expense (Despesa associada): the Expense an Obligation creates.', $comment);
+        $this->assertStringNotContainsString('### Right', $comment);
+    }
+
+    public function test_glossary_terms_of_a_ticket_with_no_parent_go_to_the_ticket(): void
+    {
+        $round = $this->dir.'/state/issue-5/round-1';
+        $this->snippet(':');
+        file_put_contents($round.'/issue.md', "# A ticket\n\nNo parent.\n");
+        file_put_contents($round.'/standards-comment.md', "## Round 1: Standards\n\n### Glossary\n- Term: meaning.\n\nVerdict: pass\n");
+        $this->snippet("send_glossary_followup 5 https://github.com/o/r/pull/7 $round");
+
+        $this->assertStringContainsString('issue comment 5 --repo o/r', $this->calls());
+    }
+
+    public function test_a_glossary_section_that_says_nothing_sends_no_follow_up(): void
+    {
+        $round = $this->dir.'/state/issue-5/round-1';
+        $this->snippet(':');
+        file_put_contents($round.'/issue.md', "## Parent\n\nPart of #249\n");
+        file_put_contents($round.'/standards-comment.md', "## Round 1: Standards\n\n### Glossary\nNothing.\n\nVerdict: pass\n");
+        $this->snippet("send_glossary_followup 5 https://github.com/o/r/pull/7 $round");
+
+        $this->assertSame('', $this->calls());
+    }
+
+    public function test_a_human_decision_still_fails_the_round_when_the_uiux_check_is_unverified(): void
+    {
+        $tsv = $this->reviewers("Security\thuman decision Which salon?\turl\nUI/UX\tunverified Does the offer dialog fit?\turl\n");
+
+        $this->assertSame("human\n", $this->snippet("decide_round pass 0 $tsv")->getOutput());
     }
 
     public function test_a_retry_that_makes_no_commit_fails_the_ticket_without_another_review(): void

@@ -16,9 +16,14 @@
 #      as stacked and take the next one.
 #
 # A reviewer verdict of "human decision" fails the round at once. An "unverified"
-# verdict does not: the ticket still stacks, and the index names the check for a
-# person. A retry that makes no commit fails the ticket, because a new review would
-# see the same code. A ticket that uses all its rounds without passing fails too.
+# verdict, which only the UI/UX reviewer may give, does not: the ticket still
+# stacks, and its pull request gets the needs-human-check label and a comment that
+# says what to check. A retry goes to the implementer only when CI, the code review
+# or a reviewer asked for a fix; a reviewer that only failed to post gets the same
+# code reviewed again. A retry that was asked for a fix and made no commit fails the
+# ticket, because a new review would see the same code. A ticket that uses all its
+# rounds without passing fails too. Glossary terms the Standards reviewer found
+# missing go to the parent spec as a follow-up when the ticket stacks.
 # Each failure adds the failed label, comments on the issue with the round and the
 # reason, records the issue as failed and stops the stack there.
 #
@@ -68,6 +73,8 @@ STATE_FILE=""
 IMPLEMENT_UNCHANGED=0
 # Pid of the UI/UX planning session of the current round, when the ticket has UI files.
 UIUX_PLAN_PID=""
+# The label a stacked pull request gets when its UI/UX check was unverified.
+NEEDS_CHECK_LABEL=needs-human-check
 
 # Tools the headless Claude runs may use. Git is allowed by subcommand, so a
 # command such as "git -C <dir> push" matches no entry and is not auto-approved.
@@ -575,7 +582,7 @@ read_verdict() { # body-file
 
 reviewer_focus() { # name issue issue-file
     case "$1" in
-        Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md and the ADRs in docs/adr/. The names in the changes should match GLOSSARY.md. A term the change introduces that GLOSSARY.md does not define is not a reason for changes: write it under Wrong with the verdict pass, unless the issue's acceptance criteria ask for the glossary entry. Glossary edits belong to domain-modeling." ;;
+        Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md and the ADRs in docs/adr/. The names in the changes should match GLOSSARY.md. A term the change introduces that GLOSSARY.md does not define is not a reason for changes: list it under ### Glossary and keep the verdict pass, unless the issue's acceptance criteria ask for the glossary entry. Glossary edits belong to domain-modeling." ;;
         Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion the code can show. CI runs the lint, format, typecheck, test and static analysis commands, so do not try to run them or write about them. A check you did not run is not a point under Wrong." ;;
         UIUX) echo "Judge the user interface of the pages this change affects, at desktop and phone width." ;;
         Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
@@ -613,7 +620,9 @@ Rules:
 - Include at most five pages that are reached only through shared files, and give the reason for each choice in your final message.
 - Give each page a URL path that exists in the route table. The runner checks each planned page on a fresh database and again with the demo data of database/seeders/DemoSeeder.php, so read that seeder and the ones it calls for the records a page lists. A page that needs a record the seed does not create stays in the plan, and your final message names the record it needs.
 - A changed file you cannot trace to any page is named in your final message as unresolved. Do not guess.
-- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "clients/history", "path": "/clients/1", "reason": "..."}]}. Each page needs a distinct "page" label.
+- A changed dialog, form step, menu or any state that only an interaction reaches gets its own entry with "steps": the actions the browser runs after the visit and before the screenshot. Read the changed components for the button texts, field names and the text that shows the state is open. Each step has exactly one action: {"press": "<button text>"}, {"click": "<CSS selector>"}, {"type": "<field name or CSS selector>", "value": "<text>"}, {"select": "<field name or CSS selector>", "value": "<option value>"} or {"waitForText": "<text>"}. End the steps with a waitForText on the text the state shows, so a step that misses fails instead of screenshotting the wrong thing. Prefer steps that open a state without saving it. A step that saves changes the data for the pages after it, so put such an entry last.
+- An entry whose steps need records that only the demo data creates (a row to click, for example) gets "states": ["demo"]. Without "states" an entry runs in both the empty and the demo state.
+- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "obligations", "path": "/obligations", "reason": "..."}, {"page": "obligations/offer", "path": "/obligations", "reason": "...", "states": ["demo"], "steps": [{"press": "Adicionar obrigação"}, {"type": "amount", "value": "120,00"}, {"press": "Guardar"}, {"waitForText": "Criar despesa associada?"}]}]}. Each page needs a distinct "page" label.
 - Write nothing into the repository: no file under the worktree is created, edited or deleted.
 - Your final message lists the pages planned with their reasons, then the unresolved files and the pages left out. Do not post a comment: the runner reads plan.json.
 EOF
@@ -629,7 +638,7 @@ EOF
     if [ "$1" = app ]; then
         cat <<EOF
 
-The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. An entry with steps shows the state its steps reached. When a step failed, the browser check line names the dusk log, which lists each failed step, and that image shows where the page stopped. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
 EOF
     else
         cat <<EOF
@@ -677,10 +686,20 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         echo "The comment must follow this shape exactly:"
         echo "  Line 1: ## Round $round: $title"
         echo "  Sections headed ### Passed, ### Failed, ### Wrong and ### Right. Passed: checks that passed. Failed: checks that failed. Wrong: what is wrong in the changes. Right: what is right in them. Write \"Nothing.\" under a section with no entries."
-        echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: unverified <what a person must check> | Verdict: human decision <the question a person must answer>"
-        echo "Use \"human decision\" only for a choice an agent cannot make. Use \"unverified\" when this check cannot see a changed behaviour, such as a dialog or state the browser check cannot reach, and name what a person must look at. A pass means every changed visible behaviour was seen. You post once and never edit. If the post is refused, fix the file and post again."
+        if [ "$key" = uiux ]; then
+            echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: unverified <what a person must check> | Verdict: human decision <the question a person must answer>"
+            echo "Use \"unverified\" when the screenshots do not show a changed behaviour, such as a dialog or state the plan's steps did not reach, and name what a person must look at. A pass means every changed visible behaviour was seen."
+        else
+            echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: human decision <the question a person must answer>"
+        fi
+        echo "Use \"human decision\" only for a choice an agent cannot make. You post once and never edit. If the post is refused, fix the file and post again."
+        if [ "$key" = standards ]; then
+            echo
+            echo "Besides Passed, Failed, Wrong and Right, your comment has a ### Glossary section. List each term the change introduces that GLOSSARY.md does not define, one per line as \"- <term> (<Portuguese term, if the UI uses one>): <what it means in this change>\". Write \"Nothing.\" when every term is defined. The runner sends this list to the parent spec as a follow-up, so a missing term never needs a retry."
+        fi
     } >"$prompt"
     [ "$key" != uiux ] || extra=$'Understanding\nPages left out'
+    [ "$key" != standards ] || extra='Glossary'
     while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow "$key")
     model=$(reviewer_model "$key")
     sid=$(new_session)
@@ -887,19 +906,61 @@ uiux_review() { # issue pr round parent ci preflight-failure
 
 # ---------------------------------------------------------------- round decision
 
+# Sorts one reviewers.tsv row: pass, unverified, changes, human or missing. Only the
+# UI/UX reviewer may be unverified; the post call refuses it from the others, and a
+# row that got through anyway counts as missing, so the round is reviewed again.
+# Used inside awk programs as REVIEWER_KIND.
+REVIEWER_KIND='function kind(name, status) {
+    if (status == "pass") return "pass"
+    if (status == "changes") return "changes"
+    if (status ~ /^human decision/) return "human"
+    if (status ~ /^unverified/ && name == "UI/UX") return "unverified"
+    return "missing"
+}'
+
+# Counts the reviewers of one kind in a reviewers file. "passing" counts pass and unverified.
+count_reviewers() { # reviewers-file kind
+    awk -F'\t' -v want="$2" "$REVIEWER_KIND"'
+        { k = kind($1, $2) }
+        want == "passing" && (k == "pass" || k == "unverified") { c++; next }
+        k == want { c++ }
+        END { print c + 0 }' "$1"
+}
+
+# Lists the reviewers that are not passing, as "name (verdict)" joined by commas.
+not_passing_reviewers() { # reviewers-file
+    awk -F'\t' "$REVIEWER_KIND"'
+        { k = kind($1, $2) }
+        k != "pass" && k != "unverified" { n = n (n ? ", " : "") $1 " (" $2 ")" }
+        END { print n }' "$1"
+}
+
 # A round passes only when CI is green, the code review has no important finding
-# and every reviewer's verdict is pass or unverified. A "human decision" verdict
-# fails the round at once. An unverified verdict does not stop the ticket: the
-# index names the check for a person. Anything else is a retry. Prints pass, human
-# or retry.
+# and every reviewer passed, the UI/UX reviewer possibly as unverified. A "human
+# decision" verdict fails the round at once. An unverified UI/UX check does not
+# stop the ticket: flag_unverified labels the pull request for a person. Anything
+# else is a retry. Prints pass, human or retry.
 decide_round() { # ci important-count reviewers-file
-    if awk -F'\t' '$2 ~ /^human decision/ { f = 1 } END { exit !f }' "$3"; then
+    local rows
+    rows=$(awk 'NF' "$3" | wc -l | tr -d ' ')
+    if [ "$(count_reviewers "$3" human)" -gt 0 ]; then
         echo human
-    elif [ "$1" = pass ] && [ "$2" -eq 0 ] \
-        && awk -F'\t' '$2 != "pass" && $2 !~ /^unverified/ { f = 1 } END { exit f }' "$3"; then
+    elif [ "$1" = pass ] && [ "$2" -eq 0 ] && [ "$(count_reviewers "$3" passing)" -eq "$rows" ]; then
         echo pass
     else
         echo retry
+    fi
+}
+
+# Whether a retry has anything for the implementer to fix: failed CI, an important
+# code review finding or a reviewer that asked for changes. A reviewer that posted no
+# comment gives the implementer nothing to do, so that round is reviewed again on the
+# same code instead. Prints 1 or 0.
+retry_needs_fix() { # ci important-count reviewers-file
+    if [ "$1" != pass ] || [ "$2" -gt 0 ] || [ "$(count_reviewers "$3" changes)" -gt 0 ]; then
+        echo 1
+    else
+        echo 0
     fi
 }
 
@@ -948,9 +1009,71 @@ human_reason() { # reviewers-file
 # The reason for a ticket that used all its rounds without passing.
 exhausted_reason() { # round max ci important-count reviewers-file
     local names
-    names=$(awk -F'\t' '$2 != "pass" && $2 !~ /^unverified/ { n = n (n ? ", " : "") $1 " (" $2 ")" } END { print n }' "$5")
+    names=$(not_passing_reviewers "$5")
     printf 'Round %s was the last of %s allowed, and it did not pass.\n\n- CI: %s\n- Important code review findings: %s\n- Reviewers not passing: %s\n' \
         "$1" "$2" "$3" "$4" "${names:-none}"
+}
+
+# Labels the pull request and comments on it when the UI/UX check of the passing round
+# was unverified, so a person sees what to check before merging. The label must exist
+# in the repository (see docs/agents/triage-labels.md); without it the script only warns.
+flag_unverified() { # issue pr-url reviewers-file round-dir
+    local n=$1 url=$2 pr=${2##*/} checks body
+    checks=$(awk -F'\t' "$REVIEWER_KIND"'
+        kind($1, $2) == "unverified" { c = $2; sub(/^unverified */, "", c); printf "- %s: %s ([review](%s))\n", $1, c, $3 }' "$3")
+    [ -n "$checks" ] || return 0
+    body="$4/needs-check-comment.md"
+    {
+        printf '## Needs a person to check\n\n'
+        printf 'The runner stacked #%s, but its UI/UX check could not see every changed behaviour. Check these before merging, then remove the `%s` label:\n\n' "$n" "$NEEDS_CHECK_LABEL"
+        printf '%s\n' "$checks"
+    } >"$body"
+    gh pr edit "$pr" --repo "$REPO" --add-label "$NEEDS_CHECK_LABEL" >/dev/null \
+        || echo "warning: could not add the $NEEDS_CHECK_LABEL label to $url (does the label exist?)" >&2
+    gh pr comment "$pr" --repo "$REPO" --body-file "$body" >/dev/null \
+        || echo "warning: could not post the needs-check comment on $url" >&2
+    echo "#$n needs a person to check: $url"
+}
+
+# Prints the entries of the ### Glossary section of the Standards comment, or nothing
+# when the section says "Nothing." or is missing.
+glossary_entries() { # standards-comment-file
+    [ -s "$1" ] || return 0
+    awk '
+        /^#{2,4} Glossary[[:space:]]*$/ { in_g = 1; next }
+        in_g && (/^#{1,4} / || /^Verdict:/) { in_g = 0 }
+        in_g && NF && $0 != "Nothing." { print }
+    ' "$1"
+}
+
+# The spec a ticket belongs to: the first issue number in its "## Parent" section.
+parent_spec() { # issue-file
+    [ -s "$1" ] || return 0
+    awk '
+        /^## Parent[[:space:]]*$/ { p = 1; next }
+        p && /^## / { exit }
+        p && match($0, /#[0-9]+/) { print substr($0, RSTART + 1, RLENGTH - 1); exit }
+    ' "$1"
+}
+
+# Sends the glossary terms the Standards reviewer found missing to the parent spec as a
+# follow-up comment (or to the ticket when it has no parent), so they are not lost in a
+# passing review. Glossary edits are left to a person with the domain-modeling skill.
+send_glossary_followup() { # issue pr-url round-dir
+    local n=$1 url=$2 dir=$3 entries target body
+    entries=$(glossary_entries "$dir/standards-comment.md")
+    [ -n "$entries" ] || return 0
+    target=$(parent_spec "$dir/issue.md")
+    target=${target:-$n}
+    body="$dir/glossary-comment.md"
+    {
+        printf '## Glossary terms to add (from #%s)\n\n' "$n"
+        printf 'The Standards review of %s found terms the change uses that GLOSSARY.md does not define. Add them with the domain-modeling skill:\n\n' "$url"
+        printf '%s\n' "$entries"
+    } >"$body"
+    gh issue comment "$target" --repo "$REPO" --body-file "$body" >/dev/null \
+        || { echo "warning: could not post the glossary follow-up on #$target" >&2; return 0; }
+    echo "#$n: glossary terms to add were sent to #$target"
 }
 
 # Collects the reviewers' comments of a round into one file for the implementer.
@@ -967,7 +1090,7 @@ gather_reviewer_comments() { # round-dir
 
 stack_issue() { # issue title branch parent
     local n=$1 title=$2 branch=$3 parent=$4
-    local dir attempt=1 feedback="" url pr ci imp ci_log rdir rev decision ui pre bstate
+    local dir attempt=1 feedback="" url pr ci imp ci_log rdir rev changes decision ui pre bstate needs_fix=1
     dir=$(issue_dir "$n")
 
     log "#$n $title -> $branch (stacked on $parent)"
@@ -978,10 +1101,13 @@ stack_issue() { # issue title branch parent
     while :; do
         if [ "$attempt" -eq 1 ]; then
             [ -f "$dir/implemented" ] || implement "$n" "$title" "$branch" "$parent" 1 ""
-        else
+        elif [ "$needs_fix" -eq 1 ]; then
             IMPLEMENT_UNCHANGED=0
             implement "$n" "$title" "$branch" "$parent" "$attempt" "$feedback"
             [ "$IMPLEMENT_UNCHANGED" -eq 0 ] || fail_unchanged_retry "$n" "$branch" "$url" "$attempt"
+        else
+            # Nothing asked for a fix: a reviewer only failed to post. Review the same code again.
+            echo "#$n round $attempt: no reviewer asked for changes, so the same code is reviewed again"
         fi
 
         push_branch "$branch"
@@ -1028,16 +1154,19 @@ stack_issue() { # issue title branch parent
         fi
         if [ "$decision" = pass ]; then
             # An unverified check does not stop the ticket, but a person must still look at it.
-            awk -F'\t' -v n="$n" '$2 ~ /^unverified/ { sub(/^unverified */, "", $2); print "#" n " needs a person to check (" $1 "): " $2 }' "$rdir/reviewers.tsv"
+            flag_unverified "$n" "$url" "$rdir/reviewers.tsv" "$rdir"
+            send_glossary_followup "$n" "$url" "$rdir"
             break
         fi
-        rev=$(awk -F'\t' '$2 != "pass" && $2 !~ /^unverified/ { c++ } END { print c + 0 }' "$rdir/reviewers.tsv")
+        rev=$(count_reviewers "$rdir/reviewers.tsv" missing)
+        changes=$(count_reviewers "$rdir/reviewers.tsv" changes)
+        needs_fix=$(retry_needs_fix "$ci" "$imp" "$rdir/reviewers.tsv")
         [ "$ci" != error ] || die "could not read the CI status of $url. Run the script again to resume from #$n."
         [ "$ci" != none ] || die "no CI checks ran on $url. Check the workflow triggers, then run the script again."
         if [ "$attempt" -ge "$MAX_ROUNDS" ]; then
             exhausted_reason "$attempt" "$MAX_ROUNDS" "$ci" "$imp" "$rdir/reviewers.tsv" >"$rdir/failed-reason.md"
             fail_ticket "$n" "$branch" "$url" "$attempt" "$rdir/failed-reason.md"
-            die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp, reviewers not passing: $rev). Branch $branch, PR $url. Fix it by hand, then run the script again."
+            die "#$n is not clean after $attempt attempts (CI: $ci, important findings: $imp, reviewers not passing: $(not_passing_reviewers "$rdir/reviewers.tsv")). Branch $branch, PR $url. Fix it by hand, then run the script again."
         fi
 
         # The implementer gets the CI logs and the reviewers' comments before the next attempt.
@@ -1050,10 +1179,11 @@ stack_issue() { # issue title branch parent
         if [ "$imp" -gt 0 ]; then
             feedback="$feedback- The code review has $imp important finding(s). Fix the entries with \"severity\": \"important\" in $dir/review-$attempt.json"$'\n'
         fi
-        if [ "$rev" -gt 0 ]; then
+        if [ "$changes" -gt 0 ]; then
             gather_reviewer_comments "$rdir"
-            feedback="$feedback- $rev reviewer(s) asked for changes or posted no comment. Their comments are in $rdir/reviewer-comments.md, and $rdir/reviewers.tsv lists name, verdict and link."$'\n'
+            feedback="$feedback- $changes reviewer(s) asked for changes. Their comments are in $rdir/reviewer-comments.md, and $rdir/reviewers.tsv lists name, verdict and link."$'\n'
         fi
+        [ "$rev" -eq 0 ] || echo "#$n round $attempt: $rev reviewer(s) posted no comment, see $rdir/reviewers.tsv"
         attempt=$((attempt + 1))
     done
 
