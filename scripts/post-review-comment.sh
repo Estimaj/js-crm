@@ -30,8 +30,9 @@
 #                   is committed or added to the pull request body.
 #
 # The body must have the sections Passed, Failed, Wrong and Right, and its last
-# line must be one of: "Verdict: pass", "Verdict: changes", or
-# "Verdict: human decision" followed by the question a person must answer.
+# line must be one of: "Verdict: pass", "Verdict: changes", "Verdict: unverified"
+# followed by what a person must check, or "Verdict: human decision" followed by
+# the question a person must answer.
 #
 # The reviewers' allow-list needs a wildcard for the body file's path, which
 # changes every round. These checks are what keep the call to one comment.
@@ -68,7 +69,8 @@ last=$(awk 'NF { line = $0 } END { print line }' "$1")
 case "$last" in
     "Verdict: pass" | "Verdict: changes") ;;
     "Verdict: human decision "?*) ;;
-    *) fail "the last line must be \"Verdict: pass\", \"Verdict: changes\" or \"Verdict: human decision <question>\"" ;;
+    "Verdict: unverified "?*) ;;
+    *) fail "the last line must be \"Verdict: pass\", \"Verdict: changes\", \"Verdict: unverified <what a person must check>\" or \"Verdict: human decision <question>\"" ;;
 esac
 
 body=$1

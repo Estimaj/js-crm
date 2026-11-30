@@ -18,10 +18,7 @@
         },
         "uiux": {
             "model": "standard",
-            "allow": [
-                "Bash(scripts/post-review-comment.sh:*)",
-                "Bash(php artisan dusk tests/Browser/PageScreenshotsTest.php)"
-            ]
+            "allow": ["Bash(scripts/post-review-comment.sh:*)"]
         }
     }
 }

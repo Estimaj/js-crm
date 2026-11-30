@@ -48,6 +48,20 @@ class PagePlanTest extends TestCase
         $this->assertSame('dashboard-phone', PagePlan::imageName('dashboard', 'phone'));
     }
 
+    public function test_each_state_gets_its_own_image_names(): void
+    {
+        $this->assertSame('empty-obligations-desktop', PagePlan::screenshotName('empty', 'obligations', 'desktop'));
+        $this->assertSame('demo-obligations-phone', PagePlan::screenshotName('demo', 'obligations', 'phone'));
+    }
+
+    public function test_an_unknown_state_is_refused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('empty, demo');
+
+        PagePlan::screenshotName('seeded', 'obligations', 'desktop');
+    }
+
     public function test_a_missing_plan_fails_with_its_path(): void
     {
         $this->expectException(InvalidArgumentException::class);

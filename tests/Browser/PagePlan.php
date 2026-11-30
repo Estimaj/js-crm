@@ -15,6 +15,12 @@ use InvalidArgumentException;
 final class PagePlan
 {
     /**
+     * The database states a screenshot pass can run in: empty is the fresh database
+     * with the testing login only, demo is the same database after DemoSeeder.
+     */
+    public const STATES = ['empty', 'demo'];
+
+    /**
      * @param  list<array{page: string, path: string}>  $pages
      */
     private function __construct(private readonly array $pages) {}
@@ -90,5 +96,18 @@ final class PagePlan
         $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($page)), '-');
 
         return ($slug === '' ? 'page' : $slug).'-'.$width;
+    }
+
+    /**
+     * The image name for a page at a width in one database state, for example
+     * demo-clients-show-desktop. The state comes first so each pass keeps its own images.
+     */
+    public static function screenshotName(string $state, string $page, string $width): string
+    {
+        if (! in_array($state, self::STATES, true)) {
+            throw new InvalidArgumentException('The database state must be one of: '.implode(', ', self::STATES).'.');
+        }
+
+        return $state.'-'.self::imageName($page, $width);
     }
 }

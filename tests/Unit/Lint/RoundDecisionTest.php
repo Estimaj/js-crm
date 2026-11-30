@@ -61,8 +61,11 @@ echo "claude $(pwd) :: $prompt" >> "$FAKE_DIR/claude-calls"
 case "$prompt" in
   /mattpocock-skills:implement*)
     # A real implement attempt commits its work. The script stops when there is no commit to open a PR for.
-    echo "$RANDOM" > "work-$RANDOM.txt"
-    git add -A && git commit -q -m "implement"
+    # With FAKE_NO_RETRY_COMMIT set, a retry (its prompt carries feedback) changes nothing.
+    if [ -z "${FAKE_NO_RETRY_COMMIT:-}" ] || ! grep -q 'This is attempt' <<<"$prompt"; then
+      echo "$RANDOM" > "work-$RANDOM.txt"
+      git add -A && git commit -q -m "implement"
+    fi
     ;;
 esac
 if [ -n "${REVIEW_URL_FILE:-}" ]; then
@@ -184,6 +187,45 @@ SH);
         $prompt = (string) file_get_contents($this->dir.'/state/issue-5/implement-2.prompt.md');
         $this->assertStringContainsString('CI is fail', $prompt);
         $this->assertStringContainsString('ci-1.log', $prompt);
+    }
+
+    public function test_an_unverified_check_does_not_stop_the_ticket_and_the_index_names_it(): void
+    {
+        $p = $this->runStack('pass', 3, ['FAKE_VERDICT_STANDARDS' => 'unverified Does the offer dialog fit at phone width?']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getOutput().$p->getErrorOutput());
+        $this->assertStringContainsString("\tstacked\t", $this->state());
+        $this->assertStringNotContainsString('--add-label failed', $this->calls());
+        $this->assertStringContainsString('#5 needs a person to check (Standards): Does the offer dialog fit at phone width?', $p->getOutput());
+        $this->assertStringContainsString(
+            'Standards: unverified Does the offer dialog fit at phone width?',
+            (string) file_get_contents($this->dir.'/state/issue-5/round-1/index.md'),
+        );
+    }
+
+    public function test_a_human_decision_still_fails_the_ticket_when_another_check_is_unverified(): void
+    {
+        $p = $this->runStack('pass', 3, [
+            'FAKE_VERDICT_STANDARDS' => 'unverified Does the offer dialog fit at phone width?',
+            'FAKE_VERDICT_SECURITY' => 'human decision Which salon?',
+        ]);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('issue edit 5 --repo o/r --add-label failed', $this->calls());
+        $this->assertStringNotContainsString("\tstacked\t", $this->state());
+    }
+
+    public function test_a_retry_that_makes_no_commit_fails_the_ticket_without_another_review(): void
+    {
+        $p = $this->runStack('pass', 3, ['FAKE_VERDICT_STANDARDS' => 'changes', 'FAKE_NO_RETRY_COMMIT' => '1']);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('issue edit 5 --repo o/r --add-label failed', $this->calls());
+        $this->assertStringContainsString("\tfailed\t", $this->state());
+        $comment = (string) file_get_contents($this->dir.'/issue-comment.md');
+        $this->assertStringContainsString('round 1', $comment);
+        $this->assertStringContainsString('made no commit for attempt 2', $comment);
+        $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-2/start-comment-id');
     }
 
     public function test_a_ticket_that_uses_all_its_rounds_fails_with_the_round_and_the_reason(): void

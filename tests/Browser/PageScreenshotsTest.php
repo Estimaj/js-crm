@@ -18,8 +18,24 @@ class PageScreenshotsTest extends DuskTestCase
         'phone' => [390, 844],
     ];
 
+    /**
+     * The database state this pass runs in, set by the runner: empty or demo.
+     */
+    private function screenshotState(): string
+    {
+        $state = $_ENV['DUSK_SCREENSHOT_STATE'] ?? getenv('DUSK_SCREENSHOT_STATE') ?: '';
+
+        if (! in_array($state, PagePlan::STATES, true)) {
+            $this->fail('Set DUSK_SCREENSHOT_STATE to '.implode(' or ', PagePlan::STATES).'. The runner sets it for each pass.');
+        }
+
+        return $state;
+    }
+
     public function test_each_page_in_the_plan_is_screenshotted_at_each_width(): void
     {
+        $state = $this->screenshotState();
+
         try {
             $plan = PagePlan::fromFile(static::artifactsDir().'/plan.json');
         } catch (InvalidArgumentException $e) {
@@ -30,7 +46,7 @@ class PageScreenshotsTest extends DuskTestCase
 
         foreach ($plan->pages() as $entry) {
             foreach (array_keys(self::WIDTHS) as $width) {
-                $name = PagePlan::imageName($entry['page'], $width);
+                $name = PagePlan::screenshotName($state, $entry['page'], $width);
                 $path = static::artifactsDir().'/screenshots/'.$name.'.png';
 
                 // A stale file from an earlier run must not satisfy the assertion.
@@ -42,7 +58,7 @@ class PageScreenshotsTest extends DuskTestCase
             }
         }
 
-        $this->browse(function (Browser $browser) use ($plan) {
+        $this->browse(function (Browser $browser) use ($plan, $state) {
             $browser->resize(...self::WIDTHS['desktop'])
                 ->visit('/login')
                 ->waitFor('form')
@@ -56,7 +72,7 @@ class PageScreenshotsTest extends DuskTestCase
                     $browser->resize($w, $h)
                         ->visit($entry['path'])
                         ->pause(500)
-                        ->screenshot(PagePlan::imageName($entry['page'], $width));
+                        ->screenshot(PagePlan::screenshotName($state, $entry['page'], $width));
                 }
             }
         });
