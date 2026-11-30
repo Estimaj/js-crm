@@ -63,13 +63,19 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
                 title="Criar despesa associada?"
                 description="Regista já o custo desta obrigação em Despesas. Pode alterar os valores."
                 onClose={() => setOffering(false)}
+                start={
+                    <Button type="button" variant="ghost" disabled={processing} onClick={() => setOffering(false)}>
+                        Voltar
+                    </Button>
+                }
                 end={
                     <>
                         <Button type="button" variant="outline" disabled={processing} onClick={() => save(false)}>
                             Não
                         </Button>
                         <Button type="submit" form="linked-expense-form" disabled={processing} autoFocus>
-                            Sim, criar despesa associada
+                            <span className="sm:hidden">Sim, criar</span>
+                            <span className="hidden sm:inline">Sim, criar despesa associada</span>
                         </Button>
                     </>
                 }
