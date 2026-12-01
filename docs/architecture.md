@@ -30,6 +30,7 @@ Backend, under `app/`:
 | Support     | `app/Support`          | Standalone helpers that import at most enums                             |
 | Contracts   | `app/Contracts`        | Interfaces that describe a shape only (created when first needed)        |
 | Providers   | `app/Providers`        | Service container and framework bootstrapping                            |
+| Console     | `app/Console/Review`   | The `review:` commands, registered only in local and testing             |
 
 Frontend, under `resources/js`: `pages` (one per Inertia route), `components`, `layouts`, `hooks`, `lib` and `types`.
 
