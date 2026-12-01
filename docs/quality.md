@@ -13,10 +13,12 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 - A: all checks pass and backend coverage is 80% or more. B: all checks pass and coverage is 50 to 79%. C: a check fails, or coverage is under 50%. The frontend is graded A or C.
 
 <!-- quality:layers:start -->
-| Layer    | Grade | Checks |
-| -------- | ----- | ------ |
+
+| Layer    | Grade | Checks                                                     |
+| -------- | ----- | ---------------------------------------------------------- |
 | Backend  | A     | static analysis pass, code style pass, line coverage 96.8% |
-| Frontend | C     | lint fail, type check fail |
+| Frontend | A     | lint pass, type check pass                                 |
+
 <!-- quality:layers:end -->
 
 ## Domains
@@ -29,14 +31,16 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 - A: the domain has files and tests, and the backend layer is A.
 
 <!-- quality:domains:start -->
-| Domain     | Grade       | Matching |
-| ---------- | ----------- | -------- |
-| People     | A           | 34 files, 10 tests |
-| Appointments | A           | 19 files, 6 tests |
-| Services   | A           | 10 files, 1 tests |
-| Stock      | A           | 38 files, 5 tests |
-| Payments   | A           | 6 files, 2 tests |
-| Costs      | A           | 6 files, 1 tests |
-| Expenses   | A           | 17 files, 7 tests |
-| Results    | A           | 7 files, 3 tests |
+
+| Domain       | Grade | Matching           |
+| ------------ | ----- | ------------------ |
+| People       | A     | 34 files, 10 tests |
+| Appointments | A     | 19 files, 6 tests  |
+| Services     | A     | 10 files, 1 tests  |
+| Stock        | A     | 38 files, 5 tests  |
+| Payments     | A     | 6 files, 2 tests   |
+| Costs        | A     | 6 files, 1 tests   |
+| Expenses     | A     | 17 files, 7 tests  |
+| Results      | A     | 7 files, 3 tests   |
+
 <!-- quality:domains:end -->
