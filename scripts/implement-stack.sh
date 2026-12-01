@@ -697,7 +697,7 @@ reviewer_focus() { # name issue issue-file
     case "$1" in
         Standards) echo "Judge whether the changes follow this repo's documented standards: CLAUDE.md, docs/golden-principles.md, docs/architecture.md and the ADRs in docs/adr/. The names in the changes should match GLOSSARY.md. A glossary gap is not a reason for changes, unless the issue's acceptance criteria ask for the glossary entry: a term the change introduces that GLOSSARY.md does not define, and an existing entry the change makes incomplete or wrong, both go under ### Glossary and the verdict stays pass. The implementer may not edit GLOSSARY.md; glossary edits belong to domain-modeling." ;;
         Spec) echo "Judge whether the changes do what issue #$2 in $REPO asks. Its text is in the file $3: read it and check every acceptance criterion the code can show. CI runs the lint, format, typecheck, test and static analysis commands, so do not try to run them or write about them. A check you did not run is not a point under Wrong." ;;
-        UIUX) echo "Judge the user interface of the pages this change affects, at desktop and phone width." ;;
+        UIUX) echo "Judge the user interface of the pages this change affects, at desktop and phone width. The text of issue #$2 in $REPO is in the file $3: read it, and check in the running app the behaviour it describes, as well as how the pages look. The gh command is not available to you: do not try it, and take the issue only from that file." ;;
         Security) echo "Judge the changes for security problems: injection, authorisation gaps, secrets, unsafe shell or file handling, and credentials that could exist outside local and testing environments." ;;
     esac
 }

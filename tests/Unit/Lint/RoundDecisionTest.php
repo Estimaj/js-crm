@@ -334,6 +334,16 @@ SH);
         $this->assertSame('', $this->calls());
     }
 
+    public function test_the_uiux_reviewer_is_pointed_at_the_issue_text_and_told_gh_is_unavailable(): void
+    {
+        $p = $this->snippet('reviewer_focus UIUX 5 /round/issue.md');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('/round/issue.md', $p->getOutput());
+        $this->assertStringContainsString('issue #5', $p->getOutput());
+        $this->assertStringContainsString('gh command is not available', $p->getOutput());
+    }
+
     public function test_a_human_decision_still_fails_the_round_when_the_uiux_check_is_unverified(): void
     {
         $tsv = $this->reviewers("Security\thuman decision Which salon?\turl\nUI/UX\tunverified Does the offer dialog fit?\turl\n");

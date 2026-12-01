@@ -186,7 +186,7 @@ function collect(string $root): array
     $ran = runParallel($root, [
         'phpstan' => 'composer analyse',
         'pint' => 'composer lint',
-        'phpunit' => './vendor/bin/phpunit --coverage-text',
+        'phpunit' => './vendor/bin/phpunit --coverage-text --colors=never',
         'eslint' => 'npm run --silent lint',
         'tsc' => 'npm run --silent typecheck',
     ]);
