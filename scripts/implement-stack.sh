@@ -281,14 +281,23 @@ build_queue() {
 
 # ---------------------------------------------------------------- worktree
 
-ensure_worktree() {
+create_worktree() {
     if [ ! -e "$WORKTREE/.git" ]; then
         log "creating worktree $WORKTREE from origin/$BASE_BRANCH"
         git worktree add --quiet --detach "$WORKTREE" "origin/$BASE_BRANCH"
     fi
+}
+
+# Installs the dependencies of whatever branch the worktree has checked out now.
+bootstrap_worktree() {
     log "bootstrapping $WORKTREE (log: $STATE_DIR/bootstrap.log)"
     (cd "$WORKTREE" && scripts/bootstrap.sh) >"$STATE_DIR/bootstrap.log" 2>&1 \
         || die "bootstrap failed, see $STATE_DIR/bootstrap.log"
+}
+
+ensure_worktree() {
+    create_worktree
+    bootstrap_worktree
 }
 
 checkout_branch() { # branch parent
@@ -1275,6 +1284,8 @@ uiux_dry_run() { # issue
         echo "#$n changes no file under resources/, routes/ or app/Http/Controllers/, so it has no UI/UX round"
         return 0
     fi
+    # Only now, so the installs follow the ticket's branch and not the one the worktree was on.
+    bootstrap_worktree
     pre=$(browser_preflight) || pre=${pre:-the preflight checks failed}
     # The plan runs first and alone, as nothing else needs the worktree meanwhile.
     run_uiux_plan "$n" "$pr" "$round" "$parent"
@@ -1637,7 +1648,7 @@ main() {
 
     if [ -n "$UIUX_DRY_RUN" ]; then
         case "$UIUX_DRY_RUN" in '' | *[!0-9]*) die "--uiux-dry-run needs one issue number" ;; esac
-        ensure_worktree
+        create_worktree
         uiux_dry_run "$UIUX_DRY_RUN"
         exit 0
     fi

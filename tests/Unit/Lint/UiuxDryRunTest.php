@@ -40,6 +40,8 @@ case "$1 $2" in
   *) echo "unexpected gh call: $*" >> "$FAKE_DIR/writes" ;;
 esac
 SH);
+        // The fake bootstrap records the branch it ran on.
+        $this->script('repo/scripts/bootstrap.sh', 'git branch --show-current >> "$FAKE_DIR/bootstraps"'."\n");
         $this->script('repo/scripts/stack-up.sh', <<<'SH'
 echo "up $1" >> "$FAKE_DIR/events"
 [ "$1" = preflight ] || [ "$1" = verify-login ] || [ "$1" = demo-data ] || touch "$FAKE_DIR/stack-is-up"
@@ -203,6 +205,17 @@ SH);
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput().$p->getOutput());
         $this->assertFileExists($this->roundDir().'/dry-run/comment.md');
         $this->assertStringContainsString('pull request ):', $p->getOutput());
+    }
+
+    public function test_the_dependencies_installed_are_those_of_the_tickets_branch_not_the_one_the_worktree_was_on(): void
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+        $this->git('checkout', '-q', 'main');
+
+        $p = $this->dryRun();
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput().$p->getOutput());
+        $this->assertSame("feat/issue-5-obligations-get-a-dialog\n", $this->file('bootstraps'));
     }
 
     public function test_a_ticket_without_ui_files_runs_no_round(): void
