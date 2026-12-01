@@ -79,6 +79,8 @@ LARAVEL_SAIL=1 DUSK_DRIVER_URL=http://localhost:4444 DUSK_APP_URL=http://host.do
 
 To keep the setting in the worktree instead, put `DUSK_APP_URL=http://host.docker.internal:<port>` in its `.env`. `stack-up.sh` then moves the port with `APP_PORT` whenever it starts the stack, so the address stays current.
 
+**Where a runner worktree gets these settings.** Every runner worktree runs the baseline passes through Sail, with no host ChromeDriver. `scripts/bootstrap.sh` appends `LARAVEL_SAIL=1`, `DUSK_DRIVER_URL=http://localhost:4444` and `DUSK_APP_URL=http://host.docker.internal:8000` to the new `.env` when a line is missing, and `stack-up.sh` (its preflight, so a worktree bootstrapped earlier gets them too) fills in any that are still missing. Values already in `.env` are kept. The Selenium container is still started by hand. The preflight then asks `<DUSK_DRIVER_URL>/status` for an answer. When there is none it fails with `Environment fault: the Selenium container does not answer at <url>`, which the runner puts in the browser-check line (`skipped, preflight failed: ...`). The baseline passes are skipped and the implementer is not sent back.
+
 ## Start a worktree's own stack
 
 ```bash

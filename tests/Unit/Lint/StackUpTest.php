@@ -155,6 +155,39 @@ final class StackUpTest extends TestCase
         $this->assertStringContainsString('Docker is not running', $p->getErrorOutput());
     }
 
+    public function test_preflight_writes_the_sail_dusk_settings_a_new_worktree_lacks(): void
+    {
+        $p = $this->up([], 'preflight');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('1', $this->envValue('LARAVEL_SAIL'));
+        $this->assertSame('http://localhost:4444', $this->envValue('DUSK_DRIVER_URL'));
+        $this->assertSame('http://host.docker.internal:8000', $this->envValue('DUSK_APP_URL'));
+    }
+
+    public function test_preflight_keeps_sail_dusk_settings_that_are_already_set(): void
+    {
+        $this->env("APP_ENV=local\nLARAVEL_SAIL=1\nDUSK_DRIVER_URL=http://localhost:4455\nDUSK_APP_URL=http://host.docker.internal:8007\n");
+
+        $p = $this->up([], 'preflight');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('http://localhost:4455', $this->envValue('DUSK_DRIVER_URL'));
+        $this->assertSame('http://host.docker.internal:8007', $this->envValue('DUSK_APP_URL'));
+        $this->assertStringContainsString('http://localhost:4455/status', $this->calls());
+    }
+
+    public function test_preflight_reports_a_selenium_container_that_does_not_answer_as_an_environment_fault(): void
+    {
+        $this->fake('curl', 'echo "curl $*" >> "$FAKE_DIR/calls"; exit 7');
+
+        $p = $this->up([], 'preflight');
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('Environment fault: the Selenium container does not answer at http://localhost:4444', $p->getErrorOutput());
+        $this->assertStringNotContainsString('docker compose', $this->calls());
+    }
+
     public function test_it_accepts_a_github_cli_at_the_minimum(): void
     {
         $p = $this->up(['FAKE_GH_VERSION' => '2.40.0']);
@@ -194,12 +227,12 @@ final class StackUpTest extends TestCase
         $this->assertSame('http://host.docker.internal', $this->envValue('DUSK_APP_URL'));
     }
 
-    public function test_it_writes_no_browser_address_unless_one_is_set(): void
+    public function test_the_default_browser_address_moves_with_the_port_chosen(): void
     {
         $p = $this->up(['FAKE_BUSY' => '8000']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertNull($this->envValue('DUSK_APP_URL'));
+        $this->assertSame('http://host.docker.internal:8001', $this->envValue('DUSK_APP_URL'));
     }
 
     public function test_it_skips_ports_already_set_in_the_environment_settings(): void
@@ -250,7 +283,7 @@ final class StackUpTest extends TestCase
         $this->assertLessThan(strpos($calls, 'DemoSeeder'), strpos($calls, 'migrate:fresh'));
         $this->assertStringNotContainsString('up -d', $calls);
         $this->assertStringNotContainsString('npm run build', $calls);
-        $this->assertStringNotContainsString('curl', $calls);
+        $this->assertStringNotContainsString('/login', $calls);
     }
 
     public function test_demo_data_mode_fails_when_the_demo_data_does_not_load(): void
@@ -285,7 +318,7 @@ final class StackUpTest extends TestCase
 
     public function test_it_fails_when_the_login_page_never_answers(): void
     {
-        $this->fake('curl', 'exit 22');
+        $this->fake('curl', 'case "$*" in *4444*) exit 0 ;; *) exit 22 ;; esac');
 
         $p = $this->up();
 

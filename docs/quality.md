@@ -16,7 +16,7 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 | Layer    | Grade | Checks |
 | -------- | ----- | ------ |
 | Backend  | A     | static analysis pass, code style pass, line coverage 96.8% |
-| Frontend | A     | lint pass, type check pass |
+| Frontend | C     | lint fail, type check fail |
 <!-- quality:layers:end -->
 
 ## Domains
