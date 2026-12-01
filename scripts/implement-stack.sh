@@ -556,9 +556,51 @@ open_or_get_pr() { # issue title branch parent
 
 # Prints the changed files under resources, the controllers folder or routes,
 # one per line, or nothing when the diff touches no UI file.
+UI_PATHS='^(resources/|routes/|app/Http/Controllers/)'
 ui_files() { # parent-branch
-    git -C "$WORKTREE" diff --name-only "origin/$1...HEAD" \
-        | grep -E '^(resources/|routes/|app/Http/Controllers/)' || true
+    git -C "$WORKTREE" diff --name-only "origin/$1...HEAD" | grep -E "$UI_PATHS" || true
+}
+
+# Later rounds do less UI/UX work. Every round keeps the commit it reviewed in its folder's
+# head file. A round whose UI/UX reviewer posted a comment is a source round: the next round
+# that runs the reviewer hands over that comment and its recipe, and a round whose new
+# commits touch no UI path skips the reviewer and reuses the source round's verdict.
+
+# Prints the latest round before this one whose UI/UX reviewer posted a comment, or nothing.
+uiux_source_round() { # issue round
+    local i d
+    for ((i = $2 - 1; i >= 1; i--)); do
+        d="$(issue_dir "$1")/round-$i"
+        if [ -s "$d/uiux-comment.md" ] && [ -s "$d/uiux-comment-url" ]; then
+            printf '%s' "$i"
+            return 0
+        fi
+    done
+}
+
+# Prints the files changed since the commit that source round reviewed, one per line. Fails
+# when that commit is unknown, so the caller does not guess.
+uiux_changed_since() { # issue source-round
+    local head
+    head=$(cat "$(issue_dir "$1")/round-$2/head" 2>/dev/null || true)
+    [ -n "$head" ] && git -C "$WORKTREE" cat-file -e "$head^{commit}" 2>/dev/null || return 1
+    git -C "$WORKTREE" diff --name-only "$head..HEAD"
+}
+
+# Prints the source round whose verdict this round reuses, or nothing when the reviewer must
+# run: round one, no earlier comment, an unknown commit, a UI path touched since, or an
+# earlier verdict that was not pass or unverified (a "changes" verdict is not settled by
+# commits that touch no UI path).
+uiux_reuse_round() { # issue round
+    local src changed verdict
+    case "$2" in '' | *[!0-9]*) return 0 ;; esac
+    [ "$2" -gt 1 ] || return 0
+    src=$(uiux_source_round "$1" "$2")
+    [ -n "$src" ] || return 0
+    changed=$(uiux_changed_since "$1" "$src") || return 0
+    ! printf '%s\n' "$changed" | grep -qE "$UI_PATHS" || return 0
+    verdict=$(read_verdict "$(issue_dir "$1")/round-$src/uiux-comment.md")
+    case "$verdict" in pass | unverified*) printf '%s' "$src" ;; esac
 }
 
 round_dir() { # issue round
@@ -618,9 +660,13 @@ finish_round() { # issue round ci reviewers-file
         while IFS=$'\t' read -r name status url; do
             [ -n "$name" ] || continue
             case "$url" in
-                http*) printf -- '- %s: %s ([comment](%s))\n' "$name" "$status" "$url" ;;
-                *) printf -- '- %s: %s %s\n' "$name" "$status" "$url" ;;
+                http*) printf -- '- %s: %s ([comment](%s))' "$name" "$status" "$url" ;;
+                *) printf -- '- %s: %s %s' "$name" "$status" "$url" ;;
             esac
+            if [ "$name" = UI/UX ] && [ -s "$dir/uiux-reused" ]; then
+                printf ' (reused from round %s: the new commits touch no UI path, so no UI/UX review ran and no new comment was posted)' "$(cat "$dir/uiux-reused")"
+            fi
+            printf '\n'
         done <"$4"
     } >"$body"
     edit_comment "$1" "$2" "$(cat "$dir/start-comment-id")" "$body"
@@ -741,6 +787,43 @@ Besides Passed, Failed, Wrong and Right, your comment has these sections, each a
 EOF
 }
 
+# From the second round on, the UI/UX reviewer gets the last UI/UX comment and recipe and
+# re-checks only what the new commits touched plus its earlier findings. Prints nothing in
+# round one, in a dry run, or when no earlier round has a comment.
+uiux_handover_instructions() { # issue round
+    local src base recipe files
+    case "$2" in '' | *[!0-9]*) return 0 ;; esac
+    [ "$2" -gt 1 ] || return 0
+    src=$(uiux_source_round "$1" "$2")
+    [ -n "$src" ] || return 0
+    base="$(issue_dir "$1")/round-$src"
+    recipe="$base/uiux-recipe.md"
+    echo
+    echo "This is not the first UI/UX review of this ticket. Your comment from round $src is in $base/uiux-comment.md."
+    if [ -s "$recipe" ]; then
+        echo "Your recipe from that round is in $recipe: how you reached each state, with the UI steps and the wrapper commands. Follow it instead of rediscovering the way."
+    else
+        echo "That round left no recipe, so work out the way to each state yourself."
+    fi
+    echo "Re-check only two things: what the commits since round $src touched, and every earlier finding (what that comment lists under Failed and Wrong, and any unverified item). Do not repeat checks of pages the new commits did not touch."
+    if files=$(uiux_changed_since "$1" "$src") && [ -n "$files" ]; then
+        echo "The files changed since round $src:"
+        printf '%s\n' "$files" | sed 's/^/- /'
+    else
+        echo "Find what changed since round $src with git log and git diff."
+    fi
+}
+
+# What the recipe holds. The reviewer writes it before it posts, in every round.
+uiux_recipe_instructions() { # recipe-file with-browser(1 or 0)
+    local commands=""
+    [ "$2" != 1 ] || commands=", and the exact wrapper commands (scripts/review-artisan.sh ... lines) with their arguments"
+    cat <<EOF
+
+Before you post your comment, write a recipe to $1 for the next round's reviewer: how you reached each state you looked at. For every state or behaviour you looked at, give the page path, the exact UI steps (login, what you clicked and typed)$commands, in order. Also say which findings you left open and where to look for them. Keep it short and specific enough to repeat without your notes. If you reached no state, write that and why.
+EOF
+}
+
 # The Compose project of the worktree's own stack, as stack-up.sh names it.
 worktree_stack_name() {
     local folder
@@ -784,7 +867,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     body="$dir/$key-comment.md"
     prompt="$dir/$key.prompt.md"
     log="$dir/$key.log"
-    rm -f "$body" "$dir/$key-comment-url" "$dir/$key-failed"
+    rm -f "$body" "$dir/$key-comment-url" "$dir/$key-failed" "$dir/uiux-recipe.md"
     # The browser tools need the browser server installed. Without it the UI/UX reviewer
     # falls back to the read-only check and says why; the round does not fail.
     local browser=0 no_browser=""
@@ -805,6 +888,8 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         if [ "$key" = uiux ]; then
             echo
             uiux_review_instructions "$mode" "$detail" "$dir/plan.json" "$dir/screenshots" "$dir/uiux-plan.log" "$no_browser"
+            uiux_handover_instructions "$n" "$round"
+            uiux_recipe_instructions "$dir/uiux-recipe.md" "$browser"
         fi
         echo
         echo "Never change directory: run every command from the worktree root. A cd breaks relative paths."
@@ -844,7 +929,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     if [ "$key" = uiux ]; then
         mode_args=(--permission-mode default)
         # Its comment and its screenshots only: the audit log and the runner's state files stay out of reach.
-        allow+=("Write(/$body)" "Edit(/$body)" "Write(/$dir/screenshots/**)")
+        allow+=("Write(/$body)" "Edit(/$body)" "Write(/$dir/uiux-recipe.md)" "Edit(/$dir/uiux-recipe.md)" "Write(/$dir/screenshots/**)")
         mkdir -p "$dir/screenshots"
         write_mcp_config "$([ "$browser" -eq 1 ] && echo app || echo none)" "$dir/screenshots" "$dir/uiux-mcp.json"
         mcp_args=(--strict-mcp-config --mcp-config "$dir/uiux-mcp.json")
@@ -979,14 +1064,17 @@ wait_for_reviewers() {
 
 # Writes the round's reviewers.tsv: "name<TAB>status<TAB>comment-url", one row per
 # reviewer. A reviewer that posted no valid comment gets the status "no comment".
-collect_reviewers() { # issue round [with-uiux: 1 when the UI/UX reviewer ran]
-    local dir name key names=$REVIEWER_NAMES
+collect_reviewers() { # issue round [with-uiux: 1 when the ticket has UI files]
+    local dir name key src names=$REVIEWER_NAMES
     dir=$(round_dir "$1" "$2")
     [ "${3:-0}" != 1 ] || names="$names UIUX"
     : >"$dir/reviewers.tsv"
     for name in $names; do
         key=$(reviewer_key "$name")
-        if [ -s "$dir/$key-comment-url" ] && [ -s "$dir/$key-comment.md" ]; then
+        if [ "$key" = uiux ] && [ -s "$dir/uiux-reused" ]; then
+            src="$(issue_dir "$1")/round-$(cat "$dir/uiux-reused")"
+            printf '%s\t%s\t%s\n' "$(reviewer_title "$name")" "$(read_verdict "$src/uiux-comment.md")" "$(cat "$src/uiux-comment-url")" >>"$dir/reviewers.tsv"
+        elif [ -s "$dir/$key-comment-url" ] && [ -s "$dir/$key-comment.md" ]; then
             printf '%s\t%s\t%s\n' "$(reviewer_title "$name")" "$(read_verdict "$dir/$key-comment.md")" "$(cat "$dir/$key-comment-url")" >>"$dir/reviewers.tsv"
         elif [ "$key" = uiux ] && [ -s "$dir/uiux-failed" ]; then
             # Two sessions posted nothing. The check is unverified, not missing: the ticket still
@@ -1424,8 +1512,17 @@ stack_issue() { # issue title branch parent
         ui=$(ui_files "$parent")
         rdir=$(round_dir "$n" "$attempt")
         pre="" bstate=""
-        rm -f "$rdir/browser-check"
-        if [ -n "$ui" ]; then
+        rm -f "$rdir/browser-check" "$rdir/uiux-reused"
+        # From round two on, new commits that touch no UI path skip the UI/UX reviewer.
+        reuse=""
+        [ -z "$ui" ] || reuse=$(uiux_reuse_round "$n" "$attempt")
+        git -C "$WORKTREE" rev-parse HEAD >"$rdir/head"
+        if [ -n "$reuse" ]; then
+            bstate="skipped, no UI path changed since round $reuse, so its UI/UX verdict is reused"
+            printf '%s\n' "$reuse" >"$rdir/uiux-reused"
+            printf '%s\n' "$bstate" >"$rdir/browser-check"
+            echo "#$n round $attempt: no UI path changed since round $reuse, so the UI/UX reviewer does not run"
+        elif [ -n "$ui" ]; then
             pre=$(browser_preflight) || pre=${pre:-the preflight checks failed}
             if [ -n "$pre" ]; then bstate="skipped, preflight failed: $pre"; else bstate="waits for CI"; fi
             printf '%s\n' "$bstate" >"$rdir/browser-check"
@@ -1435,7 +1532,7 @@ stack_issue() { # issue title branch parent
         # Standards, Spec and Security start without waiting for CI, which runs alongside them.
         start_reviewers "$n" "$pr" "$attempt" "$parent"
         # The UI/UX planning session needs no CI either: its page plan drives the browser check.
-        if [ -n "$ui" ]; then
+        if [ -n "$ui" ] && [ -z "$reuse" ]; then
             run_uiux_plan "$n" "$pr" "$attempt" "$parent" &
             UIUX_PLAN_PID=$!
         fi
@@ -1443,7 +1540,7 @@ stack_issue() { # issue title branch parent
         imp=$(important_count "$dir/review-$attempt.json")
         ci=$(wait_for_ci "$pr" "$rdir/ci-pending.txt")
         # The UI/UX check runs once CI has finished, on tickets with UI files only.
-        [ -z "$ui" ] || uiux_review "$n" "$pr" "$attempt" "$parent" "$ci" "$pre"
+        [ -z "$ui" ] || [ -n "$reuse" ] || uiux_review "$n" "$pr" "$attempt" "$parent" "$ci" "$pre"
         wait_for_reviewers
         collect_reviewers "$n" "$attempt" "$([ -n "$ui" ] && echo 1 || echo 0)"
         # The index is written after the last reviewer has posted.
