@@ -94,11 +94,15 @@ final class ObligationsService
         $obligation->update(['expense_id' => $expense->id]);
     }
 
+    /** Marks the Obligation done and its linked Expense paid, the same way a save with status done does. */
     public function markDone(Obligation $obligation): Obligation
     {
-        $obligation->update(['status' => ObligationStatus::Done]);
+        return DB::transaction(function () use ($obligation) {
+            $obligation->update(['status' => ObligationStatus::Done]);
+            $this->mirrorExpense($obligation);
 
-        return $obligation;
+            return $obligation;
+        });
     }
 
     public function delete(Obligation $obligation): void
