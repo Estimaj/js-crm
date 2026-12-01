@@ -1,0 +1,120 @@
+# Manual only. Compares vendor/composer/installed.json on the server with this build
+# and uploads vendor.zip only when they differ (first deploy or a composer.lock change).
+# Then extract vendor.zip on the server and delete it. See docs/deployment.md.
+name: Upload vendor.zip
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Upload even if the server vendor already matches'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+
+    steps:
+      - name: 🚚 Get latest code
+        uses: actions/checkout@v7
+
+      - name: 📦 Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+
+      - name: 📦 Install Composer dependencies (no dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+      - name: 📦 Zip and upload vendor.zip if needed
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_PRODUCTION_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PRODUCTION_PASSWORD }}
+          FTP_SERVER_DIR: ${{ vars.FTP_SERVER_DIR || '/' }}
+          FORCE_UPLOAD: ${{ inputs.force }}
+        run: |
+          python3 - << 'PY'
+          import os
+          import subprocess
+          from ftplib import FTP, error_perm
+          from io import BytesIO
+          from pathlib import Path
+
+          INSTALLED = Path("vendor/composer/installed.json")
+          ZIP = Path("vendor.zip")
+
+
+          def connect():
+              server = os.environ["FTP_SERVER"].strip()
+              for scheme in ("ftps://", "ftp://"):
+                  if server.startswith(scheme):
+                      server = server[len(scheme):]
+              host, _, port = server.partition(":")
+              ftp = FTP()
+              ftp.connect(host, int(port) if port else 21, timeout=120)
+              ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
+              ftp.set_pasv(True)
+              # The app folder can be a subfolder of the FTP account (FTP_SERVER_DIR).
+              target = os.environ.get("FTP_SERVER_DIR", "/").strip() or "/"
+              if target != "/":
+                  ftp.cwd(target)
+              return ftp
+
+
+          def remote_installed(ftp):
+              buf = BytesIO()
+              try:
+                  ftp.retrbinary("RETR vendor/composer/installed.json", buf.write)
+              except error_perm:
+                  return None
+              return buf.getvalue()
+
+
+          def main():
+              local = INSTALLED.read_bytes()
+              force = os.environ.get("FORCE_UPLOAD") == "true"
+              ftp = connect()
+              try:
+                  remote = remote_installed(ftp)
+                  if remote is None:
+                      print("No vendor/composer/installed.json on the server yet.")
+                  elif remote == local and not force:
+                      print("Server vendor already matches this build. Nothing to upload.")
+                      return
+
+                  subprocess.check_call(["zip", "-r", "-q", "-X", str(ZIP), "vendor"])
+                  size = ZIP.stat().st_size
+                  with ZIP.open("rb") as handle:
+                      ftp.storbinary("STOR vendor.zip", handle)
+
+                  # One transfer is the point of the zip, so check that it arrived whole.
+                  try:
+                      stored = ftp.size("vendor.zip")
+                  except error_perm:
+                      stored = None
+                  if stored is not None and stored != size:
+                      raise SystemExit(f"vendor.zip is incomplete on the server: sent {size} bytes, found {stored}.")
+
+                  print(f"Uploaded vendor.zip ({size} bytes).")
+                  print("::warning::Extract vendor.zip in cPanel File Manager next to artisan, then delete the zip.")
+              finally:
+                  try:
+                      ftp.quit()
+                  except Exception:
+                      ftp.close()
+
+
+          main()
+          PY

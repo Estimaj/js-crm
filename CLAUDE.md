@@ -19,6 +19,7 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
 - [`docs/golden-principles.md`](docs/golden-principles.md): the rules every change follows.
 - [`docs/quality.md`](docs/quality.md): quality grades for the layers and domains.
 - [`docs/tech-debt.md`](docs/tech-debt.md): known shortcuts and how to record them.
+- [`docs/deployment.md`](docs/deployment.md): deploying to the shared host over FTP, with `vendor.zip`.
 - Decision records:
     - [`docs/adr/0001-single-salon.md`](docs/adr/0001-single-salon.md): one salon per install.
     - [`docs/adr/0002-money-and-quantities-in-thousandths.md`](docs/adr/0002-money-and-quantities-in-thousandths.md): money and quantities stored in thousandths.

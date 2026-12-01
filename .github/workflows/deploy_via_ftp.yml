@@ -1,0 +1,95 @@
+# Uploads the app code to the shared host over FTP on every push to main.
+#
+# vendor/ is not part of this upload. The host times out on its ~6,400 production
+# files, so vendor/ goes up as one zip through upload_vendor_zip.yml.
+# See docs/deployment.md.
+name: Deploy via FTP Production
+
+on:
+  push:
+    branches: [main]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two uploads into the same folder at once would leave it half new, so queue them.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+
+    steps:
+      - name: 🚚 Get latest code
+        uses: actions/checkout@v7
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+
+      - name: 📦 Install NPM dependencies
+        run: npm ci
+        env:
+          HUSKY: '0'
+
+      - name: 🏗️ Build assets with Vite
+        run: npm run build
+        env:
+          # Vite bakes this into the JavaScript at build time. Unset, the app shows "Laravel".
+          VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
+
+      - name: 📤 Upload via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_PRODUCTION_USERNAME }}
+          password: ${{ secrets.FTP_PRODUCTION_PASSWORD }}
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/' }}
+          log-level: minimal
+          # Only changed files are sent after the first deploy. The action never deletes
+          # files on the server, so storage/ (client uploads) and the server .env are safe.
+          # Root-level dotfiles only. A "**/.git*" pattern would also drop the .gitignore
+          # files in storage/ and bootstrap/cache/, which create those folders on the server.
+          exclude: |
+            .git/**
+            .gitattributes
+            .gitignore
+            .claude/**
+            .github/**
+            .husky/**
+            docs/**
+            lint/**
+            scripts/**
+            tests/**
+            node_modules/**
+            vendor/**
+            vendor.zip
+            public/hot
+            **/.env
+            **/.env.*
+            .editorconfig
+            .mcp.json
+            .prettierignore
+            .prettierrc
+            boost.json
+            compose.yaml
+            components.json
+            eslint.config.js
+            package.json
+            package-lock.json
+            phpstan.neon
+            phpunit.xml
+            pint.json
+            tsconfig.json
+            vite.config.js
+            CLAUDE.md
+            GLOSSARY.md
+            README.md
