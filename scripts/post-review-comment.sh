@@ -29,6 +29,13 @@
 #                   names it. The file the reviewer wrote is not changed, and nothing
 #                   is committed or added to the pull request body.
 #
+#   REVIEW_DRY_RUN_DIR  optional, set by the runner's UI/UX dry run: a folder. Every
+#                   check above still runs, but nothing reaches GitHub. The comment
+#                   body, with the note about large images if there is one, is written
+#                   to <folder>/comment.md and each image it would have attached is
+#                   copied to <folder>/attachments/. REVIEW_URL_FILE gets the path of
+#                   comment.md, so the reviewer still posts once.
+#
 # The body must have the sections Passed, Failed, Wrong and Right, and its last
 # line must be one of: "Verdict: pass", "Verdict: changes", "Verdict: unverified"
 # followed by what a person must check, or "Verdict: human decision" followed by
@@ -103,6 +110,18 @@ if [ -n "${REVIEW_SCREENSHOT_DIR:-}" ] && [ -d "$REVIEW_SCREENSHOT_DIR" ]; then
             END { for (i = 1; i <= NR; i++) { if (i == last) printf "%s\n", ENVIRON["NOTE"]; print lines[i] } }
         ' "$1" >"$body"
     fi
+fi
+
+if [ -n "${REVIEW_DRY_RUN_DIR:-}" ]; then
+    rm -rf "$REVIEW_DRY_RUN_DIR/attachments"
+    mkdir -p "$REVIEW_DRY_RUN_DIR/attachments"
+    cp "$body" "$REVIEW_DRY_RUN_DIR/comment.md"
+    for image in ${attach[@]+"${attach[@]}"}; do
+        [ "$image" = --attach ] || cp "$image" "$REVIEW_DRY_RUN_DIR/attachments/"
+    done
+    printf '%s\n' "$REVIEW_DRY_RUN_DIR/comment.md" >"$REVIEW_URL_FILE"
+    echo "dry run: the comment is in $REVIEW_DRY_RUN_DIR/comment.md and was not posted"
+    exit 0
 fi
 
 # ${attach[@]+...} keeps an empty array from failing under set -u on old bash.

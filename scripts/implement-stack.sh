@@ -53,6 +53,10 @@
 #   --worktree <path>   worktree to build in (default: ../<repo>-stack)
 #   --repo <owner/name> GitHub repository (default: this checkout's origin)
 #   --model <name>      Claude model for every session (default: sonnet)
+#   --uiux-dry-run <n>  replay the UI/UX round of ticket #n on its existing branch and
+#                       post nothing: the reviewer's comment and images are written to
+#                       issue-<n>/round-dry-<time>/dry-run/ in the state folder (see
+#                       docs/agents/environments.md). The ticket's state is not changed.
 #
 # Requires git, gh (logged in), jq, perl and the claude CLI, plus the host
 # prerequisites in docs/agents/environments.md. Headless Claude may run only the
@@ -73,6 +77,7 @@ MAX_ISSUES=0
 CI_TIMEOUT=600
 CI_POLL_INTERVAL=30
 DRY_RUN=0
+UIUX_DRY_RUN=""
 MODEL=sonnet
 STATE_DIR=""
 STATE_FILE=""
@@ -161,6 +166,7 @@ parse_args() {
             --worktree) WORKTREE=$2; shift ;;
             --repo) REPO=$2; shift ;;
             --model) MODEL=$2; shift ;;
+            --uiux-dry-run) UIUX_DRY_RUN=${2:-}; [ $# -ge 2 ] || die "--uiux-dry-run needs one issue number"; shift ;;
             -h|--help) usage; exit 0 ;;
             *) die "unknown argument: $1 (see --help)" ;;
         esac
@@ -754,10 +760,19 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     sid=$(new_session)
     record_session "$n" "$key reviewer round $round" "$sid" >&2
     # Only a UI/UX reviewer that had the app running attaches screenshots.
-    local shots=""
+    local shots="" dry="" post_repo=$REPO post_pr=$pr
     [ "$key" = uiux ] && [ "$mode" = app ] && shots="$dir/screenshots"
+    # A UI/UX dry run keeps the comment and its images in the round's folder and posts nothing.
+    # The reviewer runs the ticket branch's own post script, and an older one ignores the dry-run folder.
+    # So the real repository and pull request are never handed over: such a script's `gh pr comment`
+    # then fails (pull request 0 does not exist, and "dry-run" is not owner/name).
+    if [ -n "$UIUX_DRY_RUN" ]; then
+        dry="$dir/dry-run"
+        post_repo=dry-run
+        post_pr=0
+    fi
     (cd "$WORKTREE" \
-        && REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$REPO" REVIEW_PR="$pr" REVIEW_HEADING="## Round $round: $title" \
+        && REVIEW_DRY_RUN_DIR="$dry" REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$post_repo" REVIEW_PR="$post_pr" REVIEW_HEADING="## Round $round: $title" \
             REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" \
             REVIEW_URL_FILE="$dir/$key-comment-url" \
             claude -p "$(cat "$prompt")" \
@@ -988,6 +1003,53 @@ uiux_review() { # issue pr round parent ci preflight-failure
     if ! restore_branch "$before"; then
         echo "warning: the UI/UX reviewer changed the branch of #$n; the runner restored it" >&2
         printf '%s; the reviewer changed the branch and the runner restored it\n' "$(cat "$dir/browser-check")" >"$dir/browser-check"
+    fi
+}
+
+# ---------------------------------------------------------------- UI/UX dry run
+
+# Replays the UI/UX round of one ticket on its existing branch, pull request or not,
+# and posts nothing: the post script writes the comment and the images it would have
+# attached to the round's dry-run folder. No state row, label, comment or pull request
+# change is made, and gh is only asked to read. CI is taken as green, since the
+# replay is about what the reviewer sees. The round is named dry-<time>, so a normal
+# round's folder is never reused.
+uiux_dry_run() { # issue
+    local n=$1 title branch parent pr round dir ui pre="" out
+    title=$(gh issue view "$n" --repo "$REPO" --json title --jq .title) || die "could not read issue #$n"
+    branch=$(branch_name "$n" "$title")
+    if git -C "$WORKTREE" show-ref --verify --quiet "refs/heads/$branch"; then
+        git -C "$WORKTREE" checkout --quiet "$branch"
+    elif git -C "$WORKTREE" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        git -C "$WORKTREE" checkout --quiet -b "$branch" "origin/$branch"
+    else
+        die "branch $branch of #$n does not exist, locally or on origin"
+    fi
+    [ -z "$(git -C "$WORKTREE" status --porcelain)" ] || die "the worktree $WORKTREE has uncommitted changes"
+    # The pull request, when there is one, gives the parent branch and the number.
+    out=$(gh pr list --repo "$REPO" --head "$branch" --state all --json number,baseRefName \
+        --jq '.[0] | select(. != null) | [.number, .baseRefName] | @tsv') || out=""
+    IFS=$'\t' read -r pr parent <<<"$out"
+    parent=${parent:-$BASE_BRANCH}
+    pr=${pr:-0}
+    git -C "$WORKTREE" rev-parse --verify --quiet "origin/$parent" >/dev/null \
+        || die "the parent branch origin/$parent does not exist"
+    round="dry-$(date +%Y%m%d-%H%M%S)"
+    dir=$(round_dir "$n" "$round")
+    log "UI/UX dry run for #$n on $branch (parent $parent, pull request ${pr#0}): nothing is posted"
+    ui=$(ui_files "$parent")
+    if [ -z "$ui" ]; then
+        echo "#$n changes no file under resources/, routes/ or app/Http/Controllers/, so it has no UI/UX round"
+        return 0
+    fi
+    pre=$(browser_preflight) || pre=${pre:-the preflight checks failed}
+    # The plan runs first and alone, as nothing else needs the worktree meanwhile.
+    run_uiux_plan "$n" "$pr" "$round" "$parent"
+    uiux_review "$n" "$pr" "$round" "$parent" pass "$pre"
+    if [ -s "$dir/dry-run/comment.md" ]; then
+        echo "The comment is $dir/dry-run/comment.md; its images are in $dir/dry-run/attachments/"
+    else
+        echo "The reviewer wrote no comment (see $dir/uiux.log)"
     fi
 }
 
@@ -1330,6 +1392,13 @@ main() {
     WORKTREE=${WORKTREE:-"$(cd "$root/.." && pwd)/$(basename "$root")-stack"}
 
     git fetch --quiet --prune origin
+
+    if [ -n "$UIUX_DRY_RUN" ]; then
+        case "$UIUX_DRY_RUN" in '' | *[!0-9]*) die "--uiux-dry-run needs one issue number" ;; esac
+        ensure_worktree
+        uiux_dry_run "$UIUX_DRY_RUN"
+        exit 0
+    fi
 
     queue=$(build_queue)
     tip=$(tip_branch)
