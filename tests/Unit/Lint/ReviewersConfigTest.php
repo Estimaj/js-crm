@@ -51,6 +51,12 @@ final class ReviewersConfigTest extends TestCase
         $this->assertSame('haiku', $this->config['models'][$this->config['reviewers']['uiux']['model']]);
     }
 
+    public function test_the_uiux_session_has_a_spend_cap_and_a_time_limit_in_the_configuration(): void
+    {
+        $this->assertSame(3, $this->config['reviewers']['uiux']['maxBudgetUsd']);
+        $this->assertSame(20, $this->config['reviewers']['uiux']['timeLimitMinutes']);
+    }
+
     public function test_the_reviewers_and_the_planning_session_are_configured_with_a_model_each(): void
     {
         $this->assertEqualsCanonicalizing(['standards', 'spec', 'security', 'uiux', 'uiux-plan'], array_keys($this->config['reviewers']));

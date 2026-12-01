@@ -200,7 +200,7 @@ SH);
     public function test_only_the_uiux_reviewer_with_the_app_running_gets_a_screenshot_folder(): void
     {
         $this->fakePhp("echo '[]'\n");
-        file_put_contents($this->dir.'/claude', "#!/bin/sh\necho \"[\$REVIEW_HEADING] \$REVIEW_SCREENSHOT_DIR\" >> \"\$FAKE_DIR/seen\"\n");
+        file_put_contents($this->dir.'/claude', "#!/bin/sh\necho \"[\$REVIEW_HEADING] \$REVIEW_SCREENSHOT_DIR\" >> \"\$FAKE_DIR/seen\"\necho posted > \"\$REVIEW_URL_FILE\"\n");
         $round = $this->dir.'/state/issue-5/round-1';
 
         $this->snippet('run_reviewer 5 7 1 main UIUX app http://x');

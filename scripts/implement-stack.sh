@@ -118,7 +118,8 @@ REVIEWERS_FILE=""
 load_reviewers() { # root
     REVIEWERS_FILE="$1/scripts/reviewers.json"
     jq -e '.models as $m | (.reviewers | length > 0)
-        and all(.reviewers[]; $m[.model] != null and (.allow | type == "array" and length > 0))' \
+        and all(.reviewers[]; $m[.model] != null and (.allow | type == "array" and length > 0))
+        and (.reviewers.uiux | (.maxBudgetUsd | type == "number" and . > 0) and (.timeLimitMinutes | type == "number" and . > 0))' \
         "$REVIEWERS_FILE" >/dev/null 2>&1 \
         || die "reviewer configuration is missing or invalid: $REVIEWERS_FILE"
 }
@@ -127,6 +128,19 @@ load_reviewers() { # root
 reviewer_model() {
     jq -er --arg r "$1" '.models[.reviewers[$r].model]' "$REVIEWERS_FILE" \
         || die "no model configured for reviewer $1 in $REVIEWERS_FILE"
+}
+
+# The UI/UX session's spend cap in dollars, and its wall-clock limit in seconds (the
+# configuration says minutes). Both live in reviewers.json so they can be tuned.
+uiux_budget() { jq -er '.reviewers.uiux.maxBudgetUsd' "$REVIEWERS_FILE"; }
+uiux_time_limit() { jq -er '.reviewers.uiux.timeLimitMinutes * 60 | floor | if . < 1 then 1 else . end' "$REVIEWERS_FILE"; }
+
+# Kills a process and everything it started. The host has no `timeout` command, so the
+# runner's watchdog uses this to stop a session that ran too long.
+kill_tree() { # pid
+    local child
+    for child in $(pgrep -P "$1" 2>/dev/null || true); do kill_tree "$child"; done
+    kill "$1" 2>/dev/null || true
 }
 
 # Prints a reviewer's allowed tools, one per line.
@@ -683,7 +697,7 @@ EOF
 # What the UI/UX review session does: look at the screenshots the runner took of the
 # planned pages in both database states, then post the comment. The browser check's
 # result is passed in, so the review says what ran and what did not.
-uiux_review_instructions() { # mode detail plan-file screenshots-dir plan-log
+uiux_review_instructions() { # mode detail plan-file screenshots-dir plan-log [no-browser-reason]
     if [ -s "$3" ]; then
         echo "The page plan is in $3: read it for each page the change affects and why. The planning session's report is in $5: read it for the changed files it could not trace to a page and the pages it left out."
     else
@@ -693,6 +707,14 @@ uiux_review_instructions() { # mode detail plan-file screenshots-dir plan-log
         cat <<EOF
 
 The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. When a pass failed, the browser check line names the dusk log. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+EOF
+        if [ -n "${6:-}" ]; then
+            cat <<EOF
+
+You have no browser this round: $6. Do the read-only check instead, from the baseline images in $4 and the code. Your comment must say why there was no live check, and it carries "Verdict: unverified <what a person must check>" with a ### What I tried section. This is not a failure: post the comment.
+EOF
+        else
+            cat <<EOF
 
 You also have a real browser (the browser_* tools), headless and limited to the app's own address, and the app is running in the demo state. Use it to exercise what the change is about. You have no browser test and no command besides the two named below.
 - Log in through the UI with the testing login: email test@example.com, password password. The stack's seeder creates it.
@@ -700,7 +722,9 @@ You also have a real browser (the browser_* tools), headless and limited to the 
 - Use the database shortcut for setup only: records the screens you test need, and states the UI cannot reasonably reach. Run it as: REVIEW_STACK and REVIEW_LOG_DIR are already set, so call scripts/review-artisan.sh review:create <Model> key=value ... (or review:find <Model> field=value, review:reset <empty|demo>). Never use it for the behaviour the change is about.
 - For every behaviour the change adds or alters, save two screenshots into $4 with browser_take_screenshot and an explicit file name inside it: <name>-desktop.png at desktop width (browser_resize to 1280 by 800) and <name>-phone.png at phone width (browser_resize to 390 by 844). Only files that end in -desktop.png or -phone.png are attached to your comment. Look at what you saved with Read. A behaviour you did not reach and capture is "unverified".
 - Do not leave the app's address: other sites are blocked. Write only into $4 and the round's folder.
+- If the browser tools are missing or fail to start, do not give up: do the read-only check from the baseline images and the code, say in your comment that there was no live check and why, and end with "Verdict: unverified <what a person must check>" and a ### What I tried section.
 EOF
+        fi
     else
         cat <<EOF
 
@@ -760,7 +784,17 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     body="$dir/$key-comment.md"
     prompt="$dir/$key.prompt.md"
     log="$dir/$key.log"
-    rm -f "$body" "$dir/$key-comment-url"
+    rm -f "$body" "$dir/$key-comment-url" "$dir/$key-failed"
+    # The browser tools need the browser server installed. Without it the UI/UX reviewer
+    # falls back to the read-only check and says why; the round does not fail.
+    local browser=0 no_browser=""
+    if [ "$key" = uiux ] && [ "$mode" = app ] && [ -n "$(worktree_origin)" ]; then
+        if [ -f "$(cd "$WORKTREE" && pwd)/node_modules/@playwright/mcp/cli.js" ]; then
+            browser=1
+        else
+            no_browser="the browser server (@playwright/mcp) is not installed in the worktree, so the browser could not start"
+        fi
+    fi
     # Reviewers may not run gh, so the script fetches the issue for them.
     gh issue view "$n" --repo "$REPO" --json title,body --jq '"# " + .title + "\n\n" + .body' >"$dir/issue.md" 2>/dev/null || true
     {
@@ -770,7 +804,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
         if [ "$key" = uiux ]; then
             echo
-            uiux_review_instructions "$mode" "$detail" "$dir/plan.json" "$dir/screenshots" "$dir/uiux-plan.log"
+            uiux_review_instructions "$mode" "$detail" "$dir/plan.json" "$dir/screenshots" "$dir/uiux-plan.log" "$no_browser"
         fi
         echo
         echo "Never change directory: run every command from the worktree root. A cd breaks relative paths."
@@ -795,8 +829,6 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     } >"$prompt"
     [ "$key" != uiux ] || extra=$'Understanding\nPages left out'
     [ "$key" != standards ] || extra='Glossary'
-    local browser=0
-    [ "$key" = uiux ] && [ "$mode" = app ] && [ -n "$(worktree_origin)" ] && browser=1
     while IFS= read -r tool; do
         # The browser tools and the wrapper need the running app.
         case "$tool" in
@@ -836,15 +868,57 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         post_repo=dry-run
         post_pr=0
     fi
-    (cd "$WORKTREE" \
-        && REVIEW_DRY_RUN_DIR="$dry" REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$post_repo" REVIEW_PR="$post_pr" REVIEW_HEADING="## Round $round: $title" \
-            REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" \
-            REVIEW_URL_FILE="$dir/$key-comment-url" REVIEW_STACK="$review_stack" REVIEW_LOG_DIR="$review_log" \
-            claude -p "$(cat "$prompt")" \
-            --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
-            "${mode_args[@]}" --add-dir "$STATE_DIR" ${mcp_args[@]+"${mcp_args[@]}"} \
-            --disallowedTools "${CLAUDE_DENY[@]}" \
-            --allowedTools "${allow[@]}") </dev/null >"$log" 2>&1 || true
+    # The UI/UX session has a spend cap and a wall-clock limit from reviewers.json, and its log is
+    # the session's transcript (stream-json). A session that posts no valid comment is run once
+    # more on the standard model with the same caps. A posted comment, "unverified" included,
+    # never triggers the retry. Two runs without a comment leave the file $key-failed, which
+    # collect_reviewers turns into an unverified row linking the transcript.
+    local -a cap_args=()
+    local limit="" tries=1 try
+    if [ "$key" = uiux ]; then
+        cap_args=(--max-budget-usd "$(uiux_budget)" --output-format stream-json --verbose)
+        limit=$(uiux_time_limit)
+        tries=2
+    fi
+    for ((try = 1; try <= tries; try++)); do
+        if [ "$try" -gt 1 ]; then
+            model=$(jq -er '.models.standard' "$REVIEWERS_FILE") || die "no standard model configured in $REVIEWERS_FILE"
+            sid=$(new_session)
+            record_session "$n" "$key reviewer round $round (retry on $model)" "$sid" >&2
+            log="$dir/$key-retry.log"
+            rm -f "$body" "$dir/$key-comment-url"
+        fi
+        (cd "$WORKTREE" \
+            && REVIEW_DRY_RUN_DIR="$dry" REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$post_repo" REVIEW_PR="$post_pr" REVIEW_HEADING="## Round $round: $title" \
+                REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" \
+                REVIEW_URL_FILE="$dir/$key-comment-url" REVIEW_STACK="$review_stack" REVIEW_LOG_DIR="$review_log" \
+                claude -p "$(cat "$prompt")" \
+                --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
+                "${mode_args[@]}" --add-dir "$STATE_DIR" ${mcp_args[@]+"${mcp_args[@]}"} \
+                ${cap_args[@]+"${cap_args[@]}"} \
+                --disallowedTools "${CLAUDE_DENY[@]}" \
+                --allowedTools "${allow[@]}") </dev/null >"$log" 2>&1 &
+        local pid=$! watchdog="" stopped="$dir/$key-timed-out"
+        rm -f "$stopped"
+        if [ -n "$limit" ]; then
+            # The host has no `timeout` command, so a watchdog stops a session that runs too long.
+            (sleep "$limit"; : >"$stopped"; kill_tree "$pid") &
+            watchdog=$!
+        fi
+        wait "$pid" || true
+        if [ -n "$watchdog" ]; then
+            kill_tree "$watchdog"
+            wait "$watchdog" 2>/dev/null || true
+        fi
+        [ ! -e "$stopped" ] || echo "runner: the session was stopped after $limit seconds, the wall-clock limit" >>"$log"
+        # A valid comment is one the post script accepted: it wrote the comment's URL.
+        [ ! -s "$dir/$key-comment-url" ] || break
+        echo "warning: the $key reviewer of #$n posted no comment on try $try (log: $log)" >&2
+    done
+    if [ "$tries" -gt 1 ] && [ ! -s "$dir/$key-comment-url" ]; then
+        printf '%s\n' "$log" >"$dir/$key-failed"
+    fi
+    return 0
 }
 
 # The UI/UX planning session. It writes plan.json, the pages the change affects, while
@@ -914,6 +988,11 @@ collect_reviewers() { # issue round [with-uiux: 1 when the UI/UX reviewer ran]
         key=$(reviewer_key "$name")
         if [ -s "$dir/$key-comment-url" ] && [ -s "$dir/$key-comment.md" ]; then
             printf '%s\t%s\t%s\n' "$(reviewer_title "$name")" "$(read_verdict "$dir/$key-comment.md")" "$(cat "$dir/$key-comment-url")" >>"$dir/reviewers.tsv"
+        elif [ "$key" = uiux ] && [ -s "$dir/uiux-failed" ]; then
+            # Two sessions posted nothing. The check is unverified, not missing: the ticket still
+            # stacks, labelled for a person, and the index links the last session's transcript.
+            printf '%s\tunverified the reviewer posted no comment in two runs (the second on the standard model), so a person must check the changed screens\t(transcript: %s)\n' \
+                "$(reviewer_title "$name")" "$(cat "$dir/uiux-failed")" >>"$dir/reviewers.tsv"
         else
             printf '%s\tno comment\t(see %s)\n' "$(reviewer_title "$name")" "$dir/$key.log" >>"$dir/reviewers.tsv"
         fi
@@ -1245,7 +1324,7 @@ ci_timeout_reason() { # pr-url pending-checks-file
 flag_unverified() { # issue pr-url reviewers-file round-dir
     local n=$1 url=$2 pr=${2##*/} checks body
     checks=$(awk -F'\t' "$REVIEWER_KIND"'
-        kind($1, $2) == "unverified" { c = $2; sub(/^unverified */, "", c); printf "- %s: %s ([review](%s))\n", $1, c, $3 }' "$3")
+        kind($1, $2) == "unverified" { c = $2; sub(/^unverified */, "", c); if ($3 ~ /^http/) printf "- %s: %s ([review](%s))\n", $1, c, $3; else printf "- %s: %s %s\n", $1, c, $3 }' "$3")
     [ -n "$checks" ] || return 0
     body="$4/needs-check-comment.md"
     {
