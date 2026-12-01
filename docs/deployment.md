@@ -1,0 +1,87 @@
+# Deployment
+
+The app runs on the same shared host as `website-livewire` and `website-admin` (cPanel, FTP). It gets its own folder, its own MySQL database and its own domain or subdomain.
+
+Two GitHub Actions workflows put the app on the host:
+
+| What                            | Workflow                                                                                    | When                                                           | Size                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| App code, views, `public/build` | [`deploy_via_ftp.yml`](../.github/workflows/deploy_via_ftp.yml) (Deploy via FTP Production) | Automatically on every push to `main`                          | About 300 tracked files, plus 56 built assets on the first deploy. Later deploys send only changed files. |
+| `vendor/`                       | [`upload_vendor_zip.yml`](../.github/workflows/upload_vendor_zip.yml) (Upload vendor.zip)   | By hand, on the first deploy and after `composer.lock` changes | One 8 MB zip                                                                                              |
+
+`vendor/` goes up as a zip because the host is slow with it file by file. It holds about 6,400 production files, and the host counts each file as a transaction. The zip is one transfer, and you extract it on the server.
+
+Nothing in these workflows touches the server's `.env`, `storage/` or database. The FTP action only uploads and never deletes files on the server.
+
+## GitHub setup (once)
+
+Repository → Settings → Secrets and variables → Actions.
+
+Secrets (same names as the other two repos; the values can differ if this app has its own FTP account):
+
+- `FTP_SERVER`: host name, with `:port` if it is not 21.
+- `FTP_PRODUCTION_USERNAME`
+- `FTP_PRODUCTION_PASSWORD`
+
+Variables:
+
+- `FTP_SERVER_DIR` (optional, default `/`): the app folder, relative to the FTP account's home, with a trailing slash (for example `crm/`). Set it when the FTP account is shared with other sites.
+- `VITE_APP_NAME` (optional): the app name shown in the browser title. Vite writes it into the JavaScript at build time, so changing it needs a new deploy. Unset, the app shows "Laravel".
+
+The workflows use the `production` environment. GitHub creates it on the first run. Add required reviewers there if you want a manual approval before each upload.
+
+## Server prerequisites
+
+- **PHP 8.4**, the same version the workflows build `vendor/` with. The vendor platform check fails on an older PHP.
+- PHP extensions: `dom`, `fileinfo`, `filter`, `iconv`, `libxml`, `mbstring`, `openssl`, `pdo_mysql`, `session`, `tokenizer`, `ctype`. Most hosts have them enabled.
+- A MySQL database and user, created in cPanel.
+- The domain or subdomain's **document root set to the app folder's `public/` folder**. The app is not meant to be reachable from its root.
+
+## First deploy
+
+1. Add the secrets and variables above.
+2. Run **Deploy via FTP Production** from the Actions tab and wait for a green run.
+3. Run **Upload vendor.zip**. The folder is empty, so it uploads without `force`.
+4. In cPanel File Manager, open the app folder, extract `vendor.zip` next to `artisan` (overwrite if asked), then delete `vendor.zip`. The workflow prints this reminder as a warning.
+5. Create the server `.env` in the app folder, starting from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, the `DB_*` values from cPanel and the mail settings. Do not commit this file.
+6. In the cPanel Terminal, from the app folder:
+
+    ```bash
+    php artisan key:generate --force
+    php artisan package:discover --ansi
+    php artisan migrate --force
+    php artisan optimize
+    ```
+
+7. Set `storage/` and `bootstrap/cache/` to 775, so the web server can write logs, sessions and the compiled views. Keep everything else at 755 for folders and 644 for files. Do not use 777.
+8. Check the site and `https://<domain>/up`, which answers when the app boots. Read `storage/logs/laravel.log` if anything fails.
+
+If the host has no Terminal, ask the host to enable one or to run SSH. Do not run migrations through a web route.
+
+## Every later deploy
+
+1. Push to `main`, or run **Deploy via FTP Production** by hand. It uploads the changed files.
+2. In the Terminal, run:
+
+    ```bash
+    php artisan optimize:clear
+    php artisan optimize
+    ```
+
+    Config, routes and views cached on the server survive uploads, so without this step the site can run old settings.
+
+3. If the commit adds a migration, run `php artisan migrate --force`. Migrations never run on their own.
+4. If the commit changes `composer.lock` (the commit's file list on GitHub shows it), run **Upload vendor.zip**, extract it over `vendor/` and delete the zip. Then repeat steps 2 and 3.
+
+The upload does not delete old files on the server. When you delete a file in git, delete it in File Manager too.
+
+## Rollback
+
+Revert the bad commit on `main` and push. The deploy runs again with the reverted code. If the reverted commit has a different `composer.lock`, run **Upload vendor.zip** with `force` checked, then extract it. Migrations are not reverted automatically, so run `php artisan migrate:rollback --step=1` yourself if the bad commit added one.
+
+## Known gaps
+
+- FTP sends the password unencrypted. If the host supports FTPS, change `protocol` in the deploy workflow to `ftps` and use `FTP_TLS` in the vendor script.
+- The deploy does not wait for `tests.yml`. A push to `main` deploys even when the tests fail. Check the CI result before you push.
+- Nothing runs after the upload. Migrations and cache rebuilds are the manual steps above. The admin app runs them from a scheduled `deployment:handle` command. That command is not used here.
+- Client files are stored in `storage/app/private/`. The deploy never touches that folder. Back it up separately.
