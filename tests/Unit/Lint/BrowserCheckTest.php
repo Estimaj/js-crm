@@ -153,7 +153,7 @@ SH);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // A stop first clears any stack left by an earlier run, so the first start is empty.
-        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'review', 'down stop'], $this->events());
+        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'review', 'review', 'down stop'], $this->events());
         $this->assertSame("up\n", $this->file('stack-at-review'));
         $this->assertFileDoesNotExist($this->dir.'/stack-is-up');
         $this->assertSame("ran: empty and demo states\n", $this->round('browser-check'));
@@ -209,7 +209,7 @@ SH);
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // The stack is up for the review and stopped after it, so a failing review cannot leave it up.
         $this->assertSame("up\n", $this->file('stack-at-review'));
-        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'review', 'down stop'], $this->events());
+        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'review', 'review', 'down stop'], $this->events());
         $this->assertFileDoesNotExist($this->dir.'/stack-is-up');
     }
 
@@ -219,7 +219,7 @@ SH);
         $prompt = $this->file('prompt-review');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame(['review'], $this->events());
+        $this->assertSame(['review', 'review'], $this->events());
         $this->assertSame("down\n", $this->file('stack-at-review'));
         $this->assertStringContainsString('The app is not running', $prompt);
         $this->assertStringContainsString('why there are no screenshots: CI is fail', $prompt);
@@ -232,7 +232,7 @@ SH);
         $p = $this->snippet('uiux_review 5 7 1 main pass "Docker is not running."');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame(['review'], $this->events());
+        $this->assertSame(['review', 'review'], $this->events());
         $this->assertStringContainsString('Docker is not running.', $this->file('prompt-review'));
         $this->assertSame("skipped, preflight failed: Docker is not running.\n", $this->round('browser-check'));
     }
@@ -247,7 +247,7 @@ SH);
         $this->assertStringContainsString("- Browser check: skipped, preflight failed: $msg", $this->round('start-comment.md'));
         $this->assertStringContainsString('comments/4242', $this->file('calls'));
         // The stack is stopped, no browser test runs and the review goes on.
-        $this->assertSame(['down stop', 'up ', 'up verify-login', 'down stop', 'review'], $this->events());
+        $this->assertSame(['down stop', 'up ', 'up verify-login', 'down stop', 'review', 'review'], $this->events());
         $this->assertSame("down\n", $this->file('stack-at-review'));
         $this->assertSame("skipped, preflight failed: $msg\n", $this->round('browser-check'));
         $this->assertStringContainsString('/build/assets/app.js', $this->file('prompt-review'));
@@ -266,7 +266,7 @@ SH);
         $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_UP_FAILS' => '1']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame(['down stop', 'up ', 'down stop', 'review'], $this->events());
+        $this->assertSame(['down stop', 'up ', 'down stop', 'review', 'review'], $this->events());
         $this->assertStringContainsString('The app is not running', $this->file('prompt-review'));
         $this->assertStringContainsString('skipped, the app did not start', $this->round('browser-check'));
     }
@@ -299,7 +299,7 @@ SH);
         $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_DEMO_FAILS' => '1']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'down stop', 'review'], $this->events());
+        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'down stop', 'review', 'review'], $this->events());
         $this->assertStringContainsString('partly ran: empty ok; demo not run, the demo data did not load', $this->round('browser-check'));
     }
 
@@ -385,7 +385,7 @@ SH);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // No stack and no browser test, but a review session, so the round gets a UI/UX comment.
-        $this->assertSame(['review'], $this->events());
+        $this->assertSame(['review', 'review'], $this->events());
         $this->assertStringStartsWith('skipped, no page plan', $this->round('browser-check'));
         $this->assertStringContainsString('There is no page plan', $prompt);
         $this->assertStringNotContainsString('The page plan is in', $prompt);

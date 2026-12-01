@@ -64,7 +64,12 @@ case "$prompt" in
     # A real implement attempt commits its work. The script stops when there is no commit to open a PR for.
     # With FAKE_NO_RETRY_COMMIT set, a retry (its prompt carries feedback) changes nothing.
     if [ -z "${FAKE_NO_RETRY_COMMIT:-}" ] || ! grep -q 'This is attempt' <<<"$prompt"; then
-      echo "$RANDOM" > "work-$RANDOM.txt"
+      # FAKE_UI_ATTEMPTS and FAKE_TEST_ATTEMPTS name the attempts that change a UI file or only a test file.
+      attempt=$(grep -oE 'This is attempt [0-9]+' <<<"$prompt" | grep -oE '[0-9]+' || echo 1)
+      dest="work-$RANDOM.txt"
+      case " ${FAKE_UI_ATTEMPTS:-} " in *" $attempt "*) mkdir -p resources/views; dest="resources/views/v$RANDOM.blade.php" ;; esac
+      case " ${FAKE_TEST_ATTEMPTS:-} " in *" $attempt "*) mkdir -p tests; dest="tests/t$RANDOM.php" ;; esac
+      echo "$RANDOM" > "$dest"
       git add -A && git commit -q -m "implement"
     fi
     ;;
@@ -76,7 +81,13 @@ if [ -n "${REVIEW_URL_FILE:-}" ]; then
   silent="FAKE_SILENT_$(echo "$key" | tr a-z A-Z)_ROUND"
   if [ -n "${!silent:-}" ] && [[ "$REVIEW_HEADING" == "## Round ${!silent}:"* ]]; then exit 0; fi
   var="FAKE_VERDICT_$(echo "$key" | tr a-z A-Z)"
-  verdict="${!var:-pass}"
+  # FAKE_VERDICT_<NAME>_ROUND_<n> overrides the verdict for round n.
+  round=$(sed -E 's/^## Round ([0-9]+):.*/\1/' <<<"$REVIEW_HEADING")
+  rvar="${var}_ROUND_$round"
+  verdict="${!rvar:-${!var:-pass}}"
+  # The UI/UX reviewer writes its recipe where the prompt says.
+  recipe=$(grep -oE 'write a recipe to [^ ]+' <<<"$prompt" | awk '{ print $5 }' || true)
+  [ -z "$recipe" ] || echo "recipe of round $round" > "$recipe"
   printf '%s\n\n### Passed\nNothing.\n\nVerdict: %s\n' "$REVIEW_HEADING" "$verdict" > "$body"
   echo "https://github.com/o/r/pull/7#issuecomment-$RANDOM" > "$REVIEW_URL_FILE"
 else
@@ -117,8 +128,10 @@ SH);
         $snippet = "source $script; STATE_DIR={$this->dir}/state; STATE_FILE=\$STATE_DIR/state.tsv; touch \$STATE_FILE; "
             ."WORKTREE={$this->dir}/repo; REPO=o/r; MAX_ROUNDS=$maxRounds; "
             .'REVIEWERS_FILE=$(dirname '.$script.')/reviewers.json; '
-            // A fake clock that only the sleeps move, so a wait for CI takes no real time.
-            .'FAKE_NOW=0; clock_now() { echo "$FAKE_NOW"; }; sleep() { FAKE_NOW=$((FAKE_NOW + $1)); }; '
+            // A fake clock that only the short sleeps move, so a wait for CI takes no real time. The UI/UX
+            // session's wall-clock watchdog sleeps in long steps and really sleeps, or it would stop the session at once.
+            .'FAKE_NOW=0; clock_now() { echo "$FAKE_NOW"; }; '
+            .'sleep() { if [ "${1:-0}" -lt 100 ]; then FAKE_NOW=$((FAKE_NOW + $1)); else command sleep "$1"; fi; }; '
             .'stack_issue 5 "A ticket" feat/issue-5-a-ticket main';
         $p = new Process(['bash', '-c', $snippet], $this->dir.'/repo', [
             'PATH' => $this->dir.':'.getenv('PATH'),
@@ -384,5 +397,50 @@ SH);
         $this->assertStringContainsString("\tstacked\t", $this->state());
         // The implementer ran once: the second run reviewed the branch it already had.
         $this->assertSame(1, substr_count((string) file_get_contents($this->dir.'/claude-calls'), ':: /mattpocock-skills:implement'));
+    }
+
+    public function test_a_round_that_changes_only_tests_reuses_the_uiux_verdict_and_a_later_round_gets_the_handover(): void
+    {
+        $p = $this->runStack('pass', 4, [
+            'FAKE_UI_ATTEMPTS' => '1 3',
+            'FAKE_TEST_ATTEMPTS' => '2',
+            'FAKE_VERDICT_STANDARDS_ROUND_1' => 'changes',
+            'FAKE_VERDICT_STANDARDS_ROUND_2' => 'changes',
+        ]);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getOutput().$p->getErrorOutput());
+        $state = $this->dir.'/state/issue-5';
+        $calls = (string) file_get_contents($this->dir.'/claude-calls');
+
+        // Round one behaves as before: the reviewer runs, posts and writes the recipe.
+        $this->assertStringContainsString('You are the UI/UX reviewer for round 1', $calls);
+        $this->assertFileExists($state.'/round-1/uiux-comment.md');
+        $this->assertFileExists($state.'/round-1/uiux-recipe.md');
+        $this->assertStringContainsString('write a recipe to '.$state.'/round-1/uiux-recipe.md', $calls);
+        $this->assertStringNotContainsString('Your comment from round', $this->promptOf($state.'/round-1/uiux.prompt.md'));
+
+        // Round two touched only tests: no UI/UX session, no new comment, the verdict reused and said so.
+        $this->assertStringNotContainsString('You are the UI/UX reviewer for round 2', $calls);
+        $this->assertStringNotContainsString('planning the UI/UX check for round 2', $calls);
+        $this->assertFileDoesNotExist($state.'/round-2/uiux-comment.md');
+        $this->assertFileDoesNotExist($state.'/round-2/uiux-comment-url');
+        $index = (string) file_get_contents($state.'/round-2/index.md');
+        $this->assertStringContainsString('UI/UX: pass', $index);
+        $this->assertStringContainsString('reused from round 1', $index);
+        $this->assertStringContainsString('skipped, no UI path changed since round 1', $index);
+
+        // Round three changed a UI file: the reviewer runs with the comment, the recipe and the new files.
+        $this->assertStringContainsString('You are the UI/UX reviewer for round 3', $calls);
+        $prompt = $this->promptOf($state.'/round-3/uiux.prompt.md');
+        $this->assertStringContainsString($state.'/round-1/uiux-comment.md', $prompt);
+        $this->assertStringContainsString($state.'/round-1/uiux-recipe.md', $prompt);
+        $this->assertStringContainsString('Re-check only two things', $prompt);
+        $this->assertStringContainsString('resources/views/', $prompt);
+        $this->assertStringNotContainsString('reused from round', (string) file_get_contents($state.'/round-3/index.md'));
+    }
+
+    private function promptOf(string $file): string
+    {
+        return (string) @file_get_contents($file);
     }
 }
