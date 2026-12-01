@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ObligationDeleteRequest;
 use App\Http\Requests\ObligationDoneRequest;
 use App\Http\Requests\ObligationRequest;
 use App\Models\Obligation;
@@ -56,7 +57,7 @@ class ObligationsController extends Controller
 
     public function update(ObligationRequest $request, Obligation $obligation): RedirectResponse
     {
-        $this->obligations->update($obligation, $request->obligationAttributes(), $request->linkedExpenseAttributes());
+        $this->obligations->update($obligation, $request->obligationAttributes(), $request->linkedExpenseAttributes(), $request->deleteExpense());
 
         return back();
     }
@@ -68,9 +69,9 @@ class ObligationsController extends Controller
         return back();
     }
 
-    public function destroy(Obligation $obligation): RedirectResponse
+    public function destroy(ObligationDeleteRequest $request, Obligation $obligation): RedirectResponse
     {
-        $this->obligations->delete($obligation);
+        $this->obligations->delete($obligation, $request->deleteExpense());
 
         return back();
     }

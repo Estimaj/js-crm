@@ -1,4 +1,5 @@
 import DialogShell from '@/components/appointments/dialog-shell';
+import DeleteLinkedExpenseDialog from '@/components/delete-linked-expense-dialog';
 import { FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import LinkedExpenseOfferDialog, { type LinkedExpenseOffer, offerFrom } from '@/components/linked-expense-offer-dialog';
@@ -21,6 +22,7 @@ export type EditableObligation = {
 /** The form card in a dialog that adds an Obligation, or edits `obligation` when given. The amount is typed in euros and may stay empty. */
 export default function ObligationDialog({ today, obligation, onClose }: { today: string; obligation?: EditableObligation; onClose: () => void }) {
     const [offering, setOffering] = useState(false);
+    const [asking, setAsking] = useState(false);
     const [offer, setOffer] = useState<LinkedExpenseOffer>(offerFrom({ description: '', amount: '' }));
     const { data, setData, transform, post, put, errors, processing } = useForm({
         type: obligation?.type_value ?? 'iva',
@@ -33,8 +35,11 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
     // Marking an Obligation done from the form offers a paid Expense, which is skipped by default.
     const markingDone = obligation !== undefined && obligation.status !== 'done' && data.status === 'done';
 
-    const save = (accepted: boolean) => {
-        transform((form) => (accepted ? { ...form, expense: offer } : form));
+    // Clearing the amount of an Obligation that has a Linked expense asks whether to delete the Expense too; keep is the default.
+    const clearingAmount = obligation !== undefined && obligation.has_expense && obligation.amount_input !== '' && data.amount.trim() === '';
+
+    const save = (accepted: boolean, deleteExpense = false) => {
+        transform((form) => ({ ...form, ...(accepted ? { expense: offer } : {}), ...(deleteExpense ? { delete_expense: true } : {}) }));
         const options = {
             preserveScroll: true,
             onSuccess: onClose,
@@ -49,7 +54,9 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        if (data.amount.trim() !== '' && !obligation?.has_expense) {
+        if (clearingAmount) {
+            setAsking(true);
+        } else if (data.amount.trim() !== '' && !obligation?.has_expense) {
             setOffer(offerFrom(data));
             setOffering(true);
         } else {
@@ -58,6 +65,26 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
     };
 
     const offerErrors = errors as Record<string, string | undefined>;
+
+    if (asking) {
+        return (
+            <DeleteLinkedExpenseDialog
+                title="Apagar a despesa associada?"
+                description="Limpou o valor desta obrigação, que tem uma despesa associada. Por defeito a despesa fica em Despesas com o último valor, e continua a acompanhar a obrigação. Pode apagá-la também."
+                processing={processing}
+                keepLabel="Manter despesa"
+                deleteLabel="Apagar despesa também"
+                onKeep={() => save(false)}
+                onDelete={() => save(false, true)}
+                onClose={() => setAsking(false)}
+                start={
+                    <Button type="button" variant="ghost" disabled={processing} onClick={() => setAsking(false)}>
+                        Voltar
+                    </Button>
+                }
+            />
+        );
+    }
 
     if (offering) {
         return (

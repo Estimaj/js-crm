@@ -25,8 +25,15 @@ class ObligationRequest extends FormRequest
             'due_date' => ['required', 'date_format:Y-m-d'],
             'amount' => ['nullable', 'string', new MoneyFormat(allowZero: false)],
             'status' => ['required', 'string', Rule::enum(ObligationStatus::class)],
+            'delete_expense' => ['nullable', 'boolean'],
             ...self::linkedExpenseRules(),
         ];
+    }
+
+    /** The user's answer to delete the Linked expense too when the amount is cleared; keep is the default. */
+    public function deleteExpense(): bool
+    {
+        return $this->boolean('delete_expense');
     }
 
     /**
