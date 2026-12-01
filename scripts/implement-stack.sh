@@ -119,9 +119,17 @@ reviewer_model() {
 }
 
 # Prints a reviewer's allowed tools, one per line.
+# A reviewer that changed directory can still post, so the post script is also allowed
+# by its absolute path in the worktree. That entry names the post script only.
 reviewer_allow() {
-    jq -er --arg r "$1" '.reviewers[$r].allow[]' "$REVIEWERS_FILE" \
+    local tools tool root
+    tools=$(jq -er --arg r "$1" '.reviewers[$r].allow[]' "$REVIEWERS_FILE") \
         || die "no allow-list configured for reviewer $1 in $REVIEWERS_FILE"
+    printf '%s\n' "$tools"
+    root=$(cd "$WORKTREE" 2>/dev/null && pwd) || root=$WORKTREE
+    while IFS= read -r tool; do
+        [ "$tool" != 'Bash(scripts/post-review-comment.sh:*)' ] || printf 'Bash(%s/scripts/post-review-comment.sh:*)\n' "$root"
+    done <<<"$tools"
 }
 
 usage() {
@@ -683,8 +691,10 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
             uiux_review_instructions "$mode" "$detail" "$dir/plan.json" "$dir/screenshots" "$dir/uiux-plan.log"
         fi
         echo
-        echo "Write your comment to $body, then post it once with:"
+        echo "Never change directory: run every command from the worktree root. A cd breaks relative paths."
+        echo "Write your comment to $body, then post it once with either of:"
         echo "  scripts/post-review-comment.sh $body"
+        echo "  $(cd "$WORKTREE" && pwd)/scripts/post-review-comment.sh $body"
         echo
         echo "The comment must follow this shape exactly:"
         echo "  Line 1: ## Round $round: $title"
@@ -746,6 +756,7 @@ run_uiux_plan() { # issue pr round parent
         echo
         uiux_plan_instructions "$parent" "$dir/routes.json" "$dir/plan.json"
         echo
+        echo "Never change directory: run every command from the worktree root."
         echo "Do not post a comment: the runner reads plan.json and your final message."
     } >"$prompt"
     while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow uiux)
@@ -836,7 +847,7 @@ dusk_pass() { # round-dir state
 # the demo data is loaded. Prints the browser-check status and returns 1 when the app
 # did not start. The stack is stopped before it returns, so the review runs without it.
 run_browser_passes() { # round-dir
-    local dir=$1 empty demo status
+    local dir=$1 empty demo status out
     rm -rf "$dir/screenshots"
     mkdir -p "$dir/screenshots"
     # stack-down.sh removes the stack's volumes, so this start has an empty database
@@ -845,6 +856,13 @@ run_browser_passes() { # round-dir
     if ! (cd "$WORKTREE" && scripts/stack-up.sh) >"$dir/stack-up.log" 2>&1; then
         stop_stack_for "$dir" || true
         echo "skipped, the app did not start (log: $dir/stack-up.log)"
+        return 1
+    fi
+    # A stack that serves the login page but not its assets would waste the review.
+    if ! out=$(cd "$WORKTREE" && scripts/stack-up.sh verify-login 2>&1); then
+        out=$(printf '%s\n' "$out" | awk 'NF { l = $0 } END { sub(/^error: /, "", l); gsub(/[\t\r]/, " ", l); print l }')
+        stop_stack_for "$dir" || true
+        echo "skipped, preflight failed: ${out:-the login page check failed}"
         return 1
     fi
     if dusk_pass "$dir" empty; then empty=ok; else empty="failed (log: $dir/dusk-empty.log)"; fi
@@ -894,7 +912,10 @@ uiux_review() { # issue pr round parent ci preflight-failure
             mode=app
             detail=$status
         else
-            detail="the app did not start (log: $dir/stack-up.log)"
+            case "$status" in
+                *"preflight failed"*) detail="the preflight checks failed, so the app was not used: ${status#skipped, preflight failed: }" ;;
+                *) detail="the app did not start (log: $dir/stack-up.log)" ;;
+            esac
         fi
         trap - INT TERM
     fi

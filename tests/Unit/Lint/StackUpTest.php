@@ -292,4 +292,51 @@ final class StackUpTest extends TestCase
         $this->assertNotSame(0, $p->getExitCode());
         $this->assertStringContainsString('The login page did not answer', $p->getErrorOutput());
     }
+
+    /** A fake curl that serves the Inertia login page, and answers each asset with $assetCode (JS gets $jsCode). */
+    private function serveLogin(string $page = '<div id="app" data-page="{&quot;component&quot;:&quot;auth\/login&quot;}"></div><link href="http://localhost/build/assets/app.css"><script src="/build/assets/app.js"></script>', string $jsCode = '200'): void
+    {
+        file_put_contents($this->dir.'/page.html', $page);
+        $this->fake('curl', 'case "$*" in *http_code*) case "$*" in *app.js*) printf %s '.$jsCode.' ;; *) printf 200 ;; esac ;; *) cat "$FAKE_DIR/page.html" ;; esac');
+    }
+
+    public function test_verify_login_passes_when_the_form_renders_and_every_asset_answers_200(): void
+    {
+        $this->serveLogin();
+
+        $p = $this->up([], 'verify-login');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringNotContainsString('docker compose', $this->calls());
+    }
+
+    public function test_verify_login_fails_naming_an_asset_that_returns_404(): void
+    {
+        $this->serveLogin(jsCode: '404');
+
+        $p = $this->up([], 'verify-login');
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('http://localhost/build/assets/app.js, which returned 404', $p->getErrorOutput());
+    }
+
+    public function test_verify_login_fails_when_the_login_form_does_not_render(): void
+    {
+        $this->serveLogin('<html>Server Error</html>');
+
+        $p = $this->up([], 'verify-login');
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('did not render the login form', $p->getErrorOutput());
+    }
+
+    public function test_verify_login_fails_when_the_page_references_no_built_assets(): void
+    {
+        $this->serveLogin('<div data-page="{&quot;component&quot;:&quot;auth\/login&quot;}"></div>');
+
+        $p = $this->up([], 'verify-login');
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('references no built assets', $p->getErrorOutput());
+    }
 }

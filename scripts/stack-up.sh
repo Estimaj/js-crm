@@ -21,7 +21,12 @@
 # `docker compose -p <name>`. Only this worktree's .env and its own compose
 # project are touched.
 #
-# Usage: scripts/stack-up.sh [preflight | demo-data]
+# Usage: scripts/stack-up.sh [preflight | demo-data | verify-login]
+#
+# With "verify-login" it checks the stack that is running: the login page must
+# render its form and every built asset it references must answer 200. It stops
+# with a message naming the first asset that does not. The runner calls it once
+# the stack is up and treats a failure like a failed preflight.
 #
 # With "preflight" it runs the checks above and stops, so a caller can learn
 # whether a start would be refused without starting anything.
@@ -213,15 +218,41 @@ load_demo_data() {
         || die "The demo data did not load. See: docker compose -p $STACK_NAME logs"
 }
 
+# Fails unless the login page renders its form and every built asset it
+# references (/build/...) returns 200. A stack whose page loads but whose assets
+# 404 shows a blank page to the browser, which wastes a review.
+verify_login() {
+    local url html assets asset code
+    url=$(env_get APP_URL)
+    [ -n "$url" ] || die "APP_URL is not set in $ENV_FILE."
+    html=$(curl -fsS "$url/login") || die "The login page did not load at $url/login."
+    case "$html" in
+        # Inertia writes the component name JSON-escaped, so the slash is "\/".
+        *data-page=*auth*login*) ;;
+        *) die "The login page at $url/login did not render the login form." ;;
+    esac
+    assets=$(printf '%s\n' "$html" | grep -oE '(src|href)="[^"]*/build/[^"]*"' | sed -E 's/^(src|href)="//; s/"$//' | sort -u || true)
+    [ -n "$assets" ] || die "The login page at $url/login references no built assets."
+    while IFS= read -r asset; do
+        case "$asset" in /*) asset=$url$asset ;; esac
+        code=$(curl -sS -o /dev/null -w '%{http_code}' "$asset") || code=000
+        [ "$code" = 200 ] || die "The login page needs $asset, which returned $code."
+    done <<<"$assets"
+}
+
 main() {
     preflight
     [ "${1:-}" != preflight ] || return 0
     STACK_NAME=$(stack_name)
+    if [ "${1:-}" = verify-login ]; then
+        verify_login
+        return 0
+    fi
     if [ "${1:-}" = demo-data ]; then
         load_demo_data
         return 0
     fi
-    [ -z "${1:-}" ] || die "unknown argument: $1 (usage: stack-up.sh [preflight | demo-data])"
+    [ -z "${1:-}" ] || die "unknown argument: $1 (usage: stack-up.sh [preflight | demo-data | verify-login])"
     choose_ports
     build_frontend
     start_stack "$(env_get APP_PORT)"
