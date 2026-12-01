@@ -118,7 +118,7 @@ load_reviewers() { # root
         || die "reviewer configuration is missing or invalid: $REVIEWERS_FILE"
 }
 
-# Prints the model name for a reviewer (standards, spec, security or uiux).
+# Prints the model name for a reviewer (standards, spec, security or uiux, or uiux-plan for the planning session).
 reviewer_model() {
     jq -er --arg r "$1" '.models[.reviewers[$r].model]' "$REVIEWERS_FILE" \
         || die "no model configured for reviewer $1 in $REVIEWERS_FILE"
@@ -666,9 +666,8 @@ Rules:
 - Include at most five pages that are reached only through shared files, and give the reason for each choice in your final message.
 - Give each page a URL path that exists in the route table. The runner checks each planned page on a fresh database and again with the demo data of database/seeders/DemoSeeder.php, so read that seeder and the ones it calls for the records a page lists. A page that needs a record the seed does not create stays in the plan, and your final message names the record it needs.
 - A changed file you cannot trace to any page is named in your final message as unresolved. Do not guess.
-- A changed dialog, form step, menu or any state that only an interaction reaches gets its own entry with "steps": the actions the browser runs after the visit and before the screenshot. Read the changed components for the button texts, field names and the text that shows the state is open. Each step has exactly one action: {"press": "<button text>"}, {"click": "<CSS selector>"}, {"type": "<field name or CSS selector>", "value": "<text>"}, {"select": "<field name or CSS selector>", "value": "<option value>"} or {"waitForText": "<text>"}. End the steps with a waitForText on the text the state shows, so a step that misses fails instead of screenshotting the wrong thing. The steps run once, at desktop width, and the phone screenshot is the same state after a resize. Prefer steps that open a state without saving it. A step that saves changes the data for the pages after it in the same state, so put such an entry last. The demo state starts again from a fresh database, so nothing the empty state saved carries over.
-- An entry whose steps need records that only the demo data creates (a row to click, for example) gets "states": ["demo"]. Without "states" an entry runs in both the empty and the demo state.
-- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "obligations", "path": "/obligations", "reason": "..."}, {"page": "obligations/offer", "path": "/obligations", "reason": "...", "states": ["demo"], "steps": [{"press": "Adicionar obrigação"}, {"type": "amount", "value": "120,00"}, {"press": "Guardar"}, {"waitForText": "Criar despesa associada?"}]}]}. Each page needs a distinct "page" label.
+- List pages only. A dialog, form step or any state that only an interaction reaches is not planned: the reviewer reaches it later in the running app. The plan has no "steps" and no "states", and a plan that has either is rejected. Every page is screenshotted at desktop and phone width, in the empty state and in the demo state.
+- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "obligations", "path": "/obligations", "reason": "..."}, {"page": "clients/history", "path": "/clients/1", "reason": "..."}]}. Each page needs a distinct "page" label, a "path" and a "reason".
 - Write nothing into the repository: no file under the worktree is created, edited or deleted.
 - Your final message lists the pages planned with their reasons, then the unresolved files and the pages left out. Do not post a comment: the runner reads plan.json.
 EOF
@@ -686,7 +685,7 @@ uiux_review_instructions() { # mode detail plan-file screenshots-dir plan-log
     if [ "$1" = app ]; then
         cat <<EOF
 
-The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. An entry with steps shows the state its steps reached: the steps run once, at desktop width, and the phone image is that same state after a resize. When a step failed, the browser check line names the dusk log, which lists each failed step, and that image shows where the page stopped. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. When a pass failed, the browser check line names the dusk log. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
 EOF
     else
         cat <<EOF
@@ -738,7 +737,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         echo "  Sections headed ### Passed, ### Failed, ### Wrong and ### Right. Passed: checks that passed. Failed: checks that failed. Wrong: what is wrong in the changes. Right: what is right in them. Write \"Nothing.\" under a section with no entries."
         if [ "$key" = uiux ]; then
             echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: unverified <what a person must check> | Verdict: human decision <the question a person must answer>"
-            echo "Use \"unverified\" when the screenshots do not show a changed behaviour, such as a dialog or state the plan's steps did not reach, and name what a person must look at. A pass means every changed visible behaviour was seen."
+            echo "Use \"unverified\" when the screenshots do not show a changed behaviour, such as a dialog or state the page screenshots did not reach, and name what a person must look at. A pass means every changed visible behaviour was seen."
         else
             echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: human decision <the question a person must answer>"
         fi
@@ -796,8 +795,8 @@ run_uiux_plan() { # issue pr round parent
         echo "Never change directory: run every command from the worktree root."
         echo "Do not post a comment: the runner reads plan.json and your final message."
     } >"$prompt"
-    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow uiux)
-    model=$(reviewer_model uiux)
+    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow uiux-plan)
+    model=$(reviewer_model uiux-plan)
     sid=$(new_session)
     record_session "$n" "uiux plan round $round" "$sid" >&2
     (cd "$WORKTREE" \
@@ -882,9 +881,12 @@ dusk_pass() { # round-dir state
 
 # Runs the browser passes of a round: the planned pages on a fresh database, then after
 # the demo data is loaded. Prints the browser-check status and returns 1 when the app
-# did not start. The stack is stopped before it returns, so the review runs without it.
+# did not start. When the demo data loaded the stack is left running in the demo state
+# and the file stack-running in the round's folder says so; the caller stops it after
+# the reviewer. In every other case the stack is stopped before it returns.
 run_browser_passes() { # round-dir
     local dir=$1 empty demo status out
+    rm -f "$dir/stack-running"
     rm -rf "$dir/screenshots"
     mkdir -p "$dir/screenshots"
     # stack-down.sh removes the stack's volumes, so this start has an empty database
@@ -913,7 +915,12 @@ run_browser_passes() { # round-dir
     else
         status="partly ran: empty $empty; demo $demo"
     fi
-    if ! stop_stack_for "$dir"; then
+    if [ "$demo" = ok ] || [[ "$demo" == failed* ]]; then
+        # The demo data is loaded, so the stack stays up in the demo state for the
+        # reviewer. uiux_review stops it when the reviewer ends.
+        touch "$dir/stack-running"
+    elif ! stop_stack_for "$dir"; then
+        # The demo data did not load, so the stack is not in the demo state.
         status="$status (the stack did not stop, see $dir/stack-down.log)"
         echo "warning: could not stop the stack, see $dir/stack-down.log" >&2
     fi
@@ -927,6 +934,8 @@ run_browser_passes() { # round-dir
 uiux_review() { # issue pr round parent ci preflight-failure
     local n=$1 pr=$2 round=$3 parent=$4 ci=$5 pre=$6 dir before mode=none detail status
     dir=$(round_dir "$n" "$round")
+    # A marker from an earlier run of this round must not make this one stop a stack it did not start.
+    rm -f "$dir/stack-running"
     # The planning session may still be writing the plan.
     [ -z "$UIUX_PLAN_PID" ] || wait "$UIUX_PLAN_PID" || true
     UIUX_PLAN_PID=""
@@ -963,10 +972,19 @@ uiux_review() { # issue pr round parent ci preflight-failure
                 *) detail="the app did not start (log: $dir/stack-up.log)" ;;
             esac
         fi
-        trap - INT TERM
     fi
     printf '%s\n' "$status" >"$dir/browser-check"
     run_reviewer "$n" "$pr" "$round" "$parent" UIUX "$mode" "$detail" || true
+    # The stack stays up in the demo state while the reviewer runs and stops when it
+    # ends, whether it passed, failed or hit a cap.
+    if [ -e "$dir/stack-running" ]; then
+        rm -f "$dir/stack-running"
+        if ! stop_stack_for "$dir"; then
+            printf '%s (the stack did not stop, see %s/stack-down.log)\n' "$(cat "$dir/browser-check")" "$dir" >"$dir/browser-check"
+            echo "warning: could not stop the stack, see $dir/stack-down.log" >&2
+        fi
+    fi
+    trap - INT TERM
     if ! restore_branch "$before"; then
         echo "warning: the UI/UX reviewer changed the branch of #$n; the runner restored it" >&2
         printf '%s; the reviewer changed the branch and the runner restored it\n' "$(cat "$dir/browser-check")" >"$dir/browser-check"

@@ -147,14 +147,14 @@ SH);
         return array_values(array_filter(explode("\n", $this->file('events'))));
     }
 
-    public function test_with_green_ci_both_states_run_and_the_stack_stops_before_the_review(): void
+    public function test_with_green_ci_both_states_run_the_stack_is_up_for_the_review_and_stops_after_it(): void
     {
         $p = $this->snippet('uiux_review 5 7 1 main pass ""');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // A stop first clears any stack left by an earlier run, so the first start is empty.
-        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'down stop', 'review'], $this->events());
-        $this->assertSame("down\n", $this->file('stack-at-review'));
+        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'review', 'down stop'], $this->events());
+        $this->assertSame("up\n", $this->file('stack-at-review'));
         $this->assertFileDoesNotExist($this->dir.'/stack-is-up');
         $this->assertSame("ran: empty and demo states\n", $this->round('browser-check'));
         $this->assertFileExists($this->dir.'/state/issue-5/round-1/screenshots/empty-obligations-desktop.png');
@@ -169,7 +169,6 @@ SH);
         $this->assertStringContainsString('Browser check: ran: empty and demo states', $prompt);
         $this->assertStringContainsString($this->dir.'/state/issue-5/round-1/screenshots', $prompt);
         $this->assertStringContainsString('named <state>-<page>-<width>.png', $prompt);
-        $this->assertStringContainsString('the steps run once, at desktop width', $prompt);
         $this->assertStringNotContainsString('php artisan dusk', $prompt);
         $this->assertSame($this->dir.'/state/issue-5/round-1/screenshots', trim($this->file('shots')));
     }
@@ -193,13 +192,24 @@ SH);
         $this->assertFileExists($this->dir.'/state/issue-5/round-1/dusk-demo.log');
     }
 
+    public function test_the_planning_prompt_asks_for_pages_only(): void
+    {
+        $this->snippet('run_uiux_plan 5 7 1 main');
+        $prompt = $this->file('prompt-plan');
+
+        $this->assertStringContainsString('List pages only', $prompt);
+        $this->assertStringContainsString('a plan that has either is rejected', $prompt);
+        $this->assertStringNotContainsString('waitForText', $prompt);
+    }
+
     public function test_the_app_is_stopped_even_when_the_review_fails(): void
     {
         $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_REVIEWER_FAILS' => '1']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        // The stack is stopped before the review starts, so a failing review cannot leave it up.
-        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'down stop', 'review'], $this->events());
+        // The stack is up for the review and stopped after it, so a failing review cannot leave it up.
+        $this->assertSame("up\n", $this->file('stack-at-review'));
+        $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'dusk demo', 'review', 'down stop'], $this->events());
         $this->assertFileDoesNotExist($this->dir.'/stack-is-up');
     }
 
@@ -281,7 +291,7 @@ SH);
             $this->round('browser-check'),
         );
         $events = $this->events();
-        $this->assertSame('review', end($events));
+        $this->assertSame(['review', 'down stop'], array_slice($events, -2));
     }
 
     public function test_a_demo_data_that_does_not_load_skips_the_populated_pass(): void

@@ -43,9 +43,17 @@ final class ReviewersConfigTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_the_four_reviewers_are_configured_with_a_model_each(): void
+    public function test_the_planning_session_has_its_own_entry_on_sonnet_apart_from_the_reviewer(): void
     {
-        $this->assertEqualsCanonicalizing(['standards', 'spec', 'security', 'uiux'], array_keys($this->config['reviewers']));
+        $this->assertSame('planning', $this->config['reviewers']['uiux-plan']['model']);
+        $this->assertSame('sonnet', $this->config['models']['planning']);
+        $this->assertNotSame($this->config['reviewers']['uiux']['model'], $this->config['reviewers']['uiux-plan']['model']);
+        $this->assertSame('sonnet', $this->config['models'][$this->config['reviewers']['uiux']['model']]);
+    }
+
+    public function test_the_reviewers_and_the_planning_session_are_configured_with_a_model_each(): void
+    {
+        $this->assertEqualsCanonicalizing(['standards', 'spec', 'security', 'uiux', 'uiux-plan'], array_keys($this->config['reviewers']));
         foreach ($this->config['reviewers'] as $name => $reviewer) {
             $this->assertArrayHasKey($reviewer['model'], $this->config['models'], $name);
         }

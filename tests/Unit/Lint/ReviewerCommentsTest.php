@@ -379,8 +379,6 @@ SH);
         $this->assertStringContainsString('unresolved', $prompt);
         $this->assertStringContainsString('does not create', $prompt);
         $this->assertStringContainsString('database/seeders/DemoSeeder.php', $prompt);
-        $this->assertStringContainsString('The steps run once, at desktop width', $prompt);
-        $this->assertStringContainsString('starts again from a fresh database', $prompt);
         $this->assertStringContainsString('Write nothing into the repository', $prompt);
         $this->assertStringContainsString('Do not post a comment', $prompt);
         $this->assertStringNotContainsString('php artisan dusk', $prompt);
@@ -433,17 +431,15 @@ SH);
         }
     }
 
-    public function test_the_planning_prompt_explains_steps_and_states_for_a_dialog(): void
+    public function test_the_planning_prompt_asks_for_pages_without_steps_or_states(): void
     {
         $this->fakePhp("echo '[]'\n");
         $this->snippet('run_uiux_plan 5 7 1 main');
         $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux-plan.prompt.md');
 
-        $this->assertStringContainsString('"steps"', $prompt);
-        $this->assertStringContainsString('{"press": "<button text>"}', $prompt);
-        $this->assertStringContainsString('{"waitForText": "<text>"}', $prompt);
-        $this->assertStringContainsString('"states": ["demo"]', $prompt);
-        $this->assertStringContainsString('A step that saves changes the data', $prompt);
+        $this->assertStringContainsString('List pages only', $prompt);
+        $this->assertStringContainsString('has no "steps" and no "states"', $prompt);
+        $this->assertStringNotContainsString('{"press"', $prompt);
     }
 
     public function test_the_other_reviewers_get_no_route_table_or_planning_instructions(): void
