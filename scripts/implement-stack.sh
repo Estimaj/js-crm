@@ -11,7 +11,8 @@
 #   5. Wait for CI. If it is red, or the review has "important" findings, feed
 #      the failing job logs and the findings back into
 #      /mattpocock-skills:implement and go back to step 3. Stop after
-#      --max-rounds attempts.
+#      --max-rounds attempts. CI that is still pending after --ci-timeout (default
+#      10 minutes) fails the ticket.
 #   6. When CI is green and no important findings are left, record the issue
 #      as stacked and take the next one.
 #
@@ -22,7 +23,8 @@
 # or a reviewer asked for a fix; a reviewer that only failed to post gets the same
 # code reviewed again. A retry that was asked for a fix and made no commit fails the
 # ticket, because a new review would see the same code. A ticket that uses all its
-# rounds without passing fails too. Glossary terms the Standards reviewer found
+# rounds without passing fails too, and so does one whose CI is still pending when
+# the --ci-timeout deadline passes. Glossary terms the Standards reviewer found
 # missing, and entries it found stale, go to the parent spec as a follow-up when
 # the ticket stacks.
 # Each failure adds the failed label, comments on the issue with the round and the
@@ -46,6 +48,7 @@
 #   --base <branch>     root of the stack (default: main)
 #   --issues 8,9,10     use these issues in this order instead of the queue
 #   --max-rounds <n>    CI and review attempts per issue (default: 4)
+#   --ci-timeout <sec>  fail a ticket whose CI is still pending after this long (default: 600)
 #   --max-issues <n>    stop after n issues in this run (default: all)
 #   --worktree <path>   worktree to build in (default: ../<repo>-stack)
 #   --repo <owner/name> GitHub repository (default: this checkout's origin)
@@ -66,6 +69,9 @@ WORKTREE=""
 ISSUES_OVERRIDE=""
 MAX_ROUNDS=4
 MAX_ISSUES=0
+# How long a ticket waits for pending CI before it fails, and how often it asks GitHub.
+CI_TIMEOUT=600
+CI_POLL_INTERVAL=30
 DRY_RUN=0
 MODEL=sonnet
 STATE_DIR=""
@@ -143,6 +149,7 @@ parse_args() {
             --issues) ISSUES_OVERRIDE=$2; shift ;;
             --max-rounds) MAX_ROUNDS=$2; shift ;;
             --max-issues) MAX_ISSUES=$2; shift ;;
+            --ci-timeout) CI_TIMEOUT=$2; shift ;;
             --worktree) WORKTREE=$2; shift ;;
             --repo) REPO=$2; shift ;;
             --model) MODEL=$2; shift ;;
@@ -151,6 +158,7 @@ parse_args() {
         esac
         shift
     done
+    [[ "$CI_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || die "--ci-timeout takes a number of seconds above 0, not '$CI_TIMEOUT'"
 }
 
 require_tools() {
@@ -430,9 +438,31 @@ ci_state() { # pr number
     fi
 }
 
-# Waits for the checks of a PR to finish and prints the final state.
-wait_for_ci() { # pr number
-    local pr=$1 state tries=0
+# Seconds since the epoch. The tests replace it to move the clock without waiting.
+clock_now() { date +%s; }
+
+# Prints a number of seconds in words: 600 is "10 minutes", 90 is "90 seconds".
+wait_in_words() { # seconds
+    if [ "$1" -ge 60 ] && [ $(($1 % 60)) -eq 0 ]; then
+        printf '%s minute%s' "$(($1 / 60))" "$([ "$1" -eq 60 ] || echo s)"
+    else
+        printf '%s second%s' "$1" "$([ "$1" -eq 1 ] || echo s)"
+    fi
+}
+
+# Prints the names of the checks of a PR that are still pending, one per line.
+ci_pending_checks() { # pr number
+    gh pr checks "$1" --repo "$REPO" --json name,bucket \
+        --jq '.[] | select(.bucket == "pending") | .name' 2>/dev/null || true
+}
+
+# Waits for the checks of a PR to finish and prints the final state: what ci_state
+# prints, or timeout when the checks are still pending CI_TIMEOUT seconds after they
+# were first seen pending. GitHub can keep reporting a finished job as in progress,
+# and `gh pr checks --watch` then never returns, so this polls ci_state instead. On a
+# timeout the names of the pending checks are written to the file in $2, when given.
+wait_for_ci() { # pr number, [file for the pending checks on a timeout]
+    local pr=$1 pending_file=${2:-} state tries=0 deadline left
     state=$(ci_state "$pr")
     # Runs take a moment to appear after a push, and gh can fail while the network is down.
     while { [ "$state" = none ] || [ "$state" = error ]; } && [ "$tries" -lt 60 ]; do
@@ -440,10 +470,17 @@ wait_for_ci() { # pr number
         tries=$((tries + 1))
         state=$(ci_state "$pr")
     done
+    deadline=$(($(clock_now) + CI_TIMEOUT))
     while [ "$state" = pending ]; do
-        gh pr checks "$pr" --repo "$REPO" --watch --interval 30 >/dev/null 2>&1 || true
+        left=$((deadline - $(clock_now)))
+        if [ "$left" -le 0 ]; then
+            [ -z "$pending_file" ] || ci_pending_checks "$pr" >"$pending_file"
+            echo timeout
+            return
+        fi
+        # The last poll lands on the deadline, so checks that finished in time are not missed.
+        if [ "$left" -lt "$CI_POLL_INTERVAL" ]; then sleep "$left"; else sleep "$CI_POLL_INTERVAL"; fi
         state=$(ci_state "$pr")
-        [ "$state" != pending ] || sleep 30
     done
     echo "$state"
 }
@@ -1016,6 +1053,16 @@ exhausted_reason() { # round max ci important-count reviewers-file
         "$1" "$2" "$3" "$4" "${names:-none}"
 }
 
+# The reason for a ticket whose CI was still pending when the wait ran out. The checks
+# file lists the pending checks, one name per line.
+ci_timeout_reason() { # pr-url pending-checks-file
+    local checks
+    checks=$(awk 'NF { print "- " $0 }' "$2" 2>/dev/null || true)
+    printf 'CI on %s was still pending after %s, so the wait ended. Pending checks:\n\n%s\n\n' \
+        "$1" "$(wait_in_words "$CI_TIMEOUT")" "${checks:-- (the list could not be read)}"
+    printf 'GitHub can keep reporting a finished job as in progress. Re-run the stuck job on the pull request, then run the script again: it resumes this ticket from its branch.\n'
+}
+
 # Labels the pull request and comments on it when the UI/UX check of the passing round
 # was unverified, so a person sees what to check before merging. The label must exist
 # in the repository (see docs/agents/triage-labels.md); without it the script only warns.
@@ -1139,7 +1186,7 @@ stack_issue() { # issue title branch parent
         fi
         review "$n" "$parent" "$attempt"
         imp=$(important_count "$dir/review-$attempt.json")
-        ci=$(wait_for_ci "$pr")
+        ci=$(wait_for_ci "$pr" "$rdir/ci-pending.txt")
         # The UI/UX check runs once CI has finished, on tickets with UI files only.
         [ -z "$ui" ] || uiux_review "$n" "$pr" "$attempt" "$parent" "$ci" "$pre"
         wait_for_reviewers
@@ -1159,6 +1206,11 @@ stack_issue() { # issue title branch parent
             flag_unverified "$n" "$url" "$rdir/reviewers.tsv" "$rdir"
             send_glossary_followup "$n" "$url" "$rdir"
             break
+        fi
+        if [ "$ci" = timeout ]; then
+            ci_timeout_reason "$url" "$rdir/ci-pending.txt" >"$rdir/failed-reason.md"
+            fail_ticket "$n" "$branch" "$url" "$attempt" "$rdir/failed-reason.md"
+            die "#$n failed in round $attempt, so the stack stops here. $(cat "$rdir/failed-reason.md")"
         fi
         rev=$(count_reviewers "$rdir/reviewers.tsv" missing)
         changes=$(count_reviewers "$rdir/reviewers.tsv" changes)

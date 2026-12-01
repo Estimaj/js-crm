@@ -107,6 +107,8 @@ Ports come from what is listening (`lsof`), counting up from 8000 (`APP_PORT`), 
 
 **Retries and follow-ups.** A retry goes back to the implementer only when there is something to fix: red CI, an important code review finding or a reviewer that asked for changes. When a reviewer only failed to post, the next round reviews the same code again without a new attempt. A retry that was asked for a fix and made no commit fails the ticket. The Standards reviewer lists terms the change uses that `GLOSSARY.md` does not define, and entries the change makes incomplete or wrong, in a `### Glossary` section instead of asking for changes, and when the ticket stacks the runner posts that list on the parent spec (or the ticket, when it has none) as a follow-up for the domain-modeling skill.
 
+**Waiting for CI.** The runner asks GitHub for the pull request's checks every 30 seconds and does not use `gh pr checks --watch`, which never returns when GitHub keeps reporting a finished job as in progress (a `Docs staleness` job did this on pull request 285, and the run waited 50 minutes). CI normally takes about 2 minutes. When the checks are still pending 10 minutes after the runner first saw them pending, the ticket fails the way any other failed ticket does: the `failed` label, a `failed` row in the state file, and a comment on the issue that names the pull request, says CI was still pending after 10 minutes and lists the pending checks. The reviewers of that round finish first, and the stack stops there. Re-run the stuck job on the pull request, then run the script again: it resumes the ticket from its branch. `--ci-timeout <seconds>` changes the limit (default 600).
+
 ## Stop a worktree's stack
 
 ```bash

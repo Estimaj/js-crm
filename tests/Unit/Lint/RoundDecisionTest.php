@@ -46,6 +46,7 @@ case "$1 $2" in
   "pr checks")
     case "$*" in
       *"--json bucket,link"*) echo '[]' ;;
+      *"--json name,bucket"*) printf 'Docs staleness\nLint\n' ;;
       *) echo "[{\"bucket\":\"$FAKE_CI\"}]" ;;
     esac ;;
   "issue view") echo "# Issue" ;;
@@ -116,7 +117,9 @@ SH);
         $snippet = "source $script; STATE_DIR={$this->dir}/state; STATE_FILE=\$STATE_DIR/state.tsv; touch \$STATE_FILE; "
             ."WORKTREE={$this->dir}/repo; REPO=o/r; MAX_ROUNDS=$maxRounds; "
             .'REVIEWERS_FILE=$(dirname '.$script.')/reviewers.json; '
-            .'sleep() { :; }; stack_issue 5 "A ticket" feat/issue-5-a-ticket main';
+            // A fake clock that only the sleeps move, so a wait for CI takes no real time.
+            .'FAKE_NOW=0; clock_now() { echo "$FAKE_NOW"; }; sleep() { FAKE_NOW=$((FAKE_NOW + $1)); }; '
+            .'stack_issue 5 "A ticket" feat/issue-5-a-ticket main';
         $p = new Process(['bash', '-c', $snippet], $this->dir.'/repo', [
             'PATH' => $this->dir.':'.getenv('PATH'),
             'FAKE_DIR' => $this->dir,
@@ -351,5 +354,35 @@ SH);
         $this->assertStringContainsString("\tfailed\t", $this->state());
         $this->assertFileExists($this->dir.'/state/issue-5/round-2/start-comment-id');
         $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-3/start-comment-id');
+    }
+
+    public function test_ci_that_stays_pending_fails_the_ticket_and_names_the_pull_request_and_the_pending_checks(): void
+    {
+        $p = $this->runStack('pending', 3);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('issue edit 5 --repo o/r --add-label failed', $this->calls());
+        $comment = (string) file_get_contents($this->dir.'/issue-comment.md');
+        $this->assertStringContainsString('round 1', $comment);
+        $this->assertStringContainsString('CI on https://github.com/o/r/pull/7 was still pending after 10 minutes', $comment);
+        $this->assertStringContainsString("- Docs staleness\n- Lint\n", $comment);
+        $this->assertStringContainsString('still pending after 10 minutes', $p->getErrorOutput());
+        $this->assertStringContainsString("\tfailed\thttps://github.com/o/r/pull/7", $this->state());
+        $this->assertStringNotContainsString("\tstacked\t", $this->state());
+        // The round still finished: its index says CI timed out. No second round started.
+        $this->assertStringContainsString('CI: timeout', (string) file_get_contents($this->dir.'/state/issue-5/round-1/index.md'));
+        $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-2/start-comment-id');
+    }
+
+    public function test_a_ticket_that_failed_on_pending_ci_resumes_from_its_branch_when_the_script_runs_again(): void
+    {
+        $this->assertNotSame(0, $this->runStack('pending', 3)->getExitCode());
+
+        $p = $this->runStack('pass', 3);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getOutput().$p->getErrorOutput());
+        $this->assertStringContainsString("\tstacked\t", $this->state());
+        // The implementer ran once: the second run reviewed the branch it already had.
+        $this->assertSame(1, substr_count((string) file_get_contents($this->dir.'/claude-calls'), ':: /mattpocock-skills:implement'));
     }
 }
