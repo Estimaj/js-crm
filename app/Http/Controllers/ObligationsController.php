@@ -40,6 +40,7 @@ class ObligationsController extends Controller
                 'amount' => $obligation->amount === null ? 'a confirmar' : Format::money($obligation->amount),
                 'amount_input' => $obligation->amount === null ? '' : Format::moneyInput($obligation->amount),
                 'has_expense' => $obligation->expense_id !== null,
+                'expense_status' => $obligation->expense?->status->value,
                 'status' => $obligation->status->value,
                 'status_label' => $obligation->status->label(),
                 'tone' => $this->obligations->tone($obligation)->value,
