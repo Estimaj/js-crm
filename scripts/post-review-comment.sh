@@ -78,7 +78,7 @@ done <<<"${REVIEW_EXTRA_SECTIONS:-}"
 # True when the section has at least one non-blank line before the next heading.
 section_has_text() { # title file
     awk -v title="$1" '
-        $0 ~ "^#{2,4} " { inside = ($0 ~ "^#{2,4} " title "$"); next }
+        /^(##|###|####) / { inside = ($0 == "## " title || $0 == "### " title || $0 == "#### " title); next }
         inside && NF && $0 !~ /^Verdict: / { found = 1 }
         END { exit found ? 0 : 1 }
     ' "$2"
