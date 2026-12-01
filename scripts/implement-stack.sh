@@ -140,6 +140,7 @@ reviewer_allow() {
     root=$(cd "$WORKTREE" 2>/dev/null && pwd) || root=$WORKTREE
     while IFS= read -r tool; do
         [ "$tool" != 'Bash(scripts/post-review-comment.sh:*)' ] || printf 'Bash(%s/scripts/post-review-comment.sh:*)\n' "$root"
+        [ "$tool" != 'Bash(scripts/review-artisan.sh:*)' ] || printf 'Bash(%s/scripts/review-artisan.sh:*)\n' "$root"
     done <<<"$tools"
 }
 
@@ -691,7 +692,14 @@ uiux_review_instructions() { # mode detail plan-file screenshots-dir plan-log
     if [ "$1" = app ]; then
         cat <<EOF
 
-The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. When a pass failed, the browser check line names the dusk log. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. When a pass failed, the browser check line names the dusk log. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+
+You also have a real browser (the browser_* tools), headless and limited to the app's own address, and the app is running in the demo state. Use it to exercise what the change is about. You have no browser test and no command besides the two named below.
+- Log in through the UI with the testing login: email test@example.com, password password. The stack's seeder creates it.
+- Go UI first. Create the records you need through the UI, and exercise the changed behaviour through the UI too: fill the form, open the dialog, press the button, and look at the result, including error messages and the console (browser_console_messages).
+- Use the database shortcut for setup only: records the screens you test need, and states the UI cannot reasonably reach. Run it as: REVIEW_STACK and REVIEW_LOG_DIR are already set, so call scripts/review-artisan.sh review:create <Model> key=value ... (or review:find <Model> field=value, review:reset <empty|demo>). Never use it for the behaviour the change is about.
+- For every behaviour the change adds or alters, save two screenshots into $4 with browser_take_screenshot and an explicit file name inside it: <name>-desktop.png at desktop width (browser_resize to 1280 by 800) and <name>-phone.png at phone width (browser_resize to 390 by 844). Only files that end in -desktop.png or -phone.png are attached to your comment. Look at what you saved with Read. A behaviour you did not reach and capture is "unverified".
+- Do not leave the app's address: other sites are blocked. Write only into $4 and the round's folder.
 EOF
     else
         cat <<EOF
@@ -705,6 +713,36 @@ Besides Passed, Failed, Wrong and Right, your comment has these sections, each a
 - ### Understanding: what you understood the change to be, and what a person needs to confirm that you cannot.
 - ### Pages left out: every page the plan left out (each unresolved file too), and for each one how you checked it anyway, or "not checked".
 EOF
+}
+
+# The Compose project of the worktree's own stack, as stack-up.sh names it.
+worktree_stack_name() {
+    local folder
+    folder=$(basename "$(cd "$WORKTREE" && pwd)" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n_-' '-')
+    echo "js-crm-$folder"
+}
+
+# The scheme, host and port of the worktree's own stack, from APP_URL in its .env.
+worktree_origin() {
+    { sed -n 's/^APP_URL=//p' "$WORKTREE/.env" 2>/dev/null || true; } | tail -n 1 | tr -d '"' \
+        | sed -E 's|^(https?://[^/]+).*|\1|'
+}
+
+# Writes the MCP configuration of the UI/UX review session: the browser server only, headless,
+# isolated (nothing saved to disk), on the pinned Chromium that `playwright install` fetched (no
+# --browser, so never the host's Chrome), limited to the stack's own origin and writing its files
+# to the round's screenshots folder. The origin limit is best-effort, not a security boundary.
+# Without the app there is no browser server, and the session still runs with --strict-mcp-config.
+write_mcp_config() { # mode screenshots-dir config-file
+    local root origin
+    root=$(cd "$WORKTREE" && pwd)
+    origin=$(worktree_origin)
+    if [ "$1" = app ] && [ -n "$origin" ]; then
+        jq -n --arg cli "$root/node_modules/@playwright/mcp/cli.js" --arg origin "$origin" --arg out "$2" \
+            '{mcpServers: {playwright: {command: "node", args: [$cli, "--headless", "--isolated", "--allowed-origins", $origin, "--output-dir", $out]}}}' >"$3"
+    else
+        echo '{"mcpServers":{}}' >"$3"
+    fi
 }
 
 # Runs one reviewer as its own session, with the model and allow-list from reviewers.json.
@@ -755,7 +793,32 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     } >"$prompt"
     [ "$key" != uiux ] || extra=$'Understanding\nPages left out'
     [ "$key" != standards ] || extra='Glossary'
-    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow "$key")
+    local browser=0
+    [ "$key" = uiux ] && [ "$mode" = app ] && [ -n "$(worktree_origin)" ] && browser=1
+    while IFS= read -r tool; do
+        # The browser tools and the wrapper need the running app.
+        case "$tool" in
+            mcp__playwright__* | Bash\(*review-artisan.sh:\*\)) [ "$browser" -eq 1 ] || continue ;;
+        esac
+        allow+=("$tool")
+    done < <(reviewer_allow "$key")
+    # The UI/UX reviewer writes only into the round's folder, so it runs in the default permission
+    # mode: a headless session denies what no allow entry covers.
+    local -a mode_args=(--permission-mode acceptEdits)
+    local -a mcp_args=()
+    local review_stack="" review_log=""
+    if [ "$key" = uiux ]; then
+        mode_args=(--permission-mode default)
+        # Its comment and its screenshots only: the audit log and the runner's state files stay out of reach.
+        allow+=("Write(/$body)" "Edit(/$body)" "Write(/$dir/screenshots/**)")
+        mkdir -p "$dir/screenshots"
+        write_mcp_config "$([ "$browser" -eq 1 ] && echo app || echo none)" "$dir/screenshots" "$dir/uiux-mcp.json"
+        mcp_args=(--strict-mcp-config --mcp-config "$dir/uiux-mcp.json")
+        if [ "$browser" -eq 1 ]; then
+            review_stack=$(worktree_stack_name)
+            review_log=$dir
+        fi
+    fi
     model=$(reviewer_model "$key")
     sid=$(new_session)
     record_session "$n" "$key reviewer round $round" "$sid" >&2
@@ -774,10 +837,10 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     (cd "$WORKTREE" \
         && REVIEW_DRY_RUN_DIR="$dry" REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$post_repo" REVIEW_PR="$post_pr" REVIEW_HEADING="## Round $round: $title" \
             REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" \
-            REVIEW_URL_FILE="$dir/$key-comment-url" \
+            REVIEW_URL_FILE="$dir/$key-comment-url" REVIEW_STACK="$review_stack" REVIEW_LOG_DIR="$review_log" \
             claude -p "$(cat "$prompt")" \
             --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
-            --permission-mode acceptEdits --add-dir "$STATE_DIR" \
+            "${mode_args[@]}" --add-dir "$STATE_DIR" ${mcp_args[@]+"${mcp_args[@]}"} \
             --disallowedTools "${CLAUDE_DENY[@]}" \
             --allowedTools "${allow[@]}") </dev/null >"$log" 2>&1 || true
 }
@@ -970,7 +1033,8 @@ uiux_review() { # issue pr round parent ci preflight-failure
         # An interrupt must not leave the stack running.
         trap 'stop_stack_for "$dir" || true; exit 130' INT TERM
         if status=$(run_browser_passes "$dir"); then
-            mode=app
+            # A stack that was stopped again (the demo data did not load) gives the reviewer no browser.
+            if [ -e "$dir/stack-running" ]; then mode=app; fi
             detail=$status
         else
             case "$status" in

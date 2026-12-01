@@ -51,6 +51,8 @@ case "$2" in
     ;;
   *)
     echo review >> "$FAKE_DIR/events"
+    printf '%s\n' "$@" > "$FAKE_DIR/review-args"
+    env | grep '^REVIEW_' | sort > "$FAKE_DIR/review-env"
     body="${REVIEW_URL_FILE%-url}.md"
     printf '%s\n\n### Passed\nA.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nB.\n\n### Understanding\nU.\n\n### Pages left out\nNothing.\n\nVerdict: pass\n' "$REVIEW_HEADING" > "$body"
     "${FAKE_POST:-$FAKE_ROOT/scripts/post-review-comment.sh}" "$body" >/dev/null
@@ -230,6 +232,111 @@ SH);
         $this->assertDoesNotMatchRegularExpression('/^pr comment .*--repo o\/r/m', $calls);
         $this->assertFileDoesNotExist($this->dir.'/writes');
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput().$p->getOutput());
+    }
+
+    /** @return list<string> the value after every occurrence of the flag in the reviewer's arguments */
+    private function flagValues(string $flag): array
+    {
+        $args = explode("\n", $this->file('review-args'));
+        $values = [];
+        foreach ($args as $i => $arg) {
+            if ($arg === $flag) {
+                $values[] = $args[$i + 1];
+            }
+        }
+
+        return $values;
+    }
+
+    public function test_the_reviewer_runs_on_haiku_with_a_strict_mcp_config_holding_only_the_browser_server(): void
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+
+        $p = $this->dryRun();
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput().$p->getOutput());
+        $this->assertSame(['haiku'], $this->flagValues('--model'));
+        $this->assertContains('--strict-mcp-config', explode("\n", $this->file('review-args')));
+        $config = $this->roundDir().'/uiux-mcp.json';
+        $this->assertSame([$config], $this->flagValues('--mcp-config'));
+        $servers = json_decode((string) file_get_contents($config), true, flags: JSON_THROW_ON_ERROR)['mcpServers'];
+        $this->assertSame(['playwright'], array_keys($servers));
+        $args = $servers['playwright']['args'];
+        $this->assertStringEndsWith('/node_modules/@playwright/mcp/cli.js', $args[0]);
+        $this->assertContains('--headless', $args);
+        $this->assertContains('--isolated', $args);
+        $this->assertNotContains('--browser', $args);
+        $this->assertNotContains('--executable-path', $args);
+        $this->assertSame('http://localhost:8123', $args[array_search('--allowed-origins', $args, true) + 1]);
+        $this->assertSame($this->roundDir().'/screenshots', $args[array_search('--output-dir', $args, true) + 1]);
+    }
+
+    public function test_the_reviewer_is_allowed_the_listed_browser_tools_the_wrapper_the_post_script_and_writes_in_the_round_only(): void
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+
+        $this->dryRun();
+
+        $allowed = array_values(array_filter(array_slice(explode("\n", $this->file('review-args')), array_search('--allowedTools', explode("\n", $this->file('review-args')), true) + 1)));
+        $tools = array_values(array_filter($allowed, fn (string $t) => str_starts_with($t, 'mcp__')));
+        $this->assertEqualsCanonicalizing(array_map(fn (string $t) => 'mcp__playwright__browser_'.$t, [
+            'navigate', 'navigate_back', 'snapshot', 'click', 'type', 'fill_form', 'select_option', 'press_key', 'hover', 'resize',
+            'take_screenshot', 'wait_for', 'console_messages', 'network_requests', 'tabs', 'handle_dialog', 'find', 'close',
+        ]), $tools);
+        $worktree = $this->dir.'/repo';
+        foreach (['post-review-comment.sh', 'review-artisan.sh'] as $script) {
+            $this->assertContains("Bash(scripts/$script:*)", $allowed);
+            $this->assertContains("Bash($worktree/scripts/$script:*)", $allowed);
+        }
+        $round = $this->roundDir();
+        $this->assertContains("Write(/$round/uiux-comment.md)", $allowed);
+        $this->assertContains("Write(/$round/screenshots/**)", $allowed);
+        $this->assertNotContains("Write(/$round/**)", $allowed);
+        $this->assertSame(['default'], $this->flagValues('--permission-mode'));
+        foreach (['browser_evaluate', 'browser_run_code', 'browser_file_upload', 'browser_drop'] as $banned) {
+            $this->assertStringNotContainsString($banned, $this->file('review-args'));
+        }
+    }
+
+    public function test_the_reviewer_gets_the_wrappers_stack_and_log_folder_and_the_prompt_covers_the_browser_rules(): void
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+
+        $this->dryRun();
+
+        $env = $this->file('review-env');
+        $this->assertStringContainsString("REVIEW_STACK=js-crm-repo\n", $env);
+        $this->assertStringContainsString('REVIEW_LOG_DIR='.$this->roundDir()."\n", $env);
+        $prompt = (string) file_get_contents($this->roundDir().'/uiux.prompt.md');
+        foreach (['test@example.com', 'UI first', 'setup only', '-desktop.png', '-phone.png', 'Never change directory'] as $needle) {
+            $this->assertStringContainsStringIgnoringCase($needle, $prompt);
+        }
+    }
+
+    public function test_a_round_without_the_app_gets_no_browser_no_wrapper_and_an_empty_strict_config(): void
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+
+        $this->dryRun('UIUX_DRY_RUN=""; run_reviewer 5 7 1 main UIUX none "no app" || true');
+
+        $args = $this->file('review-args');
+        $this->assertStringNotContainsString('mcp__playwright', $args);
+        $this->assertStringNotContainsString('review-artisan.sh', $args);
+        $this->assertStringContainsString('--strict-mcp-config', $args);
+        $this->assertSame('{"mcpServers":{}}', trim((string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux-mcp.json')));
+        $this->assertStringNotContainsString('REVIEW_STACK=js-crm', $this->file('review-env'));
+    }
+
+    public function test_the_other_reviewers_get_no_browser_and_keep_their_models(): void
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+
+        $this->dryRun('run_reviewer 5 7 1 main Spec || true');
+
+        $args = $this->file('review-args');
+        $this->assertStringNotContainsString('mcp__playwright', $args);
+        $this->assertStringNotContainsString('--strict-mcp-config', $args);
+        $this->assertSame(['sonnet'], $this->flagValues('--model'));
     }
 
     public function test_a_normal_round_does_not_set_the_dry_run_folder(): void

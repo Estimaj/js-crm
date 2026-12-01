@@ -481,7 +481,7 @@ SH);
 
     public function test_the_reviewer_allow_lists_hold_only_the_post_call_for_every_reviewer(): void
     {
-        foreach (['standards', 'spec', 'security', 'uiux'] as $key) {
+        foreach (['standards', 'spec', 'security'] as $key) {
             $p = $this->snippet("reviewer_allow $key");
             $this->assertSame(
                 "Bash(scripts/post-review-comment.sh:*)\nBash({$this->dir}/scripts/post-review-comment.sh:*)\n",
@@ -510,6 +510,11 @@ SH);
     {
         foreach (['standards', 'spec', 'security', 'uiux'] as $key) {
             foreach (explode("\n", trim($this->snippet("reviewer_allow $key")->getOutput())) as $entry) {
+                if ($key === 'uiux' && (str_starts_with($entry, 'mcp__playwright__browser_') || str_contains($entry, 'scripts/review-artisan.sh:'))) {
+                    $this->assertMatchesRegularExpression('#^(mcp__playwright__browser_[a-z_]+|Bash\((/[^ ()*]*/)?scripts/review-artisan\.sh:\*\))$#', $entry);
+
+                    continue;
+                }
                 $this->assertMatchesRegularExpression('#^Bash\((/[^ ()*]*/)?scripts/post-review-comment\.sh:\*\)$#', $entry);
             }
         }
