@@ -459,7 +459,35 @@ SH);
     {
         foreach (['standards', 'spec', 'security', 'uiux'] as $key) {
             $p = $this->snippet("reviewer_allow $key");
-            $this->assertSame("Bash(scripts/post-review-comment.sh:*)\n", $p->getOutput());
+            $this->assertSame(
+                "Bash(scripts/post-review-comment.sh:*)\nBash({$this->dir}/scripts/post-review-comment.sh:*)\n",
+                $p->getOutput(),
+            );
+        }
+    }
+
+    public function test_every_reviewer_prompt_says_never_to_change_directory_and_names_both_post_paths(): void
+    {
+        foreach (['Standards' => 'standards', 'Spec' => 'spec', 'Security' => 'security'] as $name => $key) {
+            $this->snippet("run_reviewer 5 7 1 main $name");
+            $prompt = (string) file_get_contents($this->dir."/state/issue-5/round-1/$key.prompt.md");
+            $this->assertStringContainsString('Never change directory', $prompt, $key);
+            $this->assertStringContainsString('scripts/post-review-comment.sh ', $prompt, $key);
+            $this->assertStringContainsString("{$this->dir}/scripts/post-review-comment.sh ", $prompt, $key);
+        }
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_reviewer 5 7 1 main UIUX none x; run_uiux_plan 5 7 1 main');
+        $round = $this->dir.'/state/issue-5/round-1';
+        $this->assertStringContainsString('Never change directory', (string) file_get_contents($round.'/uiux.prompt.md'));
+        $this->assertStringContainsString('Never change directory', (string) file_get_contents($round.'/uiux-plan.prompt.md'));
+    }
+
+    public function test_the_allow_entry_for_the_absolute_path_names_the_post_script_only(): void
+    {
+        foreach (['standards', 'spec', 'security', 'uiux'] as $key) {
+            foreach (explode("\n", trim($this->snippet("reviewer_allow $key")->getOutput())) as $entry) {
+                $this->assertMatchesRegularExpression('#^Bash\((/[^ ()*]*/)?scripts/post-review-comment\.sh:\*\)$#', $entry);
+            }
         }
     }
 }
