@@ -254,6 +254,17 @@ SH);
         $this->assertStringContainsString('The app is not running', $this->file('prompt-review'));
     }
 
+    public function test_a_selenium_container_that_does_not_answer_skips_the_baseline_passes_as_an_environment_fault(): void
+    {
+        $msg = 'Environment fault: the Selenium container does not answer at http://localhost:4444. Start selenium/standalone-chrome on that port; the browser passes are skipped.';
+        $p = $this->snippet('pre=$(browser_preflight) || true; uiux_review 5 7 1 main pass "$pre"', ['FAKE_PREFLIGHT_ERROR' => $msg]);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        // No stack start and no Dusk pass: only the preflight and the reviewers run.
+        $this->assertSame(['up preflight', 'review', 'review'], $this->events());
+        $this->assertSame("skipped, preflight failed: $msg\n", $this->round('browser-check'));
+    }
+
     public function test_a_failed_preflight_does_not_send_the_implementer_back(): void
     {
         $p = $this->snippet('f=$(mktemp); printf "Standards\tpass\turl\n" > "$f"; retry_needs_fix pass 0 "$f"');

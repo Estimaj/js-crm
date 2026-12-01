@@ -38,6 +38,20 @@ if [ ! -f .env ]; then
     cp .env.example .env
 fi
 
+# The browser passes reach Chrome through Sail's Selenium container (port 4444), never a
+# host ChromeDriver. Add the three Dusk settings when .env lacks them; stack-up.sh moves the
+# port in DUSK_APP_URL when it starts the stack.
+for key in LARAVEL_SAIL DUSK_DRIVER_URL DUSK_APP_URL; do
+    if ! grep -q "^$key=" .env; then
+        case $key in
+            LARAVEL_SAIL) value=1 ;;
+            DUSK_DRIVER_URL) value=http://localhost:4444 ;;
+            *) value=http://host.docker.internal:8000 ;;
+        esac
+        printf '%s=%s\n' "$key" "$value" >>.env
+    fi
+done
+
 if [ ! -f vendor/autoload.php ]; then
     log "Installing PHP dependencies"
     composer install --no-interaction --prefer-dist --no-progress

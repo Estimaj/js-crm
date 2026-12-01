@@ -197,9 +197,34 @@ start_stack() {
     die "The login page did not answer on http://localhost:$port/login"
 }
 
+# Every runner worktree reaches Chrome through Sail's Selenium container, never a host
+# ChromeDriver. Writes the three Dusk settings that say so when .env lacks them, so a
+# fresh worktree and one made before this existed behave the same. Existing values stay.
+ensure_sail_dusk() {
+    local app
+    app=$(env_get APP_PORT)
+    [ -n "$(env_get LARAVEL_SAIL)" ] || env_set LARAVEL_SAIL 1
+    [ -n "$(env_get DUSK_DRIVER_URL)" ] || env_set DUSK_DRIVER_URL http://localhost:4444
+    [ -n "$(env_get DUSK_APP_URL)" ] || env_set DUSK_APP_URL "http://host.docker.internal:${app:-8000}"
+    return 0
+}
+
+# The Selenium container is started by hand. When it does not answer, say so as an
+# environment fault: the browser passes would otherwise fail inside Dusk.
+check_selenium() {
+    local url
+    [ "$(env_get LARAVEL_SAIL)" = 1 ] || return 0
+    url=$(env_get DUSK_DRIVER_URL)
+    [ -n "$url" ] || return 0
+    curl -fsS -o /dev/null --max-time 5 "${url%/}/status" 2>/dev/null \
+        || die "Environment fault: the Selenium container does not answer at $url. Start selenium/standalone-chrome on that port; the browser passes are skipped."
+}
+
 preflight() {
     check_worktree
     check_env
+    ensure_sail_dusk
+    check_selenium
     check_docker
     check_gh
     check_frontend
