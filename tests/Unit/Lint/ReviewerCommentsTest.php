@@ -161,6 +161,34 @@ SH);
         $this->assertSame($original, file_get_contents($this->dir.'/body.md'));
     }
 
+    public function test_a_dry_run_keeps_the_body_and_the_images_in_a_folder_and_calls_no_gh(): void
+    {
+        $shots = $this->screenshots(['clients-index-desktop.png' => 10, 'clients-index-phone.png' => 10, 'sign-in-phone.png' => 10]);
+        $dry = $this->dir.'/dry';
+
+        $p = $this->post($this->body('## Round 1: UI/UX'), ['REVIEW_DRY_RUN_DIR' => $dry, 'REVIEW_SCREENSHOT_DIR' => $shots, 'REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env());
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
+        $this->assertSame($this->body('## Round 1: UI/UX'), file_get_contents($dry.'/comment.md'));
+        $this->assertFileExists($dry.'/attachments/clients-index-desktop.png');
+        $this->assertFileExists($dry.'/attachments/clients-index-phone.png');
+        $this->assertFileDoesNotExist($dry.'/attachments/sign-in-phone.png');
+        $this->assertSame($dry."/comment.md\n", file_get_contents($this->dir.'/url'));
+    }
+
+    public function test_a_dry_run_still_refuses_a_bad_comment_and_a_second_post(): void
+    {
+        $env = ['REVIEW_DRY_RUN_DIR' => $this->dir.'/dry'] + $this->env();
+
+        $bad = $this->post("## Round 1: Standards\n\nnothing\n", $env);
+        $this->assertNotSame(0, $bad->getExitCode());
+        $this->assertFileDoesNotExist($this->dir.'/dry/comment.md');
+
+        $this->assertSame(0, $this->post($this->body(), $env)->getExitCode());
+        $this->assertNotSame(0, $this->post($this->body(), $env)->getExitCode());
+    }
+
     public function test_without_a_screenshot_folder_nothing_is_attached(): void
     {
         $this->post($this->body());
