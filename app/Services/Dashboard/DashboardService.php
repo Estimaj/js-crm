@@ -221,7 +221,7 @@ final class DashboardService
      */
     public function obligations(): Collection
     {
-        $obligations = new ObligationsService;
+        $obligations = app(ObligationsService::class);
 
         return Obligation::query()
             ->where('status', ObligationStatus::Todo->value)

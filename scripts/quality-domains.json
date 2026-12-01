@@ -137,7 +137,8 @@
             "app/Http/Requests/ObligationRequest.php",
             "resources/js/pages/obligations.tsx",
             "resources/js/components/obligation-dialog.tsx",
-            "database/migrations/*_create_obligations_table.php"
+            "database/migrations/*_create_obligations_table.php",
+            "database/migrations/*_add_expense_id_to_obligations_table.php"
         ],
         "tests": [
             "tests/Feature/Obligations/**",
