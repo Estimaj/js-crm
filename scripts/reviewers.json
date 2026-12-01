@@ -1,6 +1,7 @@
 {
     "models": {
         "standard": "sonnet",
+        "planning": "sonnet",
         "strongest": "opus"
     },
     "reviewers": {
@@ -18,6 +19,10 @@
         },
         "uiux": {
             "model": "standard",
+            "allow": ["Bash(scripts/post-review-comment.sh:*)"]
+        },
+        "uiux-plan": {
+            "model": "planning",
             "allow": ["Bash(scripts/post-review-comment.sh:*)"]
         }
     }

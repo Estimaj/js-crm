@@ -9,20 +9,13 @@ use InvalidArgumentException;
  * runner's state folder:
  *
  *   {"pages": [
- *     {"page": "obligations", "path": "/obligations"},
- *     {"page": "obligations/offer", "path": "/obligations", "states": ["demo"], "steps": [
- *       {"press": "Adicionar obrigação"},
- *       {"type": "amount", "value": "120,00"},
- *       {"press": "Guardar"},
- *       {"waitForText": "Criar despesa associada?"}
- *     ]}
+ *     {"page": "obligations", "path": "/obligations", "reason": "changed"},
+ *     {"page": "clients/history", "path": "/clients/1", "reason": "changed"}
  *   ]}
  *
- * "page" labels the images and "path" is the URL path to visit. "steps" are
- * optional actions run after the visit and before the screenshot, so a dialog or
- * any other state that only an interaction reaches can be seen. "states" limits
- * the page to some database states, for steps that need records only the demo
- * data creates.
+ * "page" labels the images and "path" is the URL path to visit. A plan lists
+ * pages only: every page is screenshotted at both widths in both database
+ * states, and a plan with steps or states is refused.
  */
 final class PagePlan
 {
@@ -34,20 +27,7 @@ final class PagePlan
     public const STATES = ['empty', 'demo'];
 
     /**
-     * The step actions and whether each one takes a "value". press clicks a button by
-     * its text or a selector, click clicks a CSS selector, type and select fill a field
-     * by its name or a selector, and waitForText waits until the text is on the page.
-     */
-    public const ACTIONS = [
-        'press' => false,
-        'click' => false,
-        'type' => true,
-        'select' => true,
-        'waitForText' => false,
-    ];
-
-    /**
-     * @param  list<array{page: string, path: string, steps: list<array{action: string, target: string, value: ?string}>, states: list<string>}>  $pages
+     * @param  list<array{page: string, path: string}>  $pages
      */
     private function __construct(private readonly array $pages) {}
 
@@ -81,6 +61,12 @@ final class PagePlan
                 throw new InvalidArgumentException("In the plan at {$file}, page {$n} must be an object.");
             }
 
+            foreach (['steps', 'states'] as $key) {
+                if (array_key_exists($key, $entry)) {
+                    throw new InvalidArgumentException("In the plan at {$file}, page {$n} has \"{$key}\". A plan lists pages only: give each page a \"page\" label, a \"path\" and a \"reason\".");
+                }
+            }
+
             if (! isset($entry['page']) || ! is_string($entry['page']) || trim($entry['page']) === '') {
                 throw new InvalidArgumentException("In the plan at {$file}, page {$n} needs a \"page\" label.");
             }
@@ -103,8 +89,6 @@ final class PagePlan
             $pages[] = [
                 'page' => $entry['page'],
                 'path' => $entry['path'],
-                'steps' => self::steps($entry['steps'] ?? [], "In the plan at {$file}, page {$n}"),
-                'states' => self::states($entry['states'] ?? self::STATES, "In the plan at {$file}, page {$n}"),
             ];
         }
 
@@ -112,23 +96,13 @@ final class PagePlan
     }
 
     /**
-     * Every page with its steps and states.
+     * Every page in the plan.
      *
-     * @return list<array{page: string, path: string, steps: list<array{action: string, target: string, value: ?string}>, states: list<string>}>
+     * @return list<array{page: string, path: string}>
      */
     public function pages(): array
     {
         return $this->pages;
-    }
-
-    /**
-     * The pages a pass in one database state screenshots.
-     *
-     * @return list<array{page: string, path: string, steps: list<array{action: string, target: string, value: ?string}>, states: list<string>}>
-     */
-    public function pagesFor(string $state): array
-    {
-        return array_values(array_filter($this->pages, fn (array $page): bool => in_array($state, $page['states'], true)));
     }
 
     /**
@@ -152,63 +126,5 @@ final class PagePlan
         }
 
         return $state.'-'.self::imageName($page, $width);
-    }
-
-    /**
-     * @return list<array{action: string, target: string, value: ?string}>
-     */
-    private static function steps(mixed $steps, string $where): array
-    {
-        if (! is_array($steps) || ! array_is_list($steps)) {
-            throw new InvalidArgumentException("{$where} needs \"steps\" as a list.");
-        }
-
-        $out = [];
-
-        foreach ($steps as $index => $step) {
-            $s = $index + 1;
-            $actions = is_array($step) ? array_values(array_intersect(array_keys($step), array_keys(self::ACTIONS))) : [];
-
-            if (count($actions) !== 1) {
-                throw new InvalidArgumentException("{$where}, step {$s} needs exactly one action: ".implode(', ', array_keys(self::ACTIONS)).'.');
-            }
-
-            $action = $actions[0];
-            $extra = array_diff(array_keys($step), [$action, 'value']);
-
-            if ($extra !== []) {
-                throw new InvalidArgumentException("{$where}, step {$s} has unknown keys: ".implode(', ', $extra).'.');
-            }
-
-            if (! is_string($step[$action]) || trim($step[$action]) === '') {
-                throw new InvalidArgumentException("{$where}, step {$s} needs a text for \"{$action}\".");
-            }
-
-            if (self::ACTIONS[$action] && (! isset($step['value']) || ! is_string($step['value']))) {
-                throw new InvalidArgumentException("{$where}, step {$s} (\"{$action}\") needs a \"value\".");
-            }
-
-            if (! self::ACTIONS[$action] && array_key_exists('value', $step)) {
-                throw new InvalidArgumentException("{$where}, step {$s} (\"{$action}\") takes no \"value\".");
-            }
-
-            $out[] = ['action' => $action, 'target' => $step[$action], 'value' => self::ACTIONS[$action] ? $step['value'] : null];
-        }
-
-        return $out;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function states(mixed $states, string $where): array
-    {
-        if (! is_array($states) || ! array_is_list($states) || $states === []
-            || array_filter($states, 'is_string') !== $states
-            || array_diff($states, self::STATES) !== [] || count(array_unique($states)) !== count($states)) {
-            throw new InvalidArgumentException("{$where} needs \"states\" as a list of: ".implode(', ', self::STATES).'.');
-        }
-
-        return array_values(array_filter(self::STATES, fn (string $s): bool => in_array($s, $states, true)));
     }
 }
