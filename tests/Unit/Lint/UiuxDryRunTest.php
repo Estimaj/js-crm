@@ -54,7 +54,7 @@ case "$2" in
     printf '%s\n' "$@" > "$FAKE_DIR/review-args"
     env | grep '^REVIEW_' | sort > "$FAKE_DIR/review-env"
     body="${REVIEW_URL_FILE%-url}.md"
-    printf '%s\n\n### Passed\nA.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nB.\n\n### Understanding\nU.\n\n### Pages left out\nNothing.\n\nVerdict: pass\n' "$REVIEW_HEADING" > "$body"
+    printf '%s\n\n### Passed\nA.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nB.\n\n### Understanding\nU.\n\n### Pages left out\nNothing.\n\n### Records created\nNothing.\n\nVerdict: pass\n' "$REVIEW_HEADING" > "$body"
     "${FAKE_POST:-$FAKE_ROOT/scripts/post-review-comment.sh}" "$body" >/dev/null
     ;;
 esac

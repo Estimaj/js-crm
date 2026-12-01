@@ -69,8 +69,9 @@ SH);
     private function body(string $heading = '## Round 1: Standards', string $verdict = 'Verdict: pass'): string
     {
         $glossary = str_ends_with($heading, ': Standards') ? "### Glossary\nNothing.\n\n" : '';
+        $records = str_ends_with($heading, ': UI/UX') ? "### Records created\nNothing.\n\n" : '';
 
-        return "$heading\n\n### Passed\nTests.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nLayout.\n\n$glossary$verdict\n";
+        return "$heading\n\n### Passed\nTests.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nLayout.\n\n$glossary$records$verdict\n";
     }
 
     private function post(string $body, ?array $env = null): Process
@@ -286,10 +287,60 @@ SH);
         $heading = '## Round 1: UI/UX';
 
         $this->assertNotSame(0, $this->post($this->body($heading, 'Verdict: unverified'), $env)->getExitCode());
-        $p = $this->post($this->body($heading, 'Verdict: unverified Does the offer dialog fit at phone width?'), $env);
+        $p = $this->post($this->body($heading, "### What I tried\nUI: opened the dialog. Database: none needed.\n\nVerdict: unverified Does the offer dialog fit at phone width?"), $env);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertStringContainsString('pr comment', $this->calls());
+    }
+
+    public function test_the_uiux_comment_needs_a_records_created_section_and_accepts_nothing(): void
+    {
+        $env = ['REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env();
+        $without = str_replace("### Records created\nNothing.\n\n", '', $this->body('## Round 1: UI/UX'));
+
+        $p = $this->post($without, $env);
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('Records created', $p->getErrorOutput());
+
+        $empty = str_replace("### Records created\nNothing.\n", "### Records created\n", $this->body('## Round 1: UI/UX'));
+        $this->assertNotSame(0, $this->post($empty, $env)->getExitCode());
+
+        $this->assertSame(0, $this->post($this->body('## Round 1: UI/UX'), $env)->getExitCode());
+    }
+
+    public function test_the_uiux_comment_accepts_a_records_created_section_with_entries(): void
+    {
+        $env = ['REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env();
+        $body = str_replace("### Records created\nNothing.", "### Records created\n- Client Ana, UI: created on /clients.\n- Offer, database: `scripts/review-artisan.sh review:create Offer name=X` (the UI could not have produced this)", $this->body('## Round 1: UI/UX'));
+
+        $this->assertSame(0, $this->post($body, $env)->getExitCode());
+    }
+
+    public function test_a_uiux_unverified_verdict_needs_a_what_i_tried_section(): void
+    {
+        $env = ['REVIEW_HEADING' => '## Round 1: UI/UX'] + $this->env();
+        $p = $this->post($this->body('## Round 1: UI/UX', 'Verdict: unverified Check the dialog.'), $env);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $this->assertStringContainsString('What I tried', $p->getErrorOutput());
+        $this->assertFileDoesNotExist($this->dir.'/calls');
+    }
+
+    public function test_the_other_reviewers_need_neither_new_section(): void
+    {
+        $this->assertSame(0, $this->post($this->body('## Round 1: Standards'))->getExitCode());
+    }
+
+    public function test_the_uiux_prompt_explains_records_created_what_i_tried_and_missing_data(): void
+    {
+        $this->fakePhp("echo '[]'\n");
+        $this->snippet('run_reviewer 5 7 1 main UIUX app "ran"');
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/round-1/uiux.prompt.md');
+
+        $this->assertStringContainsString('### Records created', $prompt);
+        $this->assertStringContainsString('the UI could not have produced this', $prompt);
+        $this->assertStringContainsString('### What I tried', $prompt);
+        $this->assertStringContainsString('Missing data is never a reason', $prompt);
     }
 
     public function test_only_the_uiux_reviewer_may_post_an_unverified_verdict(): void

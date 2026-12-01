@@ -712,6 +712,8 @@ EOF
 Besides Passed, Failed, Wrong and Right, your comment has these sections, each as a ### heading:
 - ### Understanding: what you understood the change to be, and what a person needs to confirm that you cannot.
 - ### Pages left out: every page the plan left out (each unresolved file too), and for each one how you checked it anyway, or "not checked".
+- ### Records created: every record you created or edited, one entry each: what it is, whether it came from the UI or the database, the exact command or the UI steps, and a flag "the UI could not have produced this" when a person using the screens could not have made that record or state. Write "Nothing." when you created nothing. The post is refused without this section.
+- ### What I tried: needed only with "Verdict: unverified". Cover your UI attempts and your database attempts, each with what you did and what happened. Missing data is never a reason for "unverified": creating data is your job, through the UI first and then the database shortcut. Use "unverified" only for what you tried and still could not see.
 EOF
 }
 
@@ -781,7 +783,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         echo "  Sections headed ### Passed, ### Failed, ### Wrong and ### Right. Passed: checks that passed. Failed: checks that failed. Wrong: what is wrong in the changes. Right: what is right in them. Write \"Nothing.\" under a section with no entries."
         if [ "$key" = uiux ]; then
             echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: unverified <what a person must check> | Verdict: human decision <the question a person must answer>"
-            echo "Use \"unverified\" when the screenshots do not show a changed behaviour, such as a dialog or state the page screenshots did not reach, and name what a person must look at. A pass means every changed visible behaviour was seen."
+            echo "Use \"unverified\" when the screenshots do not show a changed behaviour, such as a dialog or state the page screenshots did not reach, and name what a person must look at, with a ### What I tried section. Missing data is never a reason: create it yourself. A pass means every changed visible behaviour was seen. Your comment also needs a ### Records created section."
         else
             echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: human decision <the question a person must answer>"
         fi
