@@ -29,12 +29,20 @@
 #                   names it. The file the reviewer wrote is not changed, and nothing
 #                   is committed or added to the pull request body.
 #
+#   REVIEW_DRY_RUN_DIR  optional, set by the runner's UI/UX dry run: a folder. Every
+#                   check above still runs, but nothing reaches GitHub. The comment
+#                   body, with the note about large images if there is one, is written
+#                   to <folder>/comment.md and each image it would have attached is
+#                   copied to <folder>/attachments/. REVIEW_URL_FILE gets the path of
+#                   comment.md, so the reviewer still posts once.
+#
 # The body must have the sections Passed, Failed, Wrong and Right, and its last
 # line must be one of: "Verdict: pass", "Verdict: changes", "Verdict: unverified"
 # followed by what a person must check, or "Verdict: human decision" followed by
 # the question a person must answer. Only the UI/UX reviewer (a heading that ends
 # in ": UI/UX") may post "unverified": the other reviewers read code, which they
-# can always see.
+# can always see. The UI/UX comment also needs a "Records created" section (its text
+# may be "Nothing."), and an "unverified" verdict from it needs a "What I tried" section.
 #
 # The reviewers' allow-list needs a wildcard for the body file's path, which
 # changes every round. These checks are what keep the call to one comment.
@@ -67,15 +75,26 @@ while IFS= read -r section; do
     [ -n "$section" ] || continue
     grep -qxE "#{2,4} $section" "$1" || fail "the comment needs a section headed \"### $section\" (## to #### all count)"
 done <<<"${REVIEW_EXTRA_SECTIONS:-}"
+# True when the section has at least one non-blank line before the next heading.
+section_has_text() { # title file
+    awk -v title="$1" '
+        /^(##|###|####) / { inside = ($0 == "## " title || $0 == "### " title || $0 == "#### " title); next }
+        inside && NF && $0 !~ /^Verdict: / { found = 1 }
+        END { exit found ? 0 : 1 }
+    ' "$2"
+}
+uiux=0
+case "$REVIEW_HEADING" in *": UI/UX") uiux=1 ;; esac
+if [ "$uiux" -eq 1 ]; then
+    section_has_text "Records created" "$1" || fail "the UI/UX comment needs a \"### Records created\" section with an entry for each record you created or edited, or \"Nothing.\""
+fi
 last=$(awk 'NF { line = $0 } END { print line }' "$1")
 case "$last" in
     "Verdict: pass" | "Verdict: changes") ;;
     "Verdict: human decision "?*) ;;
     "Verdict: unverified "?*)
-        case "$REVIEW_HEADING" in
-            *": UI/UX") ;;
-            *) fail "only the UI/UX reviewer may give the verdict unverified; use pass, changes or human decision" ;;
-        esac
+        [ "$uiux" -eq 1 ] || fail "only the UI/UX reviewer may give the verdict unverified; use pass, changes or human decision"
+        section_has_text "What I tried" "$1" || fail "a UI/UX unverified verdict needs a \"### What I tried\" section covering your UI and database attempts"
         ;;
     *) fail "the last line must be \"Verdict: pass\", \"Verdict: changes\", \"Verdict: unverified <what a person must check>\" or \"Verdict: human decision <question>\"" ;;
 esac
@@ -103,6 +122,18 @@ if [ -n "${REVIEW_SCREENSHOT_DIR:-}" ] && [ -d "$REVIEW_SCREENSHOT_DIR" ]; then
             END { for (i = 1; i <= NR; i++) { if (i == last) printf "%s\n", ENVIRON["NOTE"]; print lines[i] } }
         ' "$1" >"$body"
     fi
+fi
+
+if [ -n "${REVIEW_DRY_RUN_DIR:-}" ]; then
+    rm -rf "$REVIEW_DRY_RUN_DIR/attachments"
+    mkdir -p "$REVIEW_DRY_RUN_DIR/attachments"
+    cp "$body" "$REVIEW_DRY_RUN_DIR/comment.md"
+    for image in ${attach[@]+"${attach[@]}"}; do
+        [ "$image" = --attach ] || cp "$image" "$REVIEW_DRY_RUN_DIR/attachments/"
+    done
+    printf '%s\n' "$REVIEW_DRY_RUN_DIR/comment.md" >"$REVIEW_URL_FILE"
+    echo "dry run: the comment is in $REVIEW_DRY_RUN_DIR/comment.md and was not posted"
+    exit 0
 fi
 
 # ${attach[@]+...} keeps an empty array from failing under set -u on old bash.

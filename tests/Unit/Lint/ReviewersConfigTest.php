@@ -43,9 +43,23 @@ final class ReviewersConfigTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_the_four_reviewers_are_configured_with_a_model_each(): void
+    public function test_the_planning_session_has_its_own_entry_on_sonnet_apart_from_the_reviewer(): void
     {
-        $this->assertEqualsCanonicalizing(['standards', 'spec', 'security', 'uiux'], array_keys($this->config['reviewers']));
+        $this->assertSame('planning', $this->config['reviewers']['uiux-plan']['model']);
+        $this->assertSame('sonnet', $this->config['models']['planning']);
+        $this->assertNotSame($this->config['reviewers']['uiux']['model'], $this->config['reviewers']['uiux-plan']['model']);
+        $this->assertSame('haiku', $this->config['models'][$this->config['reviewers']['uiux']['model']]);
+    }
+
+    public function test_the_uiux_session_has_a_spend_cap_and_a_time_limit_in_the_configuration(): void
+    {
+        $this->assertSame(3, $this->config['reviewers']['uiux']['maxBudgetUsd']);
+        $this->assertSame(20, $this->config['reviewers']['uiux']['timeLimitMinutes']);
+    }
+
+    public function test_the_reviewers_and_the_planning_session_are_configured_with_a_model_each(): void
+    {
+        $this->assertEqualsCanonicalizing(['standards', 'spec', 'security', 'uiux', 'uiux-plan'], array_keys($this->config['reviewers']));
         foreach ($this->config['reviewers'] as $name => $reviewer) {
             $this->assertArrayHasKey($reviewer['model'], $this->config['models'], $name);
         }
@@ -54,9 +68,10 @@ final class ReviewersConfigTest extends TestCase
     public function test_security_uses_the_strongest_model_and_the_others_the_standard_one(): void
     {
         $this->assertSame('strongest', $this->config['reviewers']['security']['model']);
-        foreach (['standards', 'spec', 'uiux'] as $name) {
+        foreach (['standards', 'spec'] as $name) {
             $this->assertSame('standard', $this->config['reviewers'][$name]['model'], $name);
         }
+        $this->assertSame('light', $this->config['reviewers']['uiux']['model']);
         $this->assertNotSame($this->config['models']['standard'], $this->config['models']['strongest']);
     }
 
@@ -65,16 +80,30 @@ final class ReviewersConfigTest extends TestCase
         foreach ($this->config['reviewers'] as $name => $reviewer) {
             $this->assertContains(self::POST, $reviewer['allow'], $name);
             foreach ($reviewer['allow'] as $entry) {
-                $this->assertDoesNotMatchRegularExpression('/edit|delete|merge|close|approve|gh |\bapi\b/i', $entry, "$name: $entry");
+                if (str_starts_with($entry, 'Bash(')) {
+                    $this->assertDoesNotMatchRegularExpression('/edit|delete|merge|close|approve|gh |\bapi\b/i', $entry, "$name: $entry");
+                }
             }
         }
     }
 
-    public function test_every_reviewer_is_allowed_only_the_post_call(): void
+    public function test_every_reviewer_but_the_uiux_one_is_allowed_only_the_post_call(): void
     {
         foreach ($this->config['reviewers'] as $name => $reviewer) {
-            $this->assertSame([self::POST], $reviewer['allow'], $name);
+            if ($name !== 'uiux') {
+                $this->assertSame([self::POST], $reviewer['allow'], $name);
+            }
         }
+    }
+
+    public function test_the_uiux_reviewer_is_allowed_the_post_call_the_wrapper_and_the_listed_browser_tools_only(): void
+    {
+        $tools = ['navigate', 'navigate_back', 'snapshot', 'click', 'type', 'fill_form', 'select_option', 'press_key', 'hover', 'resize',
+            'take_screenshot', 'wait_for', 'console_messages', 'network_requests', 'tabs', 'handle_dialog', 'find', 'close'];
+        $expected = [self::POST, 'Bash(scripts/review-artisan.sh:*)', ...array_map(fn (string $t) => 'mcp__playwright__browser_'.$t, $tools)];
+
+        $this->assertEqualsCanonicalizing($expected, $this->config['reviewers']['uiux']['allow']);
+        $this->assertCount(18, $tools);
     }
 
     public function test_the_runner_runs_the_browser_test_with_the_exact_command_and_no_wildcard(): void
