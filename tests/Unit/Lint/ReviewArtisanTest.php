@@ -46,7 +46,7 @@ final class ReviewArtisanTest extends TestCase
         $p = new Process(['bash', realpath(__DIR__.'/../../../scripts/review-artisan.sh'), ...$args], null, $extra + [
             'PATH' => $this->dir.'/bin:'.getenv('PATH'),
             'FAKE_DIR' => $this->dir,
-            'STACK_ROOT' => $this->dir.'/My Tree',
+            'REVIEW_TEST_STACK_ROOT' => $this->dir.'/My Tree',
             'REVIEW_STACK' => 'js-crm-my-tree',
             'REVIEW_LOG_DIR' => $this->dir.'/round',
         ]);
@@ -118,7 +118,7 @@ final class ReviewArtisanTest extends TestCase
 
     public function test_it_refuses_an_option_that_changes_the_environment_or_the_database(): void
     {
-        foreach (['--env=production', '--env', '--database=other'] as $option) {
+        foreach (['--env=production', '--env', '--envx=production', '--database=other', '--database'] as $option) {
             $p = $this->wrap(['review:reset', 'empty', $option]);
 
             $this->assertSame(2, $p->getExitCode(), $option);
@@ -135,6 +135,19 @@ final class ReviewArtisanTest extends TestCase
         $this->assertStringContainsString("'js-crm-other' is not this ticket's own stack", $p->getErrorOutput());
         $this->assertSame('', $this->calls());
         $this->assertStringContainsString("\trefused\treview:find Client\t", $this->log());
+    }
+
+    public function test_it_ignores_a_stack_root_from_the_caller(): void
+    {
+        // A STACK_ROOT from the caller must not move the target off this worktree.
+        $p = $this->wrap(['review:find', 'Client'], [
+            'STACK_ROOT' => $this->dir.'/My Tree',
+            'REVIEW_TEST_STACK_ROOT' => false,
+        ]);
+
+        $this->assertSame(2, $p->getExitCode());
+        $this->assertStringContainsString("'js-crm-my-tree' is not this ticket's own stack", $p->getErrorOutput());
+        $this->assertSame('', $this->calls());
     }
 
     public function test_it_refuses_when_no_target_is_set(): void

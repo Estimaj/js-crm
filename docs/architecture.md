@@ -63,7 +63,7 @@ Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). S
 
 - A business rule goes in a service in the matching area, and its class name ends in `Service` (the check is case-sensitive). Money, stock and payment rules follow [ADR 0002](adr/0002-money-and-quantities-in-thousandths.md), [ADR 0003](adr/0003-stock-as-movement-ledger.md) and [ADR 0004](adr/0004-payments-as-rows.md).
 - Request validation goes in a form request.
-- Row locks and database transactions go in a service, next to the write they guard.
+- Row locks and database transactions go in a service, next to the write they guard. The one exception is `review:create`, which opens a transaction itself so a failed factory leaves nothing written.
 - A pure helper that needs no models or services goes in `app/Support`.
 - A page goes in `resources/js/pages`, and what several pages share goes in `components`, `hooks` or `lib`.
 

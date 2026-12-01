@@ -23,6 +23,14 @@
 
 set -euo pipefail
 
+# The target is always this worktree. A STACK_ROOT from the caller would point the
+# stack name and .env at another folder, so it is dropped; only the lint tests set
+# REVIEW_TEST_STACK_ROOT to place a fixture tree.
+unset STACK_ROOT
+if [ -n "${REVIEW_TEST_STACK_ROOT:-}" ]; then
+    export STACK_ROOT=$REVIEW_TEST_STACK_ROOT
+fi
+
 # stack-up.sh only defines functions when sourced.
 # shellcheck source=stack-up.sh
 . "$(dirname "${BASH_SOURCE[0]}")/stack-up.sh"
@@ -59,7 +67,7 @@ esac
 
 for arg in "$@"; do
     case "$arg" in
-        --env | --env=* | --database | --database=*)
+        --env* | --database*)
             refuse "'$arg' would change the target or the app environment, which the review: commands do not allow." ;;
     esac
 done
