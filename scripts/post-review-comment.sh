@@ -41,7 +41,8 @@
 # followed by what a person must check, or "Verdict: human decision" followed by
 # the question a person must answer. Only the UI/UX reviewer (a heading that ends
 # in ": UI/UX") may post "unverified": the other reviewers read code, which they
-# can always see.
+# can always see. The UI/UX comment also needs a "Records created" section (its text
+# may be "Nothing."), and an "unverified" verdict from it needs a "What I tried" section.
 #
 # The reviewers' allow-list needs a wildcard for the body file's path, which
 # changes every round. These checks are what keep the call to one comment.
@@ -74,15 +75,26 @@ while IFS= read -r section; do
     [ -n "$section" ] || continue
     grep -qxE "#{2,4} $section" "$1" || fail "the comment needs a section headed \"### $section\" (## to #### all count)"
 done <<<"${REVIEW_EXTRA_SECTIONS:-}"
+# True when the section has at least one non-blank line before the next heading.
+section_has_text() { # title file
+    awk -v title="$1" '
+        $0 ~ "^#{2,4} " { inside = ($0 ~ "^#{2,4} " title "$"); next }
+        inside && NF && $0 !~ /^Verdict: / { found = 1 }
+        END { exit found ? 0 : 1 }
+    ' "$2"
+}
+uiux=0
+case "$REVIEW_HEADING" in *": UI/UX") uiux=1 ;; esac
+if [ "$uiux" -eq 1 ]; then
+    section_has_text "Records created" "$1" || fail "the UI/UX comment needs a \"### Records created\" section with an entry for each record you created or edited, or \"Nothing.\""
+fi
 last=$(awk 'NF { line = $0 } END { print line }' "$1")
 case "$last" in
     "Verdict: pass" | "Verdict: changes") ;;
     "Verdict: human decision "?*) ;;
     "Verdict: unverified "?*)
-        case "$REVIEW_HEADING" in
-            *": UI/UX") ;;
-            *) fail "only the UI/UX reviewer may give the verdict unverified; use pass, changes or human decision" ;;
-        esac
+        [ "$uiux" -eq 1 ] || fail "only the UI/UX reviewer may give the verdict unverified; use pass, changes or human decision"
+        section_has_text "What I tried" "$1" || fail "a UI/UX unverified verdict needs a \"### What I tried\" section covering your UI and database attempts"
         ;;
     *) fail "the last line must be \"Verdict: pass\", \"Verdict: changes\", \"Verdict: unverified <what a person must check>\" or \"Verdict: human decision <question>\"" ;;
 esac
