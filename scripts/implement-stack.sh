@@ -760,12 +760,19 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     sid=$(new_session)
     record_session "$n" "$key reviewer round $round" "$sid" >&2
     # Only a UI/UX reviewer that had the app running attaches screenshots.
-    local shots="" dry=""
+    local shots="" dry="" post_repo=$REPO post_pr=$pr
     [ "$key" = uiux ] && [ "$mode" = app ] && shots="$dir/screenshots"
     # A UI/UX dry run keeps the comment and its images in the round's folder and posts nothing.
-    [ -z "$UIUX_DRY_RUN" ] || dry="$dir/dry-run"
+    # The reviewer runs the ticket branch's own post script, and an older one ignores the dry-run folder.
+    # So the real repository and pull request are never handed over: such a script's `gh pr comment`
+    # then fails (pull request 0 does not exist, and "dry-run" is not owner/name).
+    if [ -n "$UIUX_DRY_RUN" ]; then
+        dry="$dir/dry-run"
+        post_repo=dry-run
+        post_pr=0
+    fi
     (cd "$WORKTREE" \
-        && REVIEW_DRY_RUN_DIR="$dry" REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$REPO" REVIEW_PR="$pr" REVIEW_HEADING="## Round $round: $title" \
+        && REVIEW_DRY_RUN_DIR="$dry" REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$post_repo" REVIEW_PR="$post_pr" REVIEW_HEADING="## Round $round: $title" \
             REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" \
             REVIEW_URL_FILE="$dir/$key-comment-url" \
             claude -p "$(cat "$prompt")" \

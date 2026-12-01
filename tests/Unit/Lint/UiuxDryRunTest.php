@@ -34,7 +34,7 @@ echo "$@" >> "$FAKE_DIR/calls"
 case "$1 $2" in
   "issue view") echo "Obligations get a dialog" ;;
   "pr list") [ -z "$FAKE_PR" ] || printf '%s\t%s\n' "$FAKE_PR" main ;;
-  "pr comment") echo https://github.com/o/r/pull/7#issuecomment-1 ;;
+  "pr comment") [ "$3" != 0 ] || exit 1; echo https://github.com/o/r/pull/7#issuecomment-1 ;;
   *) echo "unexpected gh call: $*" >> "$FAKE_DIR/writes" ;;
 esac
 SH);
@@ -53,7 +53,7 @@ case "$2" in
     echo review >> "$FAKE_DIR/events"
     body="${REVIEW_URL_FILE%-url}.md"
     printf '%s\n\n### Passed\nA.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nB.\n\n### Understanding\nU.\n\n### Pages left out\nNothing.\n\nVerdict: pass\n' "$REVIEW_HEADING" > "$body"
-    "$FAKE_ROOT/scripts/post-review-comment.sh" "$body" >/dev/null
+    "${FAKE_POST:-$FAKE_ROOT/scripts/post-review-comment.sh}" "$body" >/dev/null
     ;;
 esac
 SH);
@@ -214,6 +214,22 @@ SH);
 
         $this->assertNotSame(0, $p->getExitCode());
         $this->assertStringContainsString('needs one issue number', $p->getErrorOutput());
+    }
+
+    public function test_a_branch_whose_post_script_ignores_the_dry_run_cannot_post_to_the_real_pull_request(): void
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+        // A post script cut before the dry-run mode: it always runs gh pr comment.
+        $this->script('old-post.sh', "gh pr comment \"\$REVIEW_PR\" --repo \"\$REVIEW_REPO\" --body-file \"\$1\"\n");
+
+        $p = $this->dryRun('uiux_dry_run 5', ['FAKE_POST' => $this->dir.'/old-post.sh']);
+
+        $calls = $this->file('calls');
+        $this->assertStringNotContainsString('pr comment 7', $calls);
+        $this->assertMatchesRegularExpression('/^pr comment 0 --repo dry-run /m', $calls);
+        $this->assertDoesNotMatchRegularExpression('/^pr comment .*--repo o\/r/m', $calls);
+        $this->assertFileDoesNotExist($this->dir.'/writes');
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput().$p->getOutput());
     }
 
     public function test_a_normal_round_does_not_set_the_dry_run_folder(): void
