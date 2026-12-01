@@ -913,7 +913,16 @@ uiux_review() { # issue pr round parent ci preflight-failure
             detail=$status
         else
             case "$status" in
-                *"preflight failed"*) detail="the preflight checks failed, so the app was not used: ${status#skipped, preflight failed: }" ;;
+                *"preflight failed"*)
+                    detail="the preflight checks failed, so the app was not used: ${status#skipped, preflight failed: }"
+                    # The asset check needs the running stack, so the start comment
+                    # first said "waits for CI". State the reason there too.
+                    if [ -s "$dir/start-comment-id" ]; then
+                        sed "s|^- Browser check: .*|- Browser check: $(printf '%s' "$status" | sed 's/[|&\\]/\\&/g')|" "$dir/start-comment.md" >"$dir/start-comment.new" \
+                            && mv "$dir/start-comment.new" "$dir/start-comment.md"
+                        (edit_comment "$n" "$round" "$(cat "$dir/start-comment-id")" "$dir/start-comment.md") || true
+                    fi
+                    ;;
                 *) detail="the app did not start (log: $dir/stack-up.log)" ;;
             esac
         fi

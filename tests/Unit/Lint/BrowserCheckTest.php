@@ -230,9 +230,12 @@ SH);
     public function test_a_stack_whose_assets_return_404_fails_the_preflight_and_the_review_runs_read_only(): void
     {
         $msg = 'The login page needs http://localhost:8123/build/assets/app.js, which returned 404.';
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_VERIFY_ERROR' => $msg]);
+        $p = $this->snippet('post_start_comment 5 7 1 review pending "resources/js/app.tsx" "waits for CI"; uiux_review 5 7 1 main pass ""', ['FAKE_VERIFY_ERROR' => $msg]);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        // The start comment is edited to state the missing asset.
+        $this->assertStringContainsString("- Browser check: skipped, preflight failed: $msg", $this->round('start-comment.md'));
+        $this->assertStringContainsString('comments/4242', $this->file('calls'));
         // The stack is stopped, no browser test runs and the review goes on.
         $this->assertSame(['down stop', 'up ', 'up verify-login', 'down stop', 'review'], $this->events());
         $this->assertSame("down\n", $this->file('stack-at-review'));
