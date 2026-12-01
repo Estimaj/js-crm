@@ -2,10 +2,10 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatRange, parseIso, quickPicks, toIso, todayIso, type DateRange } from '@/lib/date-range';
-import { pt } from 'date-fns/locale';
 import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { type DateRange as CalendarRange } from 'react-day-picker';
+import { pt } from 'react-day-picker/locale';
 
 /**
  * Picks a period: six quick picks, or a custom start and end in the calendar.
