@@ -53,6 +53,10 @@
 #   --worktree <path>   worktree to build in (default: ../<repo>-stack)
 #   --repo <owner/name> GitHub repository (default: this checkout's origin)
 #   --model <name>      Claude model for every session (default: sonnet)
+#   --uiux-dry-run <n>  replay the UI/UX round of ticket #n on its existing branch and
+#                       post nothing: the reviewer's comment and images are written to
+#                       issue-<n>/round-dry-<time>/dry-run/ in the state folder (see
+#                       docs/agents/environments.md). The ticket's state is not changed.
 #
 # Requires git, gh (logged in), jq, perl and the claude CLI, plus the host
 # prerequisites in docs/agents/environments.md. Headless Claude may run only the
@@ -73,6 +77,7 @@ MAX_ISSUES=0
 CI_TIMEOUT=600
 CI_POLL_INTERVAL=30
 DRY_RUN=0
+UIUX_DRY_RUN=""
 MODEL=sonnet
 STATE_DIR=""
 STATE_FILE=""
@@ -118,16 +123,25 @@ load_reviewers() { # root
         || die "reviewer configuration is missing or invalid: $REVIEWERS_FILE"
 }
 
-# Prints the model name for a reviewer (standards, spec, security or uiux).
+# Prints the model name for a reviewer (standards, spec, security or uiux, or uiux-plan for the planning session).
 reviewer_model() {
     jq -er --arg r "$1" '.models[.reviewers[$r].model]' "$REVIEWERS_FILE" \
         || die "no model configured for reviewer $1 in $REVIEWERS_FILE"
 }
 
 # Prints a reviewer's allowed tools, one per line.
+# A reviewer that changed directory can still post, so the post script is also allowed
+# by its absolute path in the worktree. That entry names the post script only.
 reviewer_allow() {
-    jq -er --arg r "$1" '.reviewers[$r].allow[]' "$REVIEWERS_FILE" \
+    local tools tool root
+    tools=$(jq -er --arg r "$1" '.reviewers[$r].allow[]' "$REVIEWERS_FILE") \
         || die "no allow-list configured for reviewer $1 in $REVIEWERS_FILE"
+    printf '%s\n' "$tools"
+    root=$(cd "$WORKTREE" 2>/dev/null && pwd) || root=$WORKTREE
+    while IFS= read -r tool; do
+        [ "$tool" != 'Bash(scripts/post-review-comment.sh:*)' ] || printf 'Bash(%s/scripts/post-review-comment.sh:*)\n' "$root"
+        [ "$tool" != 'Bash(scripts/review-artisan.sh:*)' ] || printf 'Bash(%s/scripts/review-artisan.sh:*)\n' "$root"
+    done <<<"$tools"
 }
 
 usage() {
@@ -153,6 +167,7 @@ parse_args() {
             --worktree) WORKTREE=$2; shift ;;
             --repo) REPO=$2; shift ;;
             --model) MODEL=$2; shift ;;
+            --uiux-dry-run) UIUX_DRY_RUN=${2:-}; [ $# -ge 2 ] || die "--uiux-dry-run needs one issue number"; shift ;;
             -h|--help) usage; exit 0 ;;
             *) die "unknown argument: $1 (see --help)" ;;
         esac
@@ -658,9 +673,8 @@ Rules:
 - Include at most five pages that are reached only through shared files, and give the reason for each choice in your final message.
 - Give each page a URL path that exists in the route table. The runner checks each planned page on a fresh database and again with the demo data of database/seeders/DemoSeeder.php, so read that seeder and the ones it calls for the records a page lists. A page that needs a record the seed does not create stays in the plan, and your final message names the record it needs.
 - A changed file you cannot trace to any page is named in your final message as unresolved. Do not guess.
-- A changed dialog, form step, menu or any state that only an interaction reaches gets its own entry with "steps": the actions the browser runs after the visit and before the screenshot. Read the changed components for the button texts, field names and the text that shows the state is open. Each step has exactly one action: {"press": "<button text>"}, {"click": "<CSS selector>"}, {"type": "<field name or CSS selector>", "value": "<text>"}, {"select": "<field name or CSS selector>", "value": "<option value>"} or {"waitForText": "<text>"}. End the steps with a waitForText on the text the state shows, so a step that misses fails instead of screenshotting the wrong thing. The steps run once, at desktop width, and the phone screenshot is the same state after a resize. Prefer steps that open a state without saving it. A step that saves changes the data for the pages after it in the same state, so put such an entry last. The demo state starts again from a fresh database, so nothing the empty state saved carries over.
-- An entry whose steps need records that only the demo data creates (a row to click, for example) gets "states": ["demo"]. Without "states" an entry runs in both the empty and the demo state.
-- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "obligations", "path": "/obligations", "reason": "..."}, {"page": "obligations/offer", "path": "/obligations", "reason": "...", "states": ["demo"], "steps": [{"press": "Adicionar obrigação"}, {"type": "amount", "value": "120,00"}, {"press": "Guardar"}, {"waitForText": "Criar despesa associada?"}]}]}. Each page needs a distinct "page" label.
+- List pages only. A dialog, form step or any state that only an interaction reaches is not planned: the reviewer reaches it later in the running app. The plan has no "steps" and no "states", and a plan that has either is rejected. Every page is screenshotted at desktop and phone width, in the empty state and in the demo state.
+- Write the plan as JSON to $3 and nowhere else, in this shape: {"pages": [{"page": "obligations", "path": "/obligations", "reason": "..."}, {"page": "clients/history", "path": "/clients/1", "reason": "..."}]}. Each page needs a distinct "page" label, a "path" and a "reason".
 - Write nothing into the repository: no file under the worktree is created, edited or deleted.
 - Your final message lists the pages planned with their reasons, then the unresolved files and the pages left out. Do not post a comment: the runner reads plan.json.
 EOF
@@ -678,7 +692,14 @@ uiux_review_instructions() { # mode detail plan-file screenshots-dir plan-log
     if [ "$1" = app ]; then
         cat <<EOF
 
-The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. An entry with steps shows the state its steps reached: the steps run once, at desktop width, and the phone image is that same state after a resize. When a step failed, the browser check line names the dusk log, which lists each failed step, and that image shows where the page stopped. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. Do not run a browser test or any other command: the post call is the only one you have. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+The runner has already run the browser test on those pages in two database states: empty (a fresh database with the testing login only) and demo (after the demo data). Browser check: $2. The screenshots are in $4, one per page, state and width, named <state>-<page>-<width>.png, for example empty-obligations-desktop.png. Look at every image of both states with Read. When a pass failed, the browser check line names the dusk log. A state that did not run is named in the browser check line, so say in your comment what you could and could not see. The runner attaches them to your comment when you post it, so do not link or embed them yourself.
+
+You also have a real browser (the browser_* tools), headless and limited to the app's own address, and the app is running in the demo state. Use it to exercise what the change is about. You have no browser test and no command besides the two named below.
+- Log in through the UI with the testing login: email test@example.com, password password. The stack's seeder creates it.
+- Go UI first. Create the records you need through the UI, and exercise the changed behaviour through the UI too: fill the form, open the dialog, press the button, and look at the result, including error messages and the console (browser_console_messages).
+- Use the database shortcut for setup only: records the screens you test need, and states the UI cannot reasonably reach. Run it as: REVIEW_STACK and REVIEW_LOG_DIR are already set, so call scripts/review-artisan.sh review:create <Model> key=value ... (or review:find <Model> field=value, review:reset <empty|demo>). Never use it for the behaviour the change is about.
+- For every behaviour the change adds or alters, save two screenshots into $4 with browser_take_screenshot and an explicit file name inside it: <name>-desktop.png at desktop width (browser_resize to 1280 by 800) and <name>-phone.png at phone width (browser_resize to 390 by 844). Only files that end in -desktop.png or -phone.png are attached to your comment. Look at what you saved with Read. A behaviour you did not reach and capture is "unverified".
+- Do not leave the app's address: other sites are blocked. Write only into $4 and the round's folder.
 EOF
     else
         cat <<EOF
@@ -692,6 +713,36 @@ Besides Passed, Failed, Wrong and Right, your comment has these sections, each a
 - ### Understanding: what you understood the change to be, and what a person needs to confirm that you cannot.
 - ### Pages left out: every page the plan left out (each unresolved file too), and for each one how you checked it anyway, or "not checked".
 EOF
+}
+
+# The Compose project of the worktree's own stack, as stack-up.sh names it.
+worktree_stack_name() {
+    local folder
+    folder=$(basename "$(cd "$WORKTREE" && pwd)" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n_-' '-')
+    echo "js-crm-$folder"
+}
+
+# The scheme, host and port of the worktree's own stack, from APP_URL in its .env.
+worktree_origin() {
+    { sed -n 's/^APP_URL=//p' "$WORKTREE/.env" 2>/dev/null || true; } | tail -n 1 | tr -d '"' \
+        | sed -E 's|^(https?://[^/]+).*|\1|'
+}
+
+# Writes the MCP configuration of the UI/UX review session: the browser server only, headless,
+# isolated (nothing saved to disk), on the pinned Chromium that `playwright install` fetched (no
+# --browser, so never the host's Chrome), limited to the stack's own origin and writing its files
+# to the round's screenshots folder. The origin limit is best-effort, not a security boundary.
+# Without the app there is no browser server, and the session still runs with --strict-mcp-config.
+write_mcp_config() { # mode screenshots-dir config-file
+    local root origin
+    root=$(cd "$WORKTREE" && pwd)
+    origin=$(worktree_origin)
+    if [ "$1" = app ] && [ -n "$origin" ]; then
+        jq -n --arg cli "$root/node_modules/@playwright/mcp/cli.js" --arg origin "$origin" --arg out "$2" \
+            '{mcpServers: {playwright: {command: "node", args: [$cli, "--headless", "--isolated", "--allowed-origins", $origin, "--output-dir", $out]}}}' >"$3"
+    else
+        echo '{"mcpServers":{}}' >"$3"
+    fi
 }
 
 # Runs one reviewer as its own session, with the model and allow-list from reviewers.json.
@@ -720,15 +771,17 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
             uiux_review_instructions "$mode" "$detail" "$dir/plan.json" "$dir/screenshots" "$dir/uiux-plan.log"
         fi
         echo
-        echo "Write your comment to $body, then post it once with:"
+        echo "Never change directory: run every command from the worktree root. A cd breaks relative paths."
+        echo "Write your comment to $body, then post it once with either of:"
         echo "  scripts/post-review-comment.sh $body"
+        echo "  $(cd "$WORKTREE" && pwd)/scripts/post-review-comment.sh $body"
         echo
         echo "The comment must follow this shape exactly:"
         echo "  Line 1: ## Round $round: $title"
         echo "  Sections headed ### Passed, ### Failed, ### Wrong and ### Right. Passed: checks that passed. Failed: checks that failed. Wrong: what is wrong in the changes. Right: what is right in them. Write \"Nothing.\" under a section with no entries."
         if [ "$key" = uiux ]; then
             echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: unverified <what a person must check> | Verdict: human decision <the question a person must answer>"
-            echo "Use \"unverified\" when the screenshots do not show a changed behaviour, such as a dialog or state the plan's steps did not reach, and name what a person must look at. A pass means every changed visible behaviour was seen."
+            echo "Use \"unverified\" when the screenshots do not show a changed behaviour, such as a dialog or state the page screenshots did not reach, and name what a person must look at. A pass means every changed visible behaviour was seen."
         else
             echo "  Last line, one of: Verdict: pass | Verdict: changes | Verdict: human decision <the question a person must answer>"
         fi
@@ -740,20 +793,54 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     } >"$prompt"
     [ "$key" != uiux ] || extra=$'Understanding\nPages left out'
     [ "$key" != standards ] || extra='Glossary'
-    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow "$key")
+    local browser=0
+    [ "$key" = uiux ] && [ "$mode" = app ] && [ -n "$(worktree_origin)" ] && browser=1
+    while IFS= read -r tool; do
+        # The browser tools and the wrapper need the running app.
+        case "$tool" in
+            mcp__playwright__* | Bash\(*review-artisan.sh:\*\)) [ "$browser" -eq 1 ] || continue ;;
+        esac
+        allow+=("$tool")
+    done < <(reviewer_allow "$key")
+    # The UI/UX reviewer writes only into the round's folder, so it runs in the default permission
+    # mode: a headless session denies what no allow entry covers.
+    local -a mode_args=(--permission-mode acceptEdits)
+    local -a mcp_args=()
+    local review_stack="" review_log=""
+    if [ "$key" = uiux ]; then
+        mode_args=(--permission-mode default)
+        # Its comment and its screenshots only: the audit log and the runner's state files stay out of reach.
+        allow+=("Write(/$body)" "Edit(/$body)" "Write(/$dir/screenshots/**)")
+        mkdir -p "$dir/screenshots"
+        write_mcp_config "$([ "$browser" -eq 1 ] && echo app || echo none)" "$dir/screenshots" "$dir/uiux-mcp.json"
+        mcp_args=(--strict-mcp-config --mcp-config "$dir/uiux-mcp.json")
+        if [ "$browser" -eq 1 ]; then
+            review_stack=$(worktree_stack_name)
+            review_log=$dir
+        fi
+    fi
     model=$(reviewer_model "$key")
     sid=$(new_session)
     record_session "$n" "$key reviewer round $round" "$sid" >&2
     # Only a UI/UX reviewer that had the app running attaches screenshots.
-    local shots=""
+    local shots="" dry="" post_repo=$REPO post_pr=$pr
     [ "$key" = uiux ] && [ "$mode" = app ] && shots="$dir/screenshots"
+    # A UI/UX dry run keeps the comment and its images in the round's folder and posts nothing.
+    # The reviewer runs the ticket branch's own post script, and an older one ignores the dry-run folder.
+    # So the real repository and pull request are never handed over: such a script's `gh pr comment`
+    # then fails (pull request 0 does not exist, and "dry-run" is not owner/name).
+    if [ -n "$UIUX_DRY_RUN" ]; then
+        dry="$dir/dry-run"
+        post_repo=dry-run
+        post_pr=0
+    fi
     (cd "$WORKTREE" \
-        && REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$REPO" REVIEW_PR="$pr" REVIEW_HEADING="## Round $round: $title" \
+        && REVIEW_DRY_RUN_DIR="$dry" REVIEW_SCREENSHOT_DIR="$shots" REVIEW_REPO="$post_repo" REVIEW_PR="$post_pr" REVIEW_HEADING="## Round $round: $title" \
             REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" \
-            REVIEW_URL_FILE="$dir/$key-comment-url" \
+            REVIEW_URL_FILE="$dir/$key-comment-url" REVIEW_STACK="$review_stack" REVIEW_LOG_DIR="$review_log" \
             claude -p "$(cat "$prompt")" \
             --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
-            --permission-mode acceptEdits --add-dir "$STATE_DIR" \
+            "${mode_args[@]}" --add-dir "$STATE_DIR" ${mcp_args[@]+"${mcp_args[@]}"} \
             --disallowedTools "${CLAUDE_DENY[@]}" \
             --allowedTools "${allow[@]}") </dev/null >"$log" 2>&1 || true
 }
@@ -783,10 +870,11 @@ run_uiux_plan() { # issue pr round parent
         echo
         uiux_plan_instructions "$parent" "$dir/routes.json" "$dir/plan.json"
         echo
+        echo "Never change directory: run every command from the worktree root."
         echo "Do not post a comment: the runner reads plan.json and your final message."
     } >"$prompt"
-    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow uiux)
-    model=$(reviewer_model uiux)
+    while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow uiux-plan)
+    model=$(reviewer_model uiux-plan)
     sid=$(new_session)
     record_session "$n" "uiux plan round $round" "$sid" >&2
     (cd "$WORKTREE" \
@@ -871,9 +959,12 @@ dusk_pass() { # round-dir state
 
 # Runs the browser passes of a round: the planned pages on a fresh database, then after
 # the demo data is loaded. Prints the browser-check status and returns 1 when the app
-# did not start. The stack is stopped before it returns, so the review runs without it.
+# did not start. When the demo data loaded the stack is left running in the demo state
+# and the file stack-running in the round's folder says so; the caller stops it after
+# the reviewer. In every other case the stack is stopped before it returns.
 run_browser_passes() { # round-dir
-    local dir=$1 empty demo status
+    local dir=$1 empty demo status out
+    rm -f "$dir/stack-running"
     rm -rf "$dir/screenshots"
     mkdir -p "$dir/screenshots"
     # stack-down.sh removes the stack's volumes, so this start has an empty database
@@ -882,6 +973,13 @@ run_browser_passes() { # round-dir
     if ! (cd "$WORKTREE" && scripts/stack-up.sh) >"$dir/stack-up.log" 2>&1; then
         stop_stack_for "$dir" || true
         echo "skipped, the app did not start (log: $dir/stack-up.log)"
+        return 1
+    fi
+    # A stack that serves the login page but not its assets would waste the review.
+    if ! out=$(cd "$WORKTREE" && scripts/stack-up.sh verify-login 2>&1); then
+        out=$(printf '%s\n' "$out" | awk 'NF { l = $0 } END { sub(/^error: /, "", l); gsub(/[\t\r]/, " ", l); print l }')
+        stop_stack_for "$dir" || true
+        echo "skipped, preflight failed: ${out:-the login page check failed}"
         return 1
     fi
     if dusk_pass "$dir" empty; then empty=ok; else empty="failed (log: $dir/dusk-empty.log)"; fi
@@ -895,7 +993,12 @@ run_browser_passes() { # round-dir
     else
         status="partly ran: empty $empty; demo $demo"
     fi
-    if ! stop_stack_for "$dir"; then
+    if [ "$demo" = ok ] || [[ "$demo" == failed* ]]; then
+        # The demo data is loaded, so the stack stays up in the demo state for the
+        # reviewer. uiux_review stops it when the reviewer ends.
+        touch "$dir/stack-running"
+    elif ! stop_stack_for "$dir"; then
+        # The demo data did not load, so the stack is not in the demo state.
         status="$status (the stack did not stop, see $dir/stack-down.log)"
         echo "warning: could not stop the stack, see $dir/stack-down.log" >&2
     fi
@@ -909,6 +1012,8 @@ run_browser_passes() { # round-dir
 uiux_review() { # issue pr round parent ci preflight-failure
     local n=$1 pr=$2 round=$3 parent=$4 ci=$5 pre=$6 dir before mode=none detail status
     dir=$(round_dir "$n" "$round")
+    # A marker from an earlier run of this round must not make this one stop a stack it did not start.
+    rm -f "$dir/stack-running"
     # The planning session may still be writing the plan.
     [ -z "$UIUX_PLAN_PID" ] || wait "$UIUX_PLAN_PID" || true
     UIUX_PLAN_PID=""
@@ -928,18 +1033,87 @@ uiux_review() { # issue pr round parent ci preflight-failure
         # An interrupt must not leave the stack running.
         trap 'stop_stack_for "$dir" || true; exit 130' INT TERM
         if status=$(run_browser_passes "$dir"); then
-            mode=app
+            # A stack that was stopped again (the demo data did not load) gives the reviewer no browser.
+            if [ -e "$dir/stack-running" ]; then mode=app; fi
             detail=$status
         else
-            detail="the app did not start (log: $dir/stack-up.log)"
+            case "$status" in
+                *"preflight failed"*)
+                    detail="the preflight checks failed, so the app was not used: ${status#skipped, preflight failed: }"
+                    # The asset check needs the running stack, so the start comment
+                    # first said "waits for CI". State the reason there too.
+                    if [ -s "$dir/start-comment-id" ]; then
+                        sed "s|^- Browser check: .*|- Browser check: $(printf '%s' "$status" | sed 's/[|&\\]/\\&/g')|" "$dir/start-comment.md" >"$dir/start-comment.new" \
+                            && mv "$dir/start-comment.new" "$dir/start-comment.md"
+                        (edit_comment "$n" "$round" "$(cat "$dir/start-comment-id")" "$dir/start-comment.md") || true
+                    fi
+                    ;;
+                *) detail="the app did not start (log: $dir/stack-up.log)" ;;
+            esac
         fi
-        trap - INT TERM
     fi
     printf '%s\n' "$status" >"$dir/browser-check"
     run_reviewer "$n" "$pr" "$round" "$parent" UIUX "$mode" "$detail" || true
+    # The stack stays up in the demo state while the reviewer runs and stops when it
+    # ends, whether it passed, failed or hit a cap.
+    if [ -e "$dir/stack-running" ]; then
+        rm -f "$dir/stack-running"
+        if ! stop_stack_for "$dir"; then
+            printf '%s (the stack did not stop, see %s/stack-down.log)\n' "$(cat "$dir/browser-check")" "$dir" >"$dir/browser-check"
+            echo "warning: could not stop the stack, see $dir/stack-down.log" >&2
+        fi
+    fi
+    trap - INT TERM
     if ! restore_branch "$before"; then
         echo "warning: the UI/UX reviewer changed the branch of #$n; the runner restored it" >&2
         printf '%s; the reviewer changed the branch and the runner restored it\n' "$(cat "$dir/browser-check")" >"$dir/browser-check"
+    fi
+}
+
+# ---------------------------------------------------------------- UI/UX dry run
+
+# Replays the UI/UX round of one ticket on its existing branch, pull request or not,
+# and posts nothing: the post script writes the comment and the images it would have
+# attached to the round's dry-run folder. No state row, label, comment or pull request
+# change is made, and gh is only asked to read. CI is taken as green, since the
+# replay is about what the reviewer sees. The round is named dry-<time>, so a normal
+# round's folder is never reused.
+uiux_dry_run() { # issue
+    local n=$1 title branch parent pr round dir ui pre="" out
+    title=$(gh issue view "$n" --repo "$REPO" --json title --jq .title) || die "could not read issue #$n"
+    branch=$(branch_name "$n" "$title")
+    if git -C "$WORKTREE" show-ref --verify --quiet "refs/heads/$branch"; then
+        git -C "$WORKTREE" checkout --quiet "$branch"
+    elif git -C "$WORKTREE" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        git -C "$WORKTREE" checkout --quiet -b "$branch" "origin/$branch"
+    else
+        die "branch $branch of #$n does not exist, locally or on origin"
+    fi
+    [ -z "$(git -C "$WORKTREE" status --porcelain)" ] || die "the worktree $WORKTREE has uncommitted changes"
+    # The pull request, when there is one, gives the parent branch and the number.
+    out=$(gh pr list --repo "$REPO" --head "$branch" --state all --json number,baseRefName \
+        --jq '.[0] | select(. != null) | [.number, .baseRefName] | @tsv') || out=""
+    IFS=$'\t' read -r pr parent <<<"$out"
+    parent=${parent:-$BASE_BRANCH}
+    pr=${pr:-0}
+    git -C "$WORKTREE" rev-parse --verify --quiet "origin/$parent" >/dev/null \
+        || die "the parent branch origin/$parent does not exist"
+    round="dry-$(date +%Y%m%d-%H%M%S)"
+    dir=$(round_dir "$n" "$round")
+    log "UI/UX dry run for #$n on $branch (parent $parent, pull request ${pr#0}): nothing is posted"
+    ui=$(ui_files "$parent")
+    if [ -z "$ui" ]; then
+        echo "#$n changes no file under resources/, routes/ or app/Http/Controllers/, so it has no UI/UX round"
+        return 0
+    fi
+    pre=$(browser_preflight) || pre=${pre:-the preflight checks failed}
+    # The plan runs first and alone, as nothing else needs the worktree meanwhile.
+    run_uiux_plan "$n" "$pr" "$round" "$parent"
+    uiux_review "$n" "$pr" "$round" "$parent" pass "$pre"
+    if [ -s "$dir/dry-run/comment.md" ]; then
+        echo "The comment is $dir/dry-run/comment.md; its images are in $dir/dry-run/attachments/"
+    else
+        echo "The reviewer wrote no comment (see $dir/uiux.log)"
     fi
 }
 
@@ -1282,6 +1456,13 @@ main() {
     WORKTREE=${WORKTREE:-"$(cd "$root/.." && pwd)/$(basename "$root")-stack"}
 
     git fetch --quiet --prune origin
+
+    if [ -n "$UIUX_DRY_RUN" ]; then
+        case "$UIUX_DRY_RUN" in '' | *[!0-9]*) die "--uiux-dry-run needs one issue number" ;; esac
+        ensure_worktree
+        uiux_dry_run "$UIUX_DRY_RUN"
+        exit 0
+    fi
 
     queue=$(build_queue)
     tip=$(tip_branch)

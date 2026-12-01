@@ -69,6 +69,13 @@ if [ ! -f public/build/manifest.json ]; then
     npm run build
 fi
 
+# The UI/UX reviewer drives a browser through @playwright/mcp, pinned in package.json, on the
+# Chromium that matches it (about 590 MB with the headless shell, kept in Playwright's cache).
+# The install is a no-op once that exact build is there. To refresh, see docs/agents/environments.md.
+log "Installing the reviewer's Chromium"
+playwright_cli=$(node -p "require('path').join(require('path').dirname(require.resolve('playwright-core/package.json', {paths: [require.resolve('@playwright/mcp/package.json')]})), 'cli.js')")
+node "$playwright_cli" install chromium chromium-headless-shell
+
 # Gitignored placeholder that CI also creates. Tests use in-memory SQLite,
 # so this is only needed when running the app against SQLite.
 touch database/database.sqlite

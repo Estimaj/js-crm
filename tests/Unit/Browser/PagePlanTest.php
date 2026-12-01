@@ -37,49 +37,9 @@ class PagePlanTest extends TestCase
         $plan = PagePlan::fromFile($this->dir.'/plan.json');
 
         $this->assertSame([
-            ['page' => 'clients/history', 'path' => '/clients/1', 'steps' => [], 'states' => ['empty', 'demo']],
-            ['page' => 'dashboard', 'path' => '/dashboard', 'steps' => [], 'states' => ['empty', 'demo']],
+            ['page' => 'clients/history', 'path' => '/clients/1'],
+            ['page' => 'dashboard', 'path' => '/dashboard'],
         ], $plan->pages());
-    }
-
-    public function test_it_reads_the_steps_that_open_a_dialog(): void
-    {
-        file_put_contents($this->dir.'/plan.json', json_encode(['pages' => [
-            ['page' => 'obligations/offer', 'path' => '/obligations', 'states' => ['demo'], 'steps' => [
-                ['press' => 'Adicionar obrigação'],
-                ['type' => 'amount', 'value' => '120,00'],
-                ['select' => 'type', 'value' => 'iva'],
-                ['click' => '#save'],
-                ['waitForText' => 'Criar despesa associada?'],
-            ]],
-        ]]));
-
-        $this->assertSame([[
-            'page' => 'obligations/offer',
-            'path' => '/obligations',
-            'steps' => [
-                ['action' => 'press', 'target' => 'Adicionar obrigação', 'value' => null],
-                ['action' => 'type', 'target' => 'amount', 'value' => '120,00'],
-                ['action' => 'select', 'target' => 'type', 'value' => 'iva'],
-                ['action' => 'click', 'target' => '#save', 'value' => null],
-                ['action' => 'waitForText', 'target' => 'Criar despesa associada?', 'value' => null],
-            ],
-            'states' => ['demo'],
-        ]], PagePlan::fromFile($this->dir.'/plan.json')->pages());
-    }
-
-    public function test_each_state_gets_only_the_pages_planned_for_it(): void
-    {
-        file_put_contents($this->dir.'/plan.json', json_encode(['pages' => [
-            ['page' => 'obligations', 'path' => '/obligations'],
-            ['page' => 'obligations/edit', 'path' => '/obligations', 'states' => ['demo'], 'steps' => [['click' => 'tbody tr button']]],
-            ['page' => 'obligations/first-run', 'path' => '/obligations', 'states' => ['empty']],
-        ]]));
-
-        $plan = PagePlan::fromFile($this->dir.'/plan.json');
-
-        $this->assertSame(['obligations', 'obligations/first-run'], array_column($plan->pagesFor('empty'), 'page'));
-        $this->assertSame(['obligations', 'obligations/edit'], array_column($plan->pagesFor('demo'), 'page'));
     }
 
     public function test_it_names_each_image_by_page_and_width(): void
@@ -136,17 +96,10 @@ class PagePlanTest extends TestCase
                 ['page' => 'Clients/Show', 'path' => '/a'],
                 ['page' => 'clients-show', 'path' => '/b'],
             ]], 'page 2 ("clients-show") would overwrite the images of page 1'],
+            'steps' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => [['press' => 'Guardar']]]]], 'page 1 has "steps". A plan lists pages only'],
+            'empty steps' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => []]]], 'A plan lists pages only'],
+            'states' => [['pages' => [['page' => 'x', 'path' => '/x', 'states' => ['demo']]]], 'page 1 has "states". A plan lists pages only'],
             'path to another host' => [['pages' => [['page' => 'x', 'path' => '//evil.test/x']]], 'page 1 needs a "path" that starts with /'],
-            'steps that are not a list' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => ['press' => 'Guardar']]]], 'page 1 needs "steps" as a list'],
-            'step with no action' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => [['hover' => '#a']]]]], 'page 1, step 1 needs exactly one action'],
-            'step with two actions' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => [['press' => 'A', 'click' => '#b']]]]], 'step 1 needs exactly one action'],
-            'step with an unknown key' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => [['press' => 'A', 'wait' => 3]]]]], 'step 1 has unknown keys: wait'],
-            'step with an empty target' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => [['press' => ' ']]]]], 'step 1 needs a text for "press"'],
-            'type with no value' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => [['press' => 'A'], ['type' => 'amount']]]]], 'step 2 ("type") needs a "value"'],
-            'press with a value' => [['pages' => [['page' => 'x', 'path' => '/x', 'steps' => [['press' => 'A', 'value' => 'b']]]]], 'step 1 ("press") takes no "value"'],
-            'unknown state' => [['pages' => [['page' => 'x', 'path' => '/x', 'states' => ['seeded']]]], 'page 1 needs "states" as a list of: empty, demo'],
-            'no states' => [['pages' => [['page' => 'x', 'path' => '/x', 'states' => []]]], 'page 1 needs "states" as a list of'],
-            'states that are not text' => [['pages' => [['page' => 'x', 'path' => '/x', 'states' => [['demo']]]]], 'page 1 needs "states" as a list of'],
         ];
     }
 
