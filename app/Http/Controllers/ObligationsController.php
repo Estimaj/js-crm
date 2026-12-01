@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ObligationDoneRequest;
 use App\Http\Requests\ObligationRequest;
 use App\Models\Obligation;
 use App\Services\Business\ObligationsService;
@@ -60,9 +61,9 @@ class ObligationsController extends Controller
         return back();
     }
 
-    public function done(Obligation $obligation): RedirectResponse
+    public function done(ObligationDoneRequest $request, Obligation $obligation): RedirectResponse
     {
-        $this->obligations->markDone($obligation);
+        $this->obligations->markDone($obligation, $request->linkedExpenseAttributes());
 
         return back();
     }

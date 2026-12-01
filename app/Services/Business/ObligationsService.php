@@ -94,12 +94,18 @@ final class ObligationsService
         $obligation->update(['expense_id' => $expense->id]);
     }
 
-    /** Marks the Obligation done and its linked Expense paid, the same way a save with status done does. */
-    public function markDone(Obligation $obligation): Obligation
+    /**
+     * Marks the Obligation done and its linked Expense paid, the same way a save with status done does.
+     * With no linked Expense, an accepted offer creates a paid one; skipping creates none.
+     *
+     * @param  array{description: string, amount: int, vat_rate: int, kind: string}|null  $linkedExpense  The accepted offer of a paid Despesa associada, or null when skipped.
+     */
+    public function markDone(Obligation $obligation, ?array $linkedExpense = null): Obligation
     {
-        return DB::transaction(function () use ($obligation) {
+        return DB::transaction(function () use ($obligation, $linkedExpense) {
             $obligation->update(['status' => ObligationStatus::Done]);
             $this->mirrorExpense($obligation);
+            $this->linkExpense($obligation, $linkedExpense);
 
             return $obligation;
         });

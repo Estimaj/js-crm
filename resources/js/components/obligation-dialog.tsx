@@ -1,12 +1,12 @@
 import DialogShell from '@/components/appointments/dialog-shell';
 import { FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
+import LinkedExpenseOfferDialog, { type LinkedExpenseOffer, offerFrom } from '@/components/linked-expense-offer-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { selectClass } from '@/lib/select-class';
 import { useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
-
-const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
 
 export type EditableObligation = {
     id: number;
@@ -21,7 +21,7 @@ export type EditableObligation = {
 /** The form card in a dialog that adds an Obligation, or edits `obligation` when given. The amount is typed in euros and may stay empty. */
 export default function ObligationDialog({ today, obligation, onClose }: { today: string; obligation?: EditableObligation; onClose: () => void }) {
     const [offering, setOffering] = useState(false);
-    const [offer, setOffer] = useState({ description: '', amount: '', vat_rate: '0', kind: 'other' });
+    const [offer, setOffer] = useState<LinkedExpenseOffer>(offerFrom({ description: '', amount: '' }));
     const { data, setData, transform, post, put, errors, processing } = useForm({
         type: obligation?.type_value ?? 'iva',
         description: obligation?.description ?? '',
@@ -29,6 +29,9 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
         amount: obligation?.amount_input ?? '',
         status: obligation?.status ?? 'todo',
     });
+
+    // Marking an Obligation done from the form offers a paid Expense, which is skipped by default.
+    const markingDone = obligation !== undefined && obligation.status !== 'done' && data.status === 'done';
 
     const save = (accepted: boolean) => {
         transform((form) => (accepted ? { ...form, expense: offer } : form));
@@ -47,7 +50,7 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
         if (data.amount.trim() !== '' && !obligation?.has_expense) {
-            setOffer({ description: data.description, amount: data.amount, vat_rate: '0', kind: 'other' });
+            setOffer(offerFrom(data));
             setOffering(true);
         } else {
             save(false);
@@ -58,83 +61,30 @@ export default function ObligationDialog({ today, obligation, onClose }: { today
 
     if (offering) {
         return (
-            <DialogShell
-                label="Criar despesa associada"
-                title="Criar despesa associada?"
-                description="Regista já o custo desta obrigação em Despesas. Pode alterar os valores."
-                onClose={() => setOffering(false)}
+            <LinkedExpenseOfferDialog
+                title={markingDone ? 'Registar despesa paga?' : 'Criar despesa associada?'}
+                description={
+                    markingDone
+                        ? 'Regista já o pagamento desta obrigação em Despesas, como paga. Pode alterar os valores ou saltar.'
+                        : 'Regista já o custo desta obrigação em Despesas. Pode alterar os valores.'
+                }
+                defaultAnswer={markingDone ? 'skip' : 'accept'}
+                offer={offer}
+                onOfferChange={setOffer}
+                errors={offerErrors}
+                processing={processing}
+                skipLabel={markingDone ? 'Saltar' : 'Não'}
+                acceptLabel={markingDone ? 'Registar despesa paga' : 'Sim, criar despesa associada'}
+                acceptLabelShort={markingDone ? 'Registar' : 'Sim, criar'}
+                onAccept={() => save(true)}
+                onSkip={() => save(false)}
+                onClose={() => (markingDone ? save(false) : setOffering(false))}
                 start={
                     <Button type="button" variant="ghost" disabled={processing} onClick={() => setOffering(false)}>
                         Voltar
                     </Button>
                 }
-                end={
-                    <>
-                        <Button type="button" variant="outline" disabled={processing} onClick={() => save(false)}>
-                            Não
-                        </Button>
-                        <Button type="submit" form="linked-expense-form" disabled={processing} autoFocus>
-                            <span className="sm:hidden">Sim, criar</span>
-                            <span className="hidden sm:inline">Sim, criar despesa associada</span>
-                        </Button>
-                    </>
-                }
-            >
-                <form
-                    id="linked-expense-form"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        save(true);
-                    }}
-                >
-                    <FormCard className="grid gap-4 border-0 p-0 shadow-none md:p-0">
-                        <FormField label="Descrição" htmlFor="linked_expense_description">
-                            <Input
-                                id="linked_expense_description"
-                                value={offer.description}
-                                onChange={(e) => setOffer({ ...offer, description: e.target.value })}
-                            />
-                            <InputError message={offerErrors['expense.description']} />
-                        </FormField>
-                        <div className="grid gap-3 sm:grid-cols-3">
-                            <FormField label="Valor (€)" htmlFor="linked_expense_amount">
-                                <Input
-                                    id="linked_expense_amount"
-                                    inputMode="decimal"
-                                    value={offer.amount}
-                                    onChange={(e) => setOffer({ ...offer, amount: e.target.value })}
-                                />
-                                <InputError message={offerErrors['expense.amount']} />
-                            </FormField>
-                            <FormField label="IVA" htmlFor="linked_expense_vat_rate">
-                                <select
-                                    id="linked_expense_vat_rate"
-                                    className={selectClass}
-                                    value={offer.vat_rate}
-                                    onChange={(e) => setOffer({ ...offer, vat_rate: e.target.value })}
-                                >
-                                    <option value="0">0%</option>
-                                    <option value="23">23%</option>
-                                </select>
-                                <InputError message={offerErrors['expense.vat_rate']} />
-                            </FormField>
-                            <FormField label="Tipo" htmlFor="linked_expense_kind">
-                                <select
-                                    id="linked_expense_kind"
-                                    className={selectClass}
-                                    value={offer.kind}
-                                    onChange={(e) => setOffer({ ...offer, kind: e.target.value })}
-                                >
-                                    <option value="fixed">Fixa</option>
-                                    <option value="variable">Variável</option>
-                                    <option value="other">Outra</option>
-                                </select>
-                                <InputError message={offerErrors['expense.kind']} />
-                            </FormField>
-                        </div>
-                    </FormCard>
-                </form>
-            </DialogShell>
+            />
         );
     }
 
