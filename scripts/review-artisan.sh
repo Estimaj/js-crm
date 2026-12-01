@@ -23,13 +23,10 @@
 
 set -euo pipefail
 
-# The target is always this worktree. A STACK_ROOT from the caller would point the
-# stack name and .env at another folder, so it is dropped; only the lint tests set
-# REVIEW_TEST_STACK_ROOT to place a fixture tree.
-unset STACK_ROOT
-if [ -n "${REVIEW_TEST_STACK_ROOT:-}" ]; then
-    export STACK_ROOT=$REVIEW_TEST_STACK_ROOT
-fi
+# The target is always this worktree. A caller's STACK_ROOT would point the stack
+# name and .env at another folder, and DOCKER_HOST, DOCKER_CONTEXT and COMPOSE_FILE
+# would point `compose exec` at another daemon or stack, so none of them is kept.
+unset STACK_ROOT REVIEW_TEST_STACK_ROOT DOCKER_HOST DOCKER_CONTEXT COMPOSE_FILE
 
 # stack-up.sh only defines functions when sourced.
 # shellcheck source=stack-up.sh

@@ -23,6 +23,13 @@ final class ReviewArtisanTest extends TestCase
         mkdir($this->dir.'/My Tree');
         mkdir($this->dir.'/round');
         file_put_contents($this->dir.'/My Tree/.env', "APP_ENV=local\n");
+        // The scripts sit in the fixture tree, so the wrapper finds its root from its own location.
+        mkdir($this->dir.'/My Tree/scripts');
+        foreach (['review-artisan.sh', 'stack-up.sh'] as $script) {
+            copy(__DIR__.'/../../../scripts/'.$script, $this->dir.'/My Tree/scripts/'.$script);
+        }
+        mkdir($this->dir.'/Other');
+        file_put_contents($this->dir.'/Other/.env', "APP_ENV=local\n");
         $this->fake('docker', 'echo "docker $*" >> "$FAKE_DIR/calls"; echo "Created Client #1"; exit ${FAKE_DOCKER_EXIT:-0}');
     }
 
@@ -43,10 +50,9 @@ final class ReviewArtisanTest extends TestCase
      */
     private function wrap(array $args, array $extra = []): Process
     {
-        $p = new Process(['bash', realpath(__DIR__.'/../../../scripts/review-artisan.sh'), ...$args], null, $extra + [
+        $p = new Process(['bash', $this->dir.'/My Tree/scripts/review-artisan.sh', ...$args], null, $extra + [
             'PATH' => $this->dir.'/bin:'.getenv('PATH'),
             'FAKE_DIR' => $this->dir,
-            'REVIEW_TEST_STACK_ROOT' => $this->dir.'/My Tree',
             'REVIEW_STACK' => 'js-crm-my-tree',
             'REVIEW_LOG_DIR' => $this->dir.'/round',
         ]);
@@ -137,17 +143,32 @@ final class ReviewArtisanTest extends TestCase
         $this->assertStringContainsString("\trefused\treview:find Client\t", $this->log());
     }
 
-    public function test_it_ignores_a_stack_root_from_the_caller(): void
+    public function test_it_ignores_a_root_from_the_caller(): void
     {
-        // A STACK_ROOT from the caller must not move the target off this worktree.
+        // Neither STACK_ROOT nor the old test hook may move the target off this worktree.
         $p = $this->wrap(['review:find', 'Client'], [
-            'STACK_ROOT' => $this->dir.'/My Tree',
-            'REVIEW_TEST_STACK_ROOT' => false,
+            'STACK_ROOT' => $this->dir.'/Other',
+            'REVIEW_TEST_STACK_ROOT' => $this->dir.'/Other',
+            'REVIEW_STACK' => 'js-crm-other',
         ]);
 
         $this->assertSame(2, $p->getExitCode());
-        $this->assertStringContainsString("'js-crm-my-tree' is not this ticket's own stack", $p->getErrorOutput());
+        $this->assertStringContainsString("'js-crm-other' is not this ticket's own stack", $p->getErrorOutput());
         $this->assertSame('', $this->calls());
+    }
+
+    public function test_it_does_not_pass_a_docker_target_from_the_caller_to_compose(): void
+    {
+        $this->fake('docker', 'echo "host=${DOCKER_HOST:-none} ctx=${DOCKER_CONTEXT:-none} file=${COMPOSE_FILE:-none}" >> "$FAKE_DIR/calls"');
+
+        $p = $this->wrap(['review:find', 'Client'], [
+            'DOCKER_HOST' => 'tcp://elsewhere:2375',
+            'DOCKER_CONTEXT' => 'remote',
+            'COMPOSE_FILE' => '/elsewhere/compose.yml',
+        ]);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame("host=none ctx=none file=none\n", $this->calls());
     }
 
     public function test_it_refuses_when_no_target_is_set(): void
