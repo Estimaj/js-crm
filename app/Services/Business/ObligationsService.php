@@ -38,10 +38,40 @@ final class ObligationsService
     {
         return DB::transaction(function () use ($obligation, $attributes, $linkedExpense) {
             $obligation->update($attributes);
+            $this->mirrorExpense($obligation);
             $this->linkExpense($obligation, $linkedExpense);
 
             return $obligation;
         });
+    }
+
+    /**
+     * Carries the Obligation's description, amount, due date and status over to its linked Expense, whatever
+     * that Expense's status (to do is pending, done is paid; paid-at follows the Expense rules). An empty
+     * amount leaves the Expense's last amount. VAT and kind are never copied after creation.
+     */
+    private function mirrorExpense(Obligation $obligation): void
+    {
+        $expense = $obligation->expense;
+
+        if ($expense === null) {
+            return;
+        }
+
+        $this->expenses->update($expense, [
+            'description' => $obligation->description,
+            'amount' => $obligation->amount ?? $expense->amount,
+            'date' => $obligation->due_date->toDateString(),
+            'vat_rate' => $expense->vat_rate,
+            'kind' => $expense->kind->value,
+            'status' => $this->expenseStatus($obligation),
+        ]);
+    }
+
+    /** To do is pending, done is paid. */
+    private function expenseStatus(Obligation $obligation): string
+    {
+        return $obligation->status === ObligationStatus::Done ? ExpenseStatus::Paid->value : ExpenseStatus::Pending->value;
     }
 
     /**
@@ -58,7 +88,7 @@ final class ObligationsService
 
         $expense = $this->expenses->create($linkedExpense + [
             'date' => $obligation->due_date->toDateString(),
-            'status' => $obligation->status === ObligationStatus::Done ? ExpenseStatus::Paid->value : ExpenseStatus::Pending->value,
+            'status' => $this->expenseStatus($obligation),
         ]);
 
         $obligation->update(['expense_id' => $expense->id]);
