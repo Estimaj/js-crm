@@ -1,0 +1,98 @@
+# Dependency update PRs for Composer, npm and GitHub Actions.
+# Reference: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# How it is laid out:
+# - Minor and patch updates land as one grouped PR per ecosystem.
+# - Majors open their own PR, except packages that must move together,
+#   which share one PR per family.
+# - Cooldown waits a few days after a release before proposing it, so a
+#   broken or hijacked release has time to be pulled. Security updates skip it.
+# - Framework majors (Laravel, Inertia) are planned upgrades, so they are
+#   ignored here and done by hand.
+
+version: 2
+
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Lisbon
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    commit-message:
+      prefix: chore
+      prefix-development: chore
+      include: scope
+    ignore:
+      # Laravel majors go through the Rector upgrade path, not a bump PR.
+      - dependency-name: laravel/framework
+        update-types: ['version-update:semver-major']
+      # Must move with @inertiajs/react in the npm block below.
+      - dependency-name: inertiajs/inertia-laravel
+        update-types: ['version-update:semver-major']
+    groups:
+      composer-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Lisbon
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    commit-message:
+      prefix: chore
+      prefix-development: chore
+      include: scope
+    ignore:
+      # Must move with inertiajs/inertia-laravel in the Composer block above.
+      - dependency-name: '@inertiajs/react'
+        update-types: ['version-update:semver-major']
+    # A package goes to the first group it matches, so the family groups
+    # (majors only) come before the catch-all.
+    groups:
+      react-major:
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
+        update-types: [major]
+      eslint-major:
+        patterns: [eslint, '@eslint/js', 'eslint-*', typescript-eslint, globals]
+        update-types: [major]
+      prettier-major:
+        patterns: [prettier, 'prettier-plugin-*']
+        update-types: [major]
+      tailwind-major:
+        patterns: [tailwindcss, '@tailwindcss/*', 'lightningcss*']
+        update-types: [major]
+      vite-major:
+        patterns: [vite, '@vitejs/*', laravel-vite-plugin, '@rollup/*']
+        update-types: [major]
+      radix-major:
+        patterns: ['@radix-ui/*']
+        update-types: [major]
+      npm-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: '07:00'
+      timezone: Europe/Lisbon
+    cooldown:
+      default-days: 5
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ['*']
