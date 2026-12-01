@@ -20,6 +20,8 @@
         },
         "uiux": {
             "model": "light",
+            "maxBudgetUsd": 3,
+            "timeLimitMinutes": 20,
             "allow": [
                 "Bash(scripts/post-review-comment.sh:*)",
                 "Bash(scripts/review-artisan.sh:*)",

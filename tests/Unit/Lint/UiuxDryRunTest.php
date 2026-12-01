@@ -25,6 +25,8 @@ final class UiuxDryRunTest extends TestCase
         $this->dir = sys_get_temp_dir().'/uiux-dry-run-'.bin2hex(random_bytes(4));
         mkdir($this->dir.'/state', 0777, true);
         mkdir($this->dir.'/repo/scripts', 0777, true);
+        mkdir($this->dir.'/repo/node_modules/@playwright/mcp', 0777, true);
+        touch($this->dir.'/repo/node_modules/@playwright/mcp/cli.js');
         file_put_contents($this->dir.'/repo/.env', "APP_URL=http://localhost:8123\n");
         copy($this->root.'/scripts/post-review-comment.sh', $this->dir.'/repo/scripts/post-review-comment.sh');
         chmod($this->dir.'/repo/scripts/post-review-comment.sh', 0755);
@@ -53,8 +55,23 @@ case "$2" in
     echo review >> "$FAKE_DIR/events"
     printf '%s\n' "$@" > "$FAKE_DIR/review-args"
     env | grep '^REVIEW_' | sort > "$FAKE_DIR/review-env"
+    model=""; prev=""
+    for a in "$@"; do [ "$prev" != --model ] || model=$a; prev=$a; done
+    echo "$model" >> "$FAKE_DIR/sessions"
+    # FAKE_HAIKU and FAKE_SONNET say what the session of that model does:
+    # post (default), unverified, none (ends without posting), crash (exits 1) or hang.
+    case "$model" in haiku) mode=${FAKE_HAIKU:-post} ;; *) mode=${FAKE_SONNET:-post} ;; esac
+    case "$mode" in
+      crash) exit 1 ;;
+      none) exit 0 ;;
+      hang) sleep 30; exit 0 ;;
+    esac
     body="${REVIEW_URL_FILE%-url}.md"
-    printf '%s\n\n### Passed\nA.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nB.\n\n### Understanding\nU.\n\n### Pages left out\nNothing.\n\n### Records created\nNothing.\n\nVerdict: pass\n' "$REVIEW_HEADING" > "$body"
+    verdict="Verdict: pass"; tried=""
+    if [ "$mode" = unverified ]; then
+      verdict="Verdict: unverified no live check"; tried='### What I tried\nUI: nothing opened.\n\n'
+    fi
+    printf '%s\n\n### Passed\nA.\n\n### Failed\nNothing.\n\n### Wrong\nNothing.\n\n### Right\nB.\n\n### Understanding\nU.\n\n### Pages left out\nNothing.\n\n### Records created\nNothing.\n\n'"$tried$verdict"'\n' "$REVIEW_HEADING" > "$body"
     "${FAKE_POST:-$FAKE_ROOT/scripts/post-review-comment.sh}" "$body" >/dev/null
     ;;
 esac
@@ -348,5 +365,111 @@ SH);
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-1/dry-run');
         $this->assertStringContainsString('pr comment 7', $this->file('calls'));
+    }
+
+    /** @param array<string, string> $env */
+    private function round(array $env = [], string $config = ''): Process
+    {
+        $this->commitFile('resources/js/pages/obligations.tsx');
+        $load = $config === '' ? '' : "load_reviewers $config; ";
+
+        return $this->dryRun('UIUX_DRY_RUN=""; '.$load.'uiux_review 5 7 1 main pass ""; collect_reviewers 5 1 1; tail -n 1 "$(round_dir 5 1)/reviewers.tsv"', $env);
+    }
+
+    /** @return list<string> */
+    private function sessions(): array
+    {
+        return array_values(array_filter(explode("\n", $this->file('sessions'))));
+    }
+
+    public function test_the_session_runs_with_the_spend_cap_from_the_configuration(): void
+    {
+        $this->round();
+
+        $this->assertSame(['3'], $this->flagValues('--max-budget-usd'));
+        $this->assertSame(['haiku'], $this->sessions());
+    }
+
+    public function test_a_session_that_hits_a_cap_is_run_again_on_sonnet_with_the_same_caps(): void
+    {
+        $p = $this->round(['FAKE_HAIKU' => 'none']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame(['haiku', 'sonnet'], $this->sessions());
+        $this->assertSame(['3'], $this->flagValues('--max-budget-usd'));
+        $this->assertStringStartsWith("UI/UX\tpass\thttps://", $p->getOutput());
+        $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-1/uiux-failed');
+    }
+
+    public function test_a_session_that_crashes_is_run_again_on_sonnet(): void
+    {
+        $p = $this->round(['FAKE_HAIKU' => 'crash']);
+
+        $this->assertSame(['haiku', 'sonnet'], $this->sessions());
+        $this->assertStringStartsWith("UI/UX\tpass\t", $p->getOutput());
+    }
+
+    public function test_a_posted_unverified_verdict_never_triggers_a_retry(): void
+    {
+        $p = $this->round(['FAKE_HAIKU' => 'unverified']);
+
+        $this->assertSame(['haiku'], $this->sessions());
+        $this->assertStringStartsWith("UI/UX\tunverified no live check\thttps://", $p->getOutput());
+    }
+
+    public function test_two_runs_without_a_comment_make_the_check_unverified_and_the_row_links_the_transcript(): void
+    {
+        $p = $this->round(['FAKE_HAIKU' => 'crash', 'FAKE_SONNET' => 'none']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame(['haiku', 'sonnet'], $this->sessions());
+        $round = $this->dir.'/state/issue-5/round-1';
+        $this->assertStringStartsWith("UI/UX\tunverified ", $p->getOutput());
+        $this->assertStringContainsString("(transcript: $round/uiux-retry.log)", $p->getOutput());
+
+        // The round passes, the ticket stacks, and the pull request gets the needs-human-check label.
+        $all = $round.'/all.tsv';
+        $snippet = "printf 'Standards\\tpass\\thttp://x\\n' > $all; tail -n 1 $round/reviewers.tsv >> $all; decide_round pass 0 $all; flag_unverified 5 https://github.com/o/r/pull/7 $all $round";
+        $p = $this->dryRun($snippet);
+        $this->assertStringStartsWith("pass\n", $p->getOutput());
+        $calls = $this->file('calls');
+        $this->assertStringContainsString('pr edit 7', $calls);
+        $this->assertStringContainsString('needs-human-check', $calls);
+        $this->assertStringContainsString("(transcript: $round/uiux-retry.log)", (string) file_get_contents($round.'/needs-check-comment.md'));
+    }
+
+    public function test_a_session_over_the_time_limit_is_stopped_by_the_runner(): void
+    {
+        mkdir($this->dir.'/cfg/scripts', 0777, true);
+        $config = json_decode((string) file_get_contents($this->root.'/scripts/reviewers.json'), true, flags: JSON_THROW_ON_ERROR);
+        $config['reviewers']['uiux']['timeLimitMinutes'] = 0.03;
+        file_put_contents($this->dir.'/cfg/scripts/reviewers.json', json_encode($config));
+
+        $start = time();
+        $p = $this->round(['FAKE_HAIKU' => 'hang', 'FAKE_SONNET' => 'hang'], $this->dir.'/cfg');
+
+        $this->assertLessThan(20, time() - $start, 'the hanging sessions were not stopped');
+        $this->assertSame(['haiku', 'sonnet'], $this->sessions());
+        $this->assertStringContainsString('wall-clock limit', $this->file('state/issue-5/round-1/uiux.log'));
+        $this->assertStringContainsString("UI/UX\tunverified ", $p->getOutput());
+    }
+
+    public function test_a_lost_browser_tool_falls_back_to_the_read_only_check_and_the_round_does_not_fail(): void
+    {
+        unlink($this->dir.'/repo/node_modules/@playwright/mcp/cli.js');
+        $this->git('add', '-A');
+        $this->git('commit', '-q', '-m', 'no browser server');
+        $this->commitFile('resources/js/pages/obligations.tsx');
+        $p = $this->dryRun('uiux_dry_run 5', ['FAKE_HAIKU' => 'unverified']);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringNotContainsString('mcp__playwright', $this->file('review-args'));
+        $this->assertSame('{"mcpServers":{}}', trim((string) file_get_contents($this->roundDir().'/uiux-mcp.json')));
+        $prompt = (string) file_get_contents($this->roundDir().'/uiux.prompt.md');
+        $this->assertStringContainsString('You have no browser this round', $prompt);
+        $this->assertStringContainsString('the browser could not start', $prompt);
+        $this->assertStringContainsString('### What I tried', $prompt);
+        $this->assertSame(['haiku'], $this->sessions());
+        $this->assertStringContainsString('Verdict: unverified', (string) file_get_contents($this->roundDir().'/dry-run/comment.md'));
     }
 }
