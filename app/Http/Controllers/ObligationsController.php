@@ -37,6 +37,7 @@ class ObligationsController extends Controller
                 'due_date_value' => $obligation->due_date->toDateString(),
                 'amount' => $obligation->amount === null ? 'a confirmar' : Format::money($obligation->amount),
                 'amount_input' => $obligation->amount === null ? '' : Format::moneyInput($obligation->amount),
+                'has_expense' => $obligation->expense_id !== null,
                 'status' => $obligation->status->value,
                 'status_label' => $obligation->status->label(),
                 'tone' => $this->obligations->tone($obligation)->value,
@@ -47,14 +48,14 @@ class ObligationsController extends Controller
 
     public function store(ObligationRequest $request): RedirectResponse
     {
-        $this->obligations->create($request->obligationAttributes());
+        $this->obligations->create($request->obligationAttributes(), $request->linkedExpenseAttributes());
 
         return back();
     }
 
     public function update(ObligationRequest $request, Obligation $obligation): RedirectResponse
     {
-        $this->obligations->update($obligation, $request->obligationAttributes());
+        $this->obligations->update($obligation, $request->obligationAttributes(), $request->linkedExpenseAttributes());
 
         return back();
     }

@@ -7,6 +7,7 @@ use App\Enums\ObligationType;
 use Database\Factories\ObligationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -18,13 +19,20 @@ use Illuminate\Support\Carbon;
  * @property ObligationStatus $status
  * @property Carbon $due_date
  * @property int|null $amount
+ * @property int|null $expense_id
  */
 class Obligation extends Model
 {
     /** @use HasFactory<ObligationFactory> */
     use HasFactory;
 
-    protected $fillable = ['type', 'description', 'due_date', 'amount', 'status'];
+    protected $fillable = ['type', 'description', 'due_date', 'amount', 'status', 'expense_id'];
+
+    /** @return BelongsTo<Expense, $this> */
+    public function expense(): BelongsTo
+    {
+        return $this->belongsTo(Expense::class);
+    }
 
     /** @return array<string, mixed> */
     protected function casts(): array

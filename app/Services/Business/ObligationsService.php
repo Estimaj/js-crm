@@ -2,9 +2,11 @@
 
 namespace App\Services\Business;
 
+use App\Enums\ExpenseStatus;
 use App\Enums\ObligationStatus;
 use App\Enums\ObligationTone;
 use App\Models\Obligation;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps the salon's Obligation reminders and works out how urgent each one is.
@@ -12,22 +14,54 @@ use App\Models\Obligation;
  */
 final class ObligationsService
 {
+    public function __construct(private readonly ExpensesService $expenses) {}
+
     /**
      * @param  array{type: string, description: string, due_date: string, amount: int|null, status: string}  $attributes  Amount in thousandths, or null while to be confirmed.
+     * @param  array{description: string, amount: int, vat_rate: int, kind: string}|null  $linkedExpense  The accepted offer of a Despesa associada, or null when declined.
      */
-    public function create(array $attributes): Obligation
+    public function create(array $attributes, ?array $linkedExpense = null): Obligation
     {
-        return Obligation::query()->create($attributes);
+        return DB::transaction(function () use ($attributes, $linkedExpense) {
+            $obligation = Obligation::query()->create($attributes);
+            $this->linkExpense($obligation, $linkedExpense);
+
+            return $obligation;
+        });
     }
 
     /**
      * @param  array{type: string, description: string, due_date: string, amount: int|null, status: string}  $attributes  Amount in thousandths, or null while to be confirmed.
+     * @param  array{description: string, amount: int, vat_rate: int, kind: string}|null  $linkedExpense  The accepted offer of a Despesa associada, or null when declined.
      */
-    public function update(Obligation $obligation, array $attributes): Obligation
+    public function update(Obligation $obligation, array $attributes, ?array $linkedExpense = null): Obligation
     {
-        $obligation->update($attributes);
+        return DB::transaction(function () use ($obligation, $attributes, $linkedExpense) {
+            $obligation->update($attributes);
+            $this->linkExpense($obligation, $linkedExpense);
 
-        return $obligation;
+            return $obligation;
+        });
+    }
+
+    /**
+     * Creates the accepted Despesa associada, dated on the due date and paid when the Obligation is done.
+     * Ignored when the Obligation has no amount or already has a linked Expense (at most one).
+     *
+     * @param  array{description: string, amount: int, vat_rate: int, kind: string}|null  $linkedExpense
+     */
+    private function linkExpense(Obligation $obligation, ?array $linkedExpense): void
+    {
+        if ($linkedExpense === null || $obligation->amount === null || $obligation->expense_id !== null) {
+            return;
+        }
+
+        $expense = $this->expenses->create($linkedExpense + [
+            'date' => $obligation->due_date->toDateString(),
+            'status' => $obligation->status === ObligationStatus::Done ? ExpenseStatus::Paid->value : ExpenseStatus::Pending->value,
+        ]);
+
+        $obligation->update(['expense_id' => $expense->id]);
     }
 
     public function markDone(Obligation $obligation): Obligation
