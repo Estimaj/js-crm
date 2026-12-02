@@ -19,7 +19,7 @@ final class ReviewersConfigTest extends TestCase
 
     private const SCRIPT = __DIR__.'/../../../scripts/post-review-comment.sh';
 
-    /** @var array{models: array<string, string>, reviewers: array<string, array{model: string, allow: list<string>}>} */
+    /** @var array{implement: array{model: string, effort?: string}, models: array<string, array{model: string, effort?: string}>, reviewers: array<string, array{model: string, allow: list<string>}>} */
     private array $config;
 
     /** A throwaway folder per test, holding a fake gh and the runner's round folder. */
@@ -43,12 +43,29 @@ final class ReviewersConfigTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_the_planning_session_has_its_own_entry_on_sonnet_apart_from_the_reviewer(): void
+    public function test_the_planning_session_has_its_own_tier_on_sonnet_apart_from_the_reviewer(): void
     {
         $this->assertSame('planning', $this->config['reviewers']['uiux-plan']['model']);
-        $this->assertSame('sonnet', $this->config['models']['planning']);
+        $this->assertSame('claude-sonnet-5-5', $this->config['models']['planning']['model']);
         $this->assertNotSame($this->config['reviewers']['uiux']['model'], $this->config['reviewers']['uiux-plan']['model']);
-        $this->assertSame('haiku', $this->config['models'][$this->config['reviewers']['uiux']['model']]);
+        $this->assertSame('claude-haiku-5-5', $this->config['models'][$this->config['reviewers']['uiux']['model']]['model']);
+    }
+
+    public function test_the_implement_sessions_run_on_haiku_at_xhigh_from_their_own_entry(): void
+    {
+        $this->assertSame(['model' => 'claude-haiku-5-5', 'effort' => 'xhigh'], $this->config['implement']);
+    }
+
+    public function test_every_tier_and_the_implement_entry_name_a_model_and_an_effort_level_when_they_set_one(): void
+    {
+        $levels = ['low', 'medium', 'high', 'xhigh', 'max'];
+        $tiers = $this->config['models'] + ['implement' => $this->config['implement']];
+        foreach ($tiers as $name => $tier) {
+            $this->assertNotSame('', $tier['model'], $name);
+            if (array_key_exists('effort', $tier)) {
+                $this->assertContains($tier['effort'], $levels, $name);
+            }
+        }
     }
 
     public function test_the_uiux_session_has_a_spend_cap_and_a_time_limit_in_the_configuration(): void
@@ -72,7 +89,7 @@ final class ReviewersConfigTest extends TestCase
             $this->assertSame('standard', $this->config['reviewers'][$name]['model'], $name);
         }
         $this->assertSame('light', $this->config['reviewers']['uiux']['model']);
-        $this->assertNotSame($this->config['models']['standard'], $this->config['models']['strongest']);
+        $this->assertNotSame($this->config['models']['standard']['model'], $this->config['models']['strongest']['model']);
     }
 
     public function test_every_allow_list_has_the_post_call_and_nothing_that_edits_deletes_merges_closes_or_approves(): void
