@@ -76,12 +76,6 @@ class Appointment extends Model
         return $this->belongsTo(Service::class)->withTrashed();
     }
 
-    /** @return BelongsTo<ServiceCategory, $this> */
-    public function category(): BelongsTo
-    {
-        return $this->belongsTo(ServiceCategory::class, 'service_category_id')->withTrashed();
-    }
-
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
