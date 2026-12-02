@@ -66,8 +66,45 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
     );
 }
 
+function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; targets: CategoryRow[]; onDone: () => void }) {
+    const { data, setData, post, errors, processing } = useForm({ target_id: '' });
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+        post(`/service-categories/${category.id}/replace`, { preserveScroll: true, onSuccess: onDone });
+    };
+
+    return (
+        <form onSubmit={submit} className="flex flex-wrap items-start gap-2">
+            <div className="grid min-w-0 flex-1 basis-full gap-1.5 sm:basis-48">
+                <select
+                    aria-label={`Categoria de destino para ${category.name}`}
+                    value={data.target_id}
+                    onChange={(e) => setData('target_id', e.target.value)}
+                    className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                >
+                    <option value="">Mover serviços de "{category.name}" para…</option>
+                    {targets.map((target) => (
+                        <option key={target.id} value={target.id}>
+                            {target.name}
+                        </option>
+                    ))}
+                </select>
+                <InputError message={errors.target_id} />
+            </div>
+            <Button type="submit" disabled={processing}>
+                Substituir
+            </Button>
+            <Button type="button" variant="outline" onClick={onDone}>
+                Cancelar
+            </Button>
+        </form>
+    );
+}
+
 export default function ServiceCategoriesIndex({ categories }: { categories: CategoryRow[] }) {
     const [editing, setEditing] = useState<number | null>(null);
+    const [replacing, setReplacing] = useState<number | null>(null);
     const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
 
     const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
@@ -129,6 +166,14 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                         <td colSpan={3}>
                                             <RenameForm category={category} onDone={() => setEditing(null)} />
                                         </td>
+                                    ) : replacing === category.id ? (
+                                        <td colSpan={3}>
+                                            <ReplaceForm
+                                                category={category}
+                                                targets={categories.filter((c) => !c.archived && c.id !== category.id)}
+                                                onDone={() => setReplacing(null)}
+                                            />
+                                        </td>
                                     ) : (
                                         <>
                                             <td className="max-w-[9rem] break-words whitespace-normal sm:max-w-none">
@@ -163,6 +208,15 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                                 onClick={() => setEditing(category.id)}
                                                             >
                                                                 Renomear
+                                                            </Button>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                aria-label={`Substituir ${category.name}`}
+                                                                onClick={() => setReplacing(category.id)}
+                                                            >
+                                                                Substituir
                                                             </Button>
                                                             <Button
                                                                 type="button"
