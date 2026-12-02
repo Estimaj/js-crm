@@ -139,7 +139,7 @@ export default function ServicesForm({
                     </div>
 
                     <div className="grid gap-2">
-                        <Label className={labelClass} htmlFor="service_category_id">
+                        <Label className={labelClass} htmlFor={categories.length === 0 ? undefined : 'service_category_id'}>
                             Categoria
                         </Label>
                         {categories.length === 0 ? (
