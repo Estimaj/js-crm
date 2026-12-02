@@ -98,6 +98,7 @@ class ServicesController extends Controller
         return [
             'hourly_rate' => Setting::current()->hourly_rate,
             'categories' => ServiceCategory::query()
+                ->selectable($service?->service_category_id)
                 ->orderBy('name')
                 ->get(['id', 'name']),
             'products' => Product::query()

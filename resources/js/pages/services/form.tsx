@@ -76,8 +76,7 @@ export default function ServicesForm({
         uses_colour_formula: boolean;
         products: LineValues[];
     }>({
-        // A category that is archived is not offered, so the form starts with none chosen.
-        service_category_id: categories.some((category) => category.id === service?.service_category_id) ? (service?.service_category_id ?? '') : '',
+        service_category_id: service?.service_category_id ?? '',
         name: service?.name ?? '',
         duration_minutes: service?.duration_minutes ?? '',
         price: service?.price ?? '',

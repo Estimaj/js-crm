@@ -291,29 +291,19 @@ class ServicesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('service.service_category_id', $service->service_category_id));
     }
 
-    public function test_a_service_whose_category_is_archived_must_pick_an_active_one_to_save(): void
+    public function test_a_service_keeps_its_category_when_the_category_is_archived(): void
     {
         $service = Service::factory()->create();
-        $archived = $service->category;
-        $archived->delete();
-        $active = ServiceCategory::factory()->create();
+        $category = $service->category;
+        $category->delete();
 
         $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('categories', 1)
-                ->where('categories.0.id', $active->id));
-
+            ->assertInertia(fn (Assert $page) => $page->has('categories', 1));
         $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
-            'service_category_id' => $archived->id,
-            'name' => 'Renomeado',
-        ]))->assertSessionHasErrors('service_category_id');
-        $this->assertSame($archived->id, $service->fresh()->service_category_id);
-
-        $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
-            'service_category_id' => $active->id,
+            'service_category_id' => $category->id,
             'name' => 'Renomeado',
         ]))->assertSessionDoesntHaveErrors();
-        $this->assertSame($active->id, $service->fresh()->service_category_id);
+        $this->assertSame($category->id, $service->fresh()->service_category_id);
     }
 
     public function test_an_archived_service_keeps_its_category(): void
