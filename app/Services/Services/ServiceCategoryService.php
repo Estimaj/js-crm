@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Archiving and restoring Service categories, and the rows the Categorias page shows.
+ * Archiving, restoring and replacing Service categories, and the rows the Categorias page shows.
  * An archived category keeps its Services and Appointments. Whether a restore
  * is allowed (no active category with the same name) is checked by
  * `ServiceCategoryRestoreRequest` before this runs.
