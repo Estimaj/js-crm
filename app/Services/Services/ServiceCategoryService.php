@@ -2,6 +2,8 @@
 
 namespace App\Services\Services;
 
+use App\Models\Appointment;
+use App\Models\Service;
 use App\Models\ServiceCategory;
 use Illuminate\Support\Collection;
 
@@ -34,9 +36,31 @@ final class ServiceCategoryService
             ]);
     }
 
-    public function archive(ServiceCategory $category): void
+    /**
+     * Whether any Service (archived or not) or Appointment (any status) holds this category.
+     */
+    private function isUsed(ServiceCategory $category): bool
     {
-        $category->delete();
+        return Service::withTrashed()->where('service_category_id', $category->id)->exists()
+            || Appointment::withTrashed()->where('service_category_id', $category->id)->exists();
+    }
+
+    /**
+     * Removes an unused category outright, archives a used one.
+     *
+     * @return bool true when the category was removed, false when it was archived
+     */
+    public function delete(ServiceCategory $category): bool
+    {
+        if ($this->isUsed($category)) {
+            $category->delete();
+
+            return false;
+        }
+
+        $category->forceDelete();
+
+        return true;
     }
 
     public function restore(ServiceCategory $category): void

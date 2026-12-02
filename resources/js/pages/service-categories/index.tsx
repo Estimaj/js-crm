@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -70,12 +70,10 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
     const [editing, setEditing] = useState<number | null>(null);
     const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
 
-    const archive = (category: CategoryRow) => {
-        if (
-            window.confirm(
-                `Arquivar "${category.name}"? Deixa de aparecer ao escolher a categoria de um serviço, mas os serviços e marcações mantêm-na.`,
-            )
-        ) {
+    const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
+
+    const remove = (category: CategoryRow) => {
+        if (window.confirm(`Eliminar "${category.name}"? Se já foi usada por um serviço ou marcação, é arquivada em vez de eliminada.`)) {
             router.delete(`/service-categories/${category.id}`, { preserveScroll: true });
         }
     };
@@ -101,6 +99,12 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                     <Link href="/services">Serviços</Link>
                 </Button>
             </PageHeader>
+
+            {notice && (
+                <p role="status" className="mb-4 max-w-xl text-sm">
+                    {notice}
+                </p>
+            )}
 
             <CreateForm />
 
@@ -146,8 +150,8 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                             <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
                                                                 Renomear
                                                             </Button>
-                                                            <Button type="button" variant="outline" size="sm" onClick={() => archive(category)}>
-                                                                Arquivar
+                                                            <Button type="button" variant="outline" size="sm" onClick={() => remove(category)}>
+                                                                Eliminar
                                                             </Button>
                                                         </>
                                                     )}

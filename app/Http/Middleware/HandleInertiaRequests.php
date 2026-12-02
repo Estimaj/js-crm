@@ -50,7 +50,10 @@ class HandleInertiaRequests extends Middleware
             'pendingCount' => fn () => $request->user()
                 ? Appointment::query()->where('user_id', $request->user()->id)->pending()->count()
                 : 0,
-            'flash' => ['booked' => $request->session()->get('booked')],
+            'flash' => [
+                'booked' => $request->session()->get('booked'),
+                'notice' => $request->session()->get('notice'),
+            ],
         ]);
     }
 }
