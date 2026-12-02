@@ -88,8 +88,11 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
                 <select
                     aria-label={`Categoria de destino para ${category.name}`}
                     value={data.target_id}
-                    onChange={(e) => setData('target_id', e.target.value)}
-                    className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                    onChange={(e) => {
+                        setData('target_id', e.target.value);
+                        clearErrors('target_id');
+                    }}
+                    className="border-input bg-background h-9 w-full max-w-full min-w-0 rounded-md border px-3 text-sm"
                 >
                     <option value="">Mover serviços de "{category.name}" para…</option>
                     {targets.map((target) => (
@@ -99,7 +102,11 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
                     ))}
                 </select>
                 <InputError message={errors.target_id} />
-                {targets.length === 0 && <p className="text-muted-foreground text-sm">Não há outra categoria ativa para receber os serviços.</p>}
+                {targets.length === 0 && (
+                    <p className="text-muted-foreground text-sm break-words whitespace-normal">
+                        Não há outra categoria ativa para receber os serviços.
+                    </p>
+                )}
             </div>
             <Button type="submit" disabled={processing || targets.length === 0}>
                 Substituir
@@ -177,7 +184,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                             <RenameForm category={category} onDone={() => setOpen(null)} />
                                         </td>
                                     ) : open?.kind === 'replace' && open.id === category.id ? (
-                                        <td colSpan={3}>
+                                        <td colSpan={3} className="max-w-0 whitespace-normal sm:max-w-none">
                                             <ReplaceForm
                                                 category={category}
                                                 targets={categories.filter((c) => !c.archived && c.id !== category.id)}
