@@ -18,8 +18,8 @@ class ServiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // A Service whose category was archived may keep it.
-            'service_category_id' => ['required', 'integer', ServiceCategory::selectableExists($this->service()?->service_category_id)],
+            // Active categories only: a Service whose category was archived picks another one to save.
+            'service_category_id' => ['required', 'integer', ServiceCategory::selectableExists()],
             'name' => ['required', 'string', 'max:255'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
             'price' => ['required', 'string', new MoneyFormat],
