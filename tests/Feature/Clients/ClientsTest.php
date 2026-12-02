@@ -58,6 +58,7 @@ class ClientsTest extends TestCase
             'client_id' => $client->id,
             'user_id' => $this->user->id,
             'service_id' => $service->id,
+            'service_category_id' => $service->service_category_id,
             'starts_at' => $startsAt,
             'ends_at' => $startsAt,
             'status' => $status,

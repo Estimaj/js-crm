@@ -5,6 +5,7 @@ namespace Tests\Feature\Appointments;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -128,6 +129,71 @@ class AppointmentsTest extends TestCase
         $this->assertSame('pending', $appointment->status);
         $this->assertSame('2026-11-23 10:00:00', $appointment->starts_at->toDateTimeString());
         $this->assertSame('2026-11-23 10:45:00', $appointment->ends_at->toDateTimeString());
+    }
+
+    public function test_booking_stores_the_services_category_and_the_form_has_no_category_field(): void
+    {
+        $client = Client::factory()->create();
+        $category = ServiceCategory::factory()->create();
+        $other = ServiceCategory::factory()->create();
+        $service = Service::factory()->create(['service_category_id' => $category->id]);
+
+        $this->actingAs($this->user)
+            ->post('/appointments', $this->booking($client, $service, ['service_category_id' => $other->id]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($category->id, Appointment::query()->sole()->service_category_id);
+    }
+
+    public function test_changing_the_service_copies_the_new_services_category(): void
+    {
+        $old = Service::factory()->create();
+        $new = Service::factory()->create();
+        $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $old->id]);
+        $this->assertSame($old->service_category_id, $appointment->service_category_id);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, ['service_id' => $new->id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '30'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($new->service_category_id, $appointment->fresh()->service_category_id);
+    }
+
+    public function test_changing_only_the_price_leaves_the_category_as_it_was(): void
+    {
+        $service = Service::factory()->create();
+        $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $service->id]);
+        $kept = $appointment->service_category_id;
+        $service->update(['service_category_id' => ServiceCategory::factory()->create()->id]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, ['service_id' => $service->id, 'date' => '2026-11-23', 'start_time' => '10:00', 'duration_minutes' => '60', 'price' => '55'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(55_000, $appointment->fresh()->price);
+        $this->assertSame($kept, $appointment->fresh()->service_category_id);
+    }
+
+    public function test_changing_a_services_category_leaves_booked_appointments_on_their_old_category(): void
+    {
+        $service = Service::factory()->create();
+        $this->actingAs($this->user)->post('/appointments', $this->booking(Client::factory()->create(), $service))->assertSessionHasNoErrors();
+        $old = $service->service_category_id;
+        $category = ServiceCategory::factory()->create();
+
+        $this->actingAs($this->user)
+            ->put('/services/'.$service->id, [
+                'service_category_id' => $category->id,
+                'name' => $service->name,
+                'duration_minutes' => '60',
+                'price' => '30',
+                'uses_colour_formula' => false,
+                'products' => [],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($category->id, $service->fresh()->service_category_id);
+        $this->assertSame($old, Appointment::query()->sole()->service_category_id);
     }
 
     public function test_a_new_appointment_copies_the_service_price_and_duration_and_the_hourly_rate(): void

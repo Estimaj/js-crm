@@ -112,9 +112,15 @@ class AppointmentsController extends Controller
         $startsAt = $request->startsAt();
         $duration = (int) $request->duration();
 
-        // Price, duration and Hourly rate stay as copied unless edited here.
+        $serviceId = $request->integer('service_id');
+
+        // Price, duration and Hourly rate stay as copied unless edited here. The
+        // category follows the Service only when the Service itself changes.
         $appointment->update([
-            'service_id' => $request->integer('service_id'),
+            'service_id' => $serviceId,
+            'service_category_id' => $serviceId === $appointment->service_id
+                ? $appointment->service_category_id
+                : Service::withTrashed()->findOrFail($serviceId)->service_category_id,
             'starts_at' => $startsAt,
             'ends_at' => $startsAt->addMinutes($duration),
             'duration_minutes' => $duration,

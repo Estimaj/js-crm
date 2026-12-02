@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Books an Appointment for a Staff member. It starts Pending and copies the
- * Service's price and duration and the current Hourly rate. A new Client can be
+ * Service's category, price and duration and the current Hourly rate. A new Client can be
  * created in the same step.
  */
 final class BookingService
@@ -44,6 +44,7 @@ final class BookingService
                 'client_id' => $client->id,
                 'user_id' => $by->id,
                 'service_id' => $service->id,
+                'service_category_id' => $service->service_category_id,
                 'starts_at' => $startsAt,
                 'ends_at' => $startsAt->addMinutes($duration),
                 'status' => AppointmentStatus::Pending->value,
