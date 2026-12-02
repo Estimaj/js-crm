@@ -49,8 +49,8 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
     };
 
     return (
-        <form onSubmit={submit} className="flex items-start gap-2">
-            <div className="grid flex-1 gap-1.5">
+        <form onSubmit={submit} className="flex flex-wrap items-start gap-2">
+            <div className="grid min-w-0 flex-1 basis-full gap-1.5 sm:basis-48">
                 <Input aria-label={`Nome de ${category.name}`} value={data.name} onChange={(e) => setData('name', e.target.value)} autoFocus />
                 <InputError message={errors.name} />
             </div>
