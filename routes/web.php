@@ -12,6 +12,7 @@ use App\Http\Controllers\PaymentsController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\PurchasesController;
 use App\Http\Controllers\ReportsController;
+use App\Http\Controllers\ServiceCategoriesController;
 use App\Http\Controllers\ServicesController;
 use App\Http\Controllers\StockMovementsController;
 use App\Http\Controllers\SuppliersController;
@@ -59,6 +60,10 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('services', ServicesController::class)
         ->parameters(['services' => 'service'])
         ->except('show');
+
+    Route::resource('service-categories', ServiceCategoriesController::class)
+        ->parameters(['service-categories' => 'category'])
+        ->only(['index', 'store', 'update']);
 
     Route::get('finance', FinanceController::class)->name('finance');
     Route::post('finance/expenses', [ExpensesController::class, 'store'])->name('finance.expenses.store');

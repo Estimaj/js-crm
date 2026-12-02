@@ -1,0 +1,122 @@
+import { FormField } from '@/components/form-card';
+import InputError from '@/components/input-error';
+import { PageHeader } from '@/components/page-header';
+import { TableCard } from '@/components/table-card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import AppLayout from '@/layouts/app-layout';
+import { type BreadcrumbItem } from '@/types';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { FormEventHandler, useState } from 'react';
+
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: 'Serviços e Preços', href: '/services' },
+    { title: 'Categorias', href: '/service-categories' },
+];
+
+interface CategoryRow {
+    id: number;
+    name: string;
+}
+
+function CreateForm() {
+    const { data, setData, post, errors, processing, reset } = useForm({ name: '' });
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+        post('/service-categories', { preserveScroll: true, onSuccess: () => reset() });
+    };
+
+    return (
+        <form onSubmit={submit} className="mb-4 flex max-w-xl items-start gap-2">
+            <FormField label="Nova categoria" htmlFor="new-category" className="flex-1">
+                <Input id="new-category" value={data.name} onChange={(e) => setData('name', e.target.value)} />
+                <InputError message={errors.name} />
+            </FormField>
+            <Button type="submit" disabled={processing} className="mt-[1.375rem]">
+                Criar categoria
+            </Button>
+        </form>
+    );
+}
+
+function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () => void }) {
+    const { data, setData, put, errors, processing } = useForm({ name: category.name });
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+        put(`/service-categories/${category.id}`, { preserveScroll: true, onSuccess: onDone });
+    };
+
+    return (
+        <form onSubmit={submit} className="flex items-start gap-2">
+            <div className="grid flex-1 gap-1.5">
+                <Input aria-label={`Nome de ${category.name}`} value={data.name} onChange={(e) => setData('name', e.target.value)} autoFocus />
+                <InputError message={errors.name} />
+            </div>
+            <Button type="submit" disabled={processing}>
+                Guardar
+            </Button>
+            <Button type="button" variant="outline" onClick={onDone}>
+                Cancelar
+            </Button>
+        </form>
+    );
+}
+
+export default function ServiceCategoriesIndex({ categories }: { categories: CategoryRow[] }) {
+    const [editing, setEditing] = useState<number | null>(null);
+
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title="Categorias" />
+
+            <PageHeader label="Catálogo do salão" title="Categorias" subtitle="Agrupe os seus serviços por categoria.">
+                <Button asChild variant="outline">
+                    <Link href="/services">Serviços</Link>
+                </Button>
+            </PageHeader>
+
+            <CreateForm />
+
+            <TableCard>
+                {categories.length === 0 ? (
+                    <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há categorias.</p>
+                ) : (
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>
+                                    <span className="sr-only">Ações</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {categories.map((category) => (
+                                <tr key={category.id}>
+                                    {editing === category.id ? (
+                                        <td colSpan={2}>
+                                            <RenameForm category={category} onDone={() => setEditing(null)} />
+                                        </td>
+                                    ) : (
+                                        <>
+                                            <td>
+                                                <strong>{category.name}</strong>
+                                            </td>
+                                            <td className="text-right">
+                                                <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
+                                                    Renomear
+                                                </Button>
+                                            </td>
+                                        </>
+                                    )}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </TableCard>
+        </AppLayout>
+    );
+}

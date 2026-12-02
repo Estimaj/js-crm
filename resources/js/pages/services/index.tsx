@@ -35,6 +35,9 @@ export default function ServicesIndex({ services }: { services: ServiceRow[] }) 
             <Head title="Serviços e Preços" />
 
             <PageHeader label="Catálogo do salão" title="Serviços e preços" subtitle="Os seus serviços, organizados num só lugar.">
+                <Button asChild variant="outline">
+                    <Link href="/service-categories">Categorias</Link>
+                </Button>
                 <Button asChild>
                     <Link href="/services/create">Novo serviço</Link>
                 </Button>
