@@ -131,9 +131,11 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                         </td>
                                     ) : (
                                         <>
-                                            <td>
+                                            <td className="max-w-[9rem] break-words whitespace-normal sm:max-w-none">
                                                 <strong className={category.archived ? 'text-muted-foreground' : undefined}>{category.name}</strong>
-                                                {category.archived && <span className="text-muted-foreground ml-2 text-xs">Arquivada</span>}
+                                                {category.archived && (
+                                                    <span className="text-muted-foreground block text-xs sm:ml-2 sm:inline">Arquivada</span>
+                                                )}
                                                 {restoreError?.id === category.id && (
                                                     <InputError message={restoreError.message} className="mt-1 max-w-[11rem] whitespace-normal" />
                                                 )}
@@ -142,15 +144,33 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                             <td>
                                                 <div className="flex flex-wrap justify-end gap-2">
                                                     {category.archived ? (
-                                                        <Button type="button" variant="outline" size="sm" onClick={() => restore(category)}>
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            aria-label={`Restaurar ${category.name}`}
+                                                            onClick={() => restore(category)}
+                                                        >
                                                             Restaurar
                                                         </Button>
                                                     ) : (
                                                         <>
-                                                            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                aria-label={`Renomear ${category.name}`}
+                                                                onClick={() => setEditing(category.id)}
+                                                            >
                                                                 Renomear
                                                             </Button>
-                                                            <Button type="button" variant="outline" size="sm" onClick={() => remove(category)}>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                aria-label={`Eliminar ${category.name}`}
+                                                                onClick={() => remove(category)}
+                                                            >
                                                                 Eliminar
                                                             </Button>
                                                         </>
