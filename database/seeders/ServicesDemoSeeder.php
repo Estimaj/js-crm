@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use Illuminate\Database\Seeder;
 
 /**
@@ -42,9 +43,11 @@ class ServicesDemoSeeder extends Seeder
     public function run(): void
     {
         $products = Product::pluck('id', 'name');
+        $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);
 
         foreach (self::SERVICES as [$name, $minutes, $price, $usesColourFormula, $used]) {
             $service = Service::create([
+                'service_category_id' => $category->id,
                 'name' => $name,
                 'duration_minutes' => $minutes,
                 'price' => $price * 1000,

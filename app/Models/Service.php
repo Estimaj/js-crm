@@ -6,6 +6,7 @@ use App\Concerns\HasSelectable;
 use Database\Factories\ServiceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -22,7 +23,7 @@ class Service extends Model
     use HasSelectable;
     use SoftDeletes;
 
-    protected $fillable = ['name', 'duration_minutes', 'price', 'uses_colour_formula'];
+    protected $fillable = ['name', 'duration_minutes', 'price', 'uses_colour_formula', 'service_category_id'];
 
     protected function casts(): array
     {
@@ -31,6 +32,12 @@ class Service extends Model
             'price' => 'integer',
             'uses_colour_formula' => 'boolean',
         ];
+    }
+
+    /** @return BelongsTo<ServiceCategory, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ServiceCategory::class, 'service_category_id')->withTrashed();
     }
 
     /** @return HasMany<ServiceProduct, $this> */

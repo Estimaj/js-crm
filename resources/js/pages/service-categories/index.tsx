@@ -17,6 +17,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 interface CategoryRow {
     id: number;
     name: string;
+    services_count: number;
 }
 
 function CreateForm() {
@@ -87,6 +88,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                         <thead>
                             <tr>
                                 <th>Nome</th>
+                                <th>Serviços</th>
                                 <th>
                                     <span className="sr-only">Ações</span>
                                 </th>
@@ -96,7 +98,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                             {categories.map((category) => (
                                 <tr key={category.id}>
                                     {editing === category.id ? (
-                                        <td colSpan={2}>
+                                        <td colSpan={3}>
                                             <RenameForm category={category} onDone={() => setEditing(null)} />
                                         </td>
                                     ) : (
@@ -104,6 +106,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                             <td>
                                                 <strong>{category.name}</strong>
                                             </td>
+                                            <td>{category.services_count}</td>
                                             <td className="text-right">
                                                 <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
                                                     Renomear

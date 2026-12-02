@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 type LineValues = {
@@ -14,8 +14,14 @@ type LineValues = {
     quantity: string;
 };
 
+interface CategoryOption {
+    id: number;
+    name: string;
+}
+
 interface ServiceValues {
     id: number;
+    service_category_id: number;
     name: string;
     duration_minutes: string;
     price: string;
@@ -54,19 +60,23 @@ export default function ServicesForm({
     service,
     hourly_rate,
     products,
+    categories,
 }: {
     service: ServiceValues | null;
     hourly_rate: number;
     products: ProductOption[];
+    categories: CategoryOption[];
 }) {
     const emptyLine: LineValues = { product_id: '', quantity: '' };
     const { data, setData, post, put, errors, processing } = useForm<{
+        service_category_id: number | '';
         name: string;
         duration_minutes: string;
         price: string;
         uses_colour_formula: boolean;
         products: LineValues[];
     }>({
+        service_category_id: service?.service_category_id ?? '',
         name: service?.name ?? '',
         duration_minutes: service?.duration_minutes ?? '',
         price: service?.price ?? '',
@@ -125,6 +135,38 @@ export default function ServicesForm({
                         </Label>
                         <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                         <InputError message={errors.name} />
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label className={labelClass} htmlFor="service_category_id">
+                            Categoria
+                        </Label>
+                        {categories.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                Ainda não há categorias.{' '}
+                                <Link href="/service-categories" className="underline">
+                                    Criar categoria em Categorias
+                                </Link>
+                            </p>
+                        ) : (
+                            <select
+                                id="service_category_id"
+                                value={data.service_category_id}
+                                onChange={(e) => setData('service_category_id', Number(e.target.value))}
+                                className={selectClass}
+                                required
+                            >
+                                <option value="" disabled>
+                                    Escolher categoria
+                                </option>
+                                {categories.map((category) => (
+                                    <option key={category.id} value={category.id}>
+                                        {category.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                        <InputError message={errors.service_category_id} />
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">

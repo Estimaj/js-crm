@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,6 +43,19 @@ class ServiceCategoriesTest extends TestCase
                 ->has('categories', 2)
                 ->where('categories.0.name', 'Cabelo')
                 ->where('categories.1.name', 'Unhas'));
+    }
+
+    public function test_it_counts_the_active_services_in_each_category(): void
+    {
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
+        Service::factory()->count(2)->create(['service_category_id' => $hair->id]);
+        Service::factory()->create(['service_category_id' => $hair->id])->delete();
+
+        $this->actingAs($this->user)->get('/service-categories')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('categories.0.services_count', 2)
+                ->where('categories.1.services_count', 0));
     }
 
     public function test_it_shows_an_empty_list_when_there_are_no_categories(): void
