@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use App\Models\Appointment;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\User;
@@ -29,9 +30,11 @@ class ServiceCategoriesTest extends TestCase
         $this->get('/service-categories')->assertRedirect('/login');
         $this->post('/service-categories', ['name' => 'Cabelo'])->assertRedirect('/login');
         $this->put('/service-categories/'.$category->id, ['name' => 'Unhas'])->assertRedirect('/login');
+        $this->delete('/service-categories/'.$category->id)->assertRedirect('/login');
+        $this->post('/service-categories/'.$category->id.'/restore')->assertRedirect('/login');
     }
 
-    public function test_it_lists_active_categories_by_name(): void
+    public function test_it_lists_active_categories_by_name_then_archived_ones(): void
     {
         ServiceCategory::factory()->create(['name' => 'Unhas']);
         ServiceCategory::factory()->create(['name' => 'Cabelo']);
@@ -40,9 +43,69 @@ class ServiceCategoriesTest extends TestCase
         $this->actingAs($this->user)->get('/service-categories')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('service-categories/index')
-                ->has('categories', 2)
+                ->has('categories', 3)
                 ->where('categories.0.name', 'Cabelo')
-                ->where('categories.1.name', 'Unhas'));
+                ->where('categories.0.archived', false)
+                ->where('categories.1.name', 'Unhas')
+                ->where('categories.2.name', 'Antiga')
+                ->where('categories.2.archived', true));
+    }
+
+    public function test_archiving_removes_the_category_from_the_service_form_select(): void
+    {
+        $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        ServiceCategory::factory()->create(['name' => 'Unhas']);
+
+        $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
+            ->assertRedirect('/service-categories');
+
+        $this->actingAs($this->user)->get('/services/create')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('categories', 1)
+                ->where('categories.0.name', 'Unhas'));
+    }
+
+    public function test_archiving_keeps_the_category_on_its_services_and_appointments(): void
+    {
+        $category = ServiceCategory::factory()->create();
+        $service = Service::factory()->create(['service_category_id' => $category->id]);
+        $appointment = Appointment::factory()->create([
+            'service_id' => $service->id,
+            'service_category_id' => $category->id,
+        ]);
+
+        $this->actingAs($this->user)->delete('/service-categories/'.$category->id);
+
+        $this->assertNotNull(ServiceCategory::withTrashed()->find($category->id)->deleted_at);
+        $this->assertSame($category->id, $service->fresh()->service_category_id);
+        $this->assertSame($category->id, $appointment->fresh()->service_category_id);
+    }
+
+    public function test_restoring_returns_the_category_to_the_list_and_the_select(): void
+    {
+        $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $category->delete();
+
+        $this->actingAs($this->user)->post('/service-categories/'.$category->id.'/restore')
+            ->assertRedirect('/service-categories');
+
+        $this->assertNull($category->fresh()->deleted_at);
+        $this->actingAs($this->user)->get('/service-categories')
+            ->assertInertia(fn (Assert $page) => $page->where('categories.0.archived', false));
+        $this->actingAs($this->user)->get('/services/create')
+            ->assertInertia(fn (Assert $page) => $page->has('categories', 1));
+    }
+
+    public function test_restoring_is_refused_when_an_active_category_has_the_same_name(): void
+    {
+        $archived = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $archived->delete();
+        ServiceCategory::factory()->create(['name' => 'Cabelo']);
+
+        $this->actingAs($this->user)->post('/service-categories/'.$archived->id.'/restore')
+            ->assertSessionHasErrors(['name' => 'Já existe uma categoria com este nome.']);
+
+        $this->assertNotNull(ServiceCategory::withTrashed()->find($archived->id)->deleted_at);
     }
 
     public function test_it_counts_the_active_services_in_each_category(): void

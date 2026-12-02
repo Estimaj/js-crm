@@ -63,7 +63,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::resource('service-categories', ServiceCategoriesController::class)
         ->parameters(['service-categories' => 'category'])
-        ->only(['index', 'store', 'update']);
+        ->only(['index', 'store', 'update', 'destroy']);
+    Route::post('service-categories/{category}/restore', [ServiceCategoriesController::class, 'restore'])
+        ->withTrashed()
+        ->name('service-categories.restore');
 
     Route::get('finance', FinanceController::class)->name('finance');
     Route::post('finance/expenses', [ExpensesController::class, 'store'])->name('finance.expenses.store');

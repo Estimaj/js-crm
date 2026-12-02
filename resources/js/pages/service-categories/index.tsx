@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -18,6 +18,7 @@ interface CategoryRow {
     id: number;
     name: string;
     services_count: number;
+    archived: boolean;
 }
 
 function CreateForm() {
@@ -67,6 +68,29 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
 
 export default function ServiceCategoriesIndex({ categories }: { categories: CategoryRow[] }) {
     const [editing, setEditing] = useState<number | null>(null);
+    const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
+
+    const archive = (category: CategoryRow) => {
+        if (
+            window.confirm(
+                `Arquivar "${category.name}"? Deixa de aparecer ao escolher a categoria de um serviço, mas os serviços e marcações mantêm-na.`,
+            )
+        ) {
+            router.delete(`/service-categories/${category.id}`, { preserveScroll: true });
+        }
+    };
+
+    const restore = (category: CategoryRow) => {
+        setRestoreError(null);
+        router.post(
+            `/service-categories/${category.id}/restore`,
+            {},
+            {
+                preserveScroll: true,
+                onError: (errors) => setRestoreError({ id: category.id, message: errors.name }),
+            },
+        );
+    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -104,13 +128,26 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                     ) : (
                                         <>
                                             <td>
-                                                <strong>{category.name}</strong>
+                                                <strong className={category.archived ? 'text-muted-foreground' : undefined}>{category.name}</strong>
+                                                {category.archived && <span className="text-muted-foreground ml-2 text-xs">Arquivada</span>}
+                                                {restoreError?.id === category.id && <InputError message={restoreError.message} className="mt-1" />}
                                             </td>
                                             <td>{category.services_count}</td>
-                                            <td className="text-right">
-                                                <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
-                                                    Renomear
-                                                </Button>
+                                            <td className="space-x-2 text-right">
+                                                {category.archived ? (
+                                                    <Button type="button" variant="outline" size="sm" onClick={() => restore(category)}>
+                                                        Restaurar
+                                                    </Button>
+                                                ) : (
+                                                    <>
+                                                        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
+                                                            Renomear
+                                                        </Button>
+                                                        <Button type="button" variant="outline" size="sm" onClick={() => archive(category)}>
+                                                            Arquivar
+                                                        </Button>
+                                                    </>
+                                                )}
                                             </td>
                                         </>
                                     )}
