@@ -5,15 +5,13 @@ namespace App\Services\Dashboard;
 use App\Enums\AppointmentStatus;
 use App\Enums\ObligationStatus;
 use App\Enums\QuantityUnit;
-use App\Enums\StockMovementType;
 use App\Enums\Weekday;
 use App\Models\Appointment;
 use App\Models\Obligation;
 use App\Models\Product;
-use App\Models\Service;
-use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\Appointments\AppointmentRowService;
+use App\Services\Appointments\VisitCostService;
 use App\Services\Business\BalanceService;
 use App\Services\Business\ObligationsService;
 use App\Support\Format;
@@ -193,18 +191,7 @@ final class DashboardService
             ->where('starts_at', '<', $to)
             ->get(['id', 'price', 'duration_minutes', 'hourly_rate']);
 
-        // Outbound movements that were not reversed: a reopened and completed-again Visit counts its stock once.
-        $stockCost = StockMovement::query()
-            ->where('type', StockMovementType::Outbound->value)
-            ->whereIn('appointment_id', $visits->modelKeys())
-            ->whereDoesntHave('reversal')
-            ->selectRaw('appointment_id, SUM(total_cost) as cost')
-            ->groupBy('appointment_id')
-            ->pluck('cost', 'appointment_id');
-
-        return $visits->sum(fn (Appointment $visit) => $visit->price
-            - Service::labourCost($visit->duration_minutes, $visit->hourly_rate)
-            + (int) ($stockCost[$visit->id] ?? 0)); // outbound costs are stored negative
+        return (new VisitCostService)->margin($visits);
     }
 
     /** The Expenses of the day from the Balance service: paid Expenses on their date plus confirmed Purchases. */
