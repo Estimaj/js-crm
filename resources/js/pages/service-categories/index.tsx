@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler, useState } from 'react';
+import { FormEventHandler, useEffect, useMemo, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Serviços e Preços', href: '/services' },
@@ -67,7 +67,15 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
 }
 
 function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; targets: CategoryRow[]; onDone: () => void }) {
-    const { data, setData, post, errors, processing } = useForm({ target_id: '' });
+    const { data, setData, post, errors, processing, clearErrors } = useForm({ target_id: '' });
+
+    // A chosen target that is archived or deleted while the form is open drops out of the list: forget it.
+    useEffect(() => {
+        if (data.target_id !== '' && !targets.some((t) => String(t.id) === data.target_id)) {
+            setData('target_id', '');
+            clearErrors();
+        }
+    }, [targets, data.target_id, setData, clearErrors]);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -103,8 +111,9 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
 }
 
 export default function ServiceCategoriesIndex({ categories }: { categories: CategoryRow[] }) {
-    const [editing, setEditing] = useState<number | null>(null);
-    const [replacing, setReplacing] = useState<number | null>(null);
+    // One inline form at a time: rename or replace, on a single row.
+    const [open, setOpen] = useState<{ kind: 'rename' | 'replace'; id: number } | null>(null);
+    const activeIds = useMemo(() => categories.filter((c) => !c.archived).map((c) => c.id), [categories]);
     const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
 
     const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
@@ -162,16 +171,16 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                         <tbody>
                             {categories.map((category) => (
                                 <tr key={category.id}>
-                                    {editing === category.id ? (
+                                    {open?.kind === 'rename' && open.id === category.id ? (
                                         <td colSpan={3}>
-                                            <RenameForm category={category} onDone={() => setEditing(null)} />
+                                            <RenameForm category={category} onDone={() => setOpen(null)} />
                                         </td>
-                                    ) : replacing === category.id ? (
+                                    ) : open?.kind === 'replace' && open.id === category.id ? (
                                         <td colSpan={3}>
                                             <ReplaceForm
                                                 category={category}
                                                 targets={categories.filter((c) => !c.archived && c.id !== category.id)}
-                                                onDone={() => setReplacing(null)}
+                                                onDone={() => setOpen(null)}
                                             />
                                         </td>
                                     ) : (
@@ -205,19 +214,21 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                                 variant="outline"
                                                                 size="sm"
                                                                 aria-label={`Renomear ${category.name}`}
-                                                                onClick={() => setEditing(category.id)}
+                                                                onClick={() => setOpen({ kind: 'rename', id: category.id })}
                                                             >
                                                                 Renomear
                                                             </Button>
-                                                            <Button
-                                                                type="button"
-                                                                variant="outline"
-                                                                size="sm"
-                                                                aria-label={`Substituir ${category.name}`}
-                                                                onClick={() => setReplacing(category.id)}
-                                                            >
-                                                                Substituir
-                                                            </Button>
+                                                            {activeIds.some((id) => id !== category.id) && (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    aria-label={`Substituir ${category.name}`}
+                                                                    onClick={() => setOpen({ kind: 'replace', id: category.id })}
+                                                                >
+                                                                    Substituir
+                                                                </Button>
+                                                            )}
                                                             <Button
                                                                 type="button"
                                                                 variant="outline"
