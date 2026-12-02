@@ -84,6 +84,7 @@ export default function ServicesForm({
         uses_colour_formula: service?.uses_colour_formula ?? false,
         products: service?.products ?? [],
     });
+    const categoryArchived = service?.service_category_id != null && !categories.some((category) => category.id === service.service_category_id);
     const lineErrors = errors as Record<string, string | undefined>;
 
     const title = service ? 'Editar serviço' : 'Novo serviço';
@@ -144,7 +145,7 @@ export default function ServicesForm({
                         </Label>
                         {categories.length === 0 ? (
                             <p className="text-muted-foreground text-sm">
-                                Ainda não há categorias.{' '}
+                                Não há categorias ativas.{' '}
                                 <Link href="/service-categories" className="underline">
                                     Criar categoria em Categorias
                                 </Link>
@@ -166,6 +167,9 @@ export default function ServicesForm({
                                     </option>
                                 ))}
                             </select>
+                        )}
+                        {categoryArchived && categories.length > 0 && (
+                            <p className="text-muted-foreground text-sm">A categoria deste serviço está arquivada. Escolha outra.</p>
                         )}
                         <InputError message={errors.service_category_id} />
                     </div>

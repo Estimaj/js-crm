@@ -3,29 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ServiceCategoryRequest;
+use App\Http\Requests\ServiceCategoryRestoreRequest;
 use App\Models\ServiceCategory;
+use App\Services\Services\ServiceCategoryService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ServiceCategoriesController extends Controller
 {
+    public function __construct(private readonly ServiceCategoryService $categories) {}
+
     public function index(): Response
     {
         return Inertia::render('service-categories/index', [
-            'categories' => ServiceCategory::query()
-                ->withTrashed()
-                ->withCount('services')
-                ->orderByRaw('deleted_at is not null')
-                ->orderBy('name')
-                ->get(['id', 'name', 'deleted_at'])
-                ->map(fn (ServiceCategory $category) => [
-                    'id' => $category->id,
-                    'name' => $category->name,
-                    'services_count' => $category->services_count,
-                    'archived' => $category->trashed(),
-                ]),
+            'categories' => $this->categories->rows(),
         ]);
     }
 
@@ -49,7 +41,7 @@ class ServiceCategoriesController extends Controller
      */
     public function destroy(ServiceCategory $category): RedirectResponse
     {
-        $category->delete();
+        $this->categories->archive($category);
 
         return to_route('service-categories.index');
     }
@@ -57,13 +49,9 @@ class ServiceCategoriesController extends Controller
     /**
      * Restores an archived category, unless an active one now has its name.
      */
-    public function restore(ServiceCategory $category): RedirectResponse
+    public function restore(ServiceCategoryRestoreRequest $request, ServiceCategory $category): RedirectResponse
     {
-        if (ServiceCategory::query()->where('name', $category->name)->exists()) {
-            throw ValidationException::withMessages(['name' => 'Já existe uma categoria com este nome.']);
-        }
-
-        $category->restore();
+        $this->categories->restore($category);
 
         return to_route('service-categories.index');
     }

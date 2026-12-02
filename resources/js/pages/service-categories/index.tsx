@@ -133,21 +133,23 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                 {restoreError?.id === category.id && <InputError message={restoreError.message} className="mt-1" />}
                                             </td>
                                             <td>{category.services_count}</td>
-                                            <td className="space-x-2 text-right">
-                                                {category.archived ? (
-                                                    <Button type="button" variant="outline" size="sm" onClick={() => restore(category)}>
-                                                        Restaurar
-                                                    </Button>
-                                                ) : (
-                                                    <>
-                                                        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
-                                                            Renomear
+                                            <td>
+                                                <div className="flex flex-wrap justify-end gap-2">
+                                                    {category.archived ? (
+                                                        <Button type="button" variant="outline" size="sm" onClick={() => restore(category)}>
+                                                            Restaurar
                                                         </Button>
-                                                        <Button type="button" variant="outline" size="sm" onClick={() => archive(category)}>
-                                                            Arquivar
-                                                        </Button>
-                                                    </>
-                                                )}
+                                                    ) : (
+                                                        <>
+                                                            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
+                                                                Renomear
+                                                            </Button>
+                                                            <Button type="button" variant="outline" size="sm" onClick={() => archive(category)}>
+                                                                Arquivar
+                                                            </Button>
+                                                        </>
+                                                    )}
+                                                </div>
                                             </td>
                                         </>
                                     )}

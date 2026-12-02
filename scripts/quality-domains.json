@@ -59,6 +59,7 @@
             "app/Http/Controllers/ServiceCategoriesController.php",
             "app/Http/Requests/ServiceRequest.php",
             "app/Http/Requests/ServiceCategoryRequest.php",
+            "app/Http/Requests/ServiceCategoryRestoreRequest.php",
             "app/Services/Services/**",
             "resources/js/pages/services/**",
             "resources/js/pages/service-categories/**",
