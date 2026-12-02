@@ -99,8 +99,9 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
                     ))}
                 </select>
                 <InputError message={errors.target_id} />
+                {targets.length === 0 && <p className="text-muted-foreground text-sm">Não há outra categoria ativa para receber os serviços.</p>}
             </div>
-            <Button type="submit" disabled={processing}>
+            <Button type="submit" disabled={processing || targets.length === 0}>
                 Substituir
             </Button>
             <Button type="button" variant="outline" onClick={onDone}>

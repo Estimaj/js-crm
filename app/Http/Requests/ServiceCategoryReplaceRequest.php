@@ -37,7 +37,7 @@ class ServiceCategoryReplaceRequest extends FormRequest
         return [
             'target_id.required' => 'Escolha a categoria de destino.',
             'target_id.not_in' => 'Escolha uma categoria diferente.',
-            'target_id.exists' => 'Escolha uma categoria ativa.',
+            'target_id.exists' => 'Essa categoria já não está ativa. Escolha outra.',
         ];
     }
 
