@@ -115,6 +115,17 @@ class ServiceCategoriesTest extends TestCase
         $this->assertSame('Cabelo', $category->fresh()->name);
     }
 
+    public function test_renaming_to_the_name_of_an_archived_category_is_allowed(): void
+    {
+        ServiceCategory::factory()->create(['name' => 'Unhas'])->delete();
+        $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+
+        $this->actingAs($this->user)->put('/service-categories/'.$category->id, ['name' => 'Unhas'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Unhas', $category->fresh()->name);
+    }
+
     public function test_renaming_with_a_blank_name_is_refused(): void
     {
         $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);

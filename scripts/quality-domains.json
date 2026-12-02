@@ -54,12 +54,18 @@
         "files": [
             "app/Models/Service.php",
             "app/Models/ServiceProduct.php",
+            "app/Models/ServiceCategory.php",
             "app/Http/Controllers/ServicesController.php",
+            "app/Http/Controllers/ServiceCategoriesController.php",
             "app/Http/Requests/ServiceRequest.php",
+            "app/Http/Requests/ServiceCategoryRequest.php",
             "app/Services/Services/**",
             "resources/js/pages/services/**",
+            "resources/js/pages/service-categories/**",
+            "database/factories/ServiceCategoryFactory.php",
             "database/migrations/*_create_services_table.php",
-            "database/migrations/*_create_service_products_table.php"
+            "database/migrations/*_create_service_products_table.php",
+            "database/migrations/*_create_service_categories_table.php"
         ],
         "tests": ["tests/Feature/Services/**"]
     },
