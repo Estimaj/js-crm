@@ -130,7 +130,9 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                             <td>
                                                 <strong className={category.archived ? 'text-muted-foreground' : undefined}>{category.name}</strong>
                                                 {category.archived && <span className="text-muted-foreground ml-2 text-xs">Arquivada</span>}
-                                                {restoreError?.id === category.id && <InputError message={restoreError.message} className="mt-1" />}
+                                                {restoreError?.id === category.id && (
+                                                    <InputError message={restoreError.message} className="mt-1 max-w-[11rem] whitespace-normal" />
+                                                )}
                                             </td>
                                             <td>{category.services_count}</td>
                                             <td>

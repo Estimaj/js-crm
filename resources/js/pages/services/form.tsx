@@ -168,10 +168,20 @@ export default function ServicesForm({
                                 ))}
                             </select>
                         )}
-                        {categoryArchived && categories.length > 0 && (
-                            <p className="text-muted-foreground text-sm">A categoria deste serviço está arquivada. Escolha outra.</p>
+                        {categoryArchived && (
+                            <p className="text-muted-foreground text-sm">
+                                {categories.length > 0
+                                    ? 'A categoria deste serviço está arquivada. Escolha outra.'
+                                    : 'A categoria deste serviço está arquivada. Crie ou restaure uma categoria.'}
+                            </p>
                         )}
-                        <InputError message={errors.service_category_id} />
+                        <InputError
+                            message={
+                                categoryArchived && data.service_category_id === '' && errors.service_category_id
+                                    ? 'Escolha uma categoria ativa para guardar este serviço.'
+                                    : errors.service_category_id
+                            }
+                        />
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
