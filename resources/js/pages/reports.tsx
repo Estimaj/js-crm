@@ -149,7 +149,7 @@ function ServiceTableRow({ line, strong = false }: { line: ServiceLine; strong?:
         <tr>
             <td className={strong ? undefined : '!pl-8'}>
                 <Name>{line.name}</Name>
-                {line.revenue !== '—' && (
+                {(line.revenue !== '—' || line.cost !== '—') && (
                     <span className="text-muted-foreground block text-xs whitespace-normal sm:hidden">
                         {line.share} · Custo {line.cost} · Margem {line.margin}
                     </span>
