@@ -23,6 +23,8 @@ class AppointmentFactory extends Factory
             'client_id' => Client::factory(),
             'user_id' => User::factory(),
             'service_id' => Service::factory(),
+            // The category of the Service the Appointment is for.
+            'service_category_id' => fn (array $attributes) => Service::withTrashed()->findOrFail($attributes['service_id'])->service_category_id,
             'starts_at' => '2026-11-23 10:00:00',
             'ends_at' => '2026-11-23 11:00:00',
             'status' => AppointmentStatus::Pending->value,

@@ -15,7 +15,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * One Service for one Client with one Staff member at a set time. Price,
  * duration and Hourly rate are copied when it is created (ADR 0002: thousandths),
- * so later changes to the Service or the Hourly rate do not alter it.
+ * so later changes to the Service or the Hourly rate do not alter it. The
+ * Service category is copied the same way, and follows the Service only when
+ * the Appointment's Service is changed.
  *
  * @property Carbon $starts_at
  * @property Carbon $ends_at
@@ -28,7 +30,7 @@ class Appointment extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'client_id', 'user_id', 'service_id', 'starts_at', 'ends_at', 'status',
+        'client_id', 'user_id', 'service_id', 'service_category_id', 'starts_at', 'ends_at', 'status',
         'price', 'duration_minutes', 'hourly_rate', 'colour_formula', 'notes',
     ];
 

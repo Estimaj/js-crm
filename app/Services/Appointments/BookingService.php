@@ -13,11 +13,24 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Books an Appointment for a Staff member. It starts Pending and copies the
- * Service's price and duration and the current Hourly rate. A new Client can be
+ * Service's category, price and duration and the current Hourly rate. A new Client can be
  * created in the same step.
  */
 final class BookingService
 {
+    /**
+     * The category an Appointment has once it is edited to the given Service:
+     * its own while the Service stays the same, the new Service's when it changes.
+     */
+    public function categoryAfterEdit(Appointment $appointment, int $serviceId): int
+    {
+        if ($serviceId === $appointment->service_id) {
+            return $appointment->service_category_id;
+        }
+
+        return Service::withTrashed()->findOrFail($serviceId)->service_category_id;
+    }
+
     public function book(
         User $by,
         Service $service,
@@ -44,6 +57,7 @@ final class BookingService
                 'client_id' => $client->id,
                 'user_id' => $by->id,
                 'service_id' => $service->id,
+                'service_category_id' => $service->service_category_id,
                 'starts_at' => $startsAt,
                 'ends_at' => $startsAt->addMinutes($duration),
                 'status' => AppointmentStatus::Pending->value,
