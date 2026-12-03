@@ -19,7 +19,7 @@ final class ReviewersConfigTest extends TestCase
 
     private const SCRIPT = __DIR__.'/../../../scripts/post-review-comment.sh';
 
-    /** @var array{implement: array{model: string, effort?: string}, models: array<string, array{model: string, effort?: string}>, reviewers: array<string, array{model: string, allow: list<string>}>} */
+    /** @var array{implement: array{model: string, effort?: string, timeLimitMinutes?: int}, models: array<string, array{model: string, effort?: string}>, reviewers: array<string, array{model: string, allow: list<string>}>} */
     private array $config;
 
     /** A throwaway folder per test, holding a fake gh and the runner's round folder. */
@@ -53,7 +53,13 @@ final class ReviewersConfigTest extends TestCase
 
     public function test_the_implement_sessions_run_on_haiku_at_xhigh_from_their_own_entry(): void
     {
-        $this->assertSame(['model' => 'claude-haiku-5-5', 'effort' => 'xhigh'], $this->config['implement']);
+        $this->assertSame('claude-haiku-5-5', $this->config['implement']['model']);
+        $this->assertSame('xhigh', $this->config['implement']['effort']);
+    }
+
+    public function test_the_implement_sessions_have_a_wall_clock_limit_in_the_configuration(): void
+    {
+        $this->assertSame(45, $this->config['implement']['timeLimitMinutes']);
     }
 
     public function test_every_tier_and_the_implement_entry_name_a_model_and_an_effort_level_when_they_set_one(): void
