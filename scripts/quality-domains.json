@@ -65,7 +65,8 @@
             "database/factories/ServiceCategoryFactory.php",
             "database/migrations/*_create_services_table.php",
             "database/migrations/*_create_service_products_table.php",
-            "database/migrations/*_create_service_categories_table.php"
+            "database/migrations/*_create_service_categories_table.php",
+            "database/migrations/*_add_service_category_to_services_table.php"
         ],
         "tests": ["tests/Feature/Services/**"]
     },

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Rules\MoneyFormat;
 use App\Support\Format;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -17,6 +18,8 @@ class ServiceRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Active categories only: a Service whose category was archived picks another one to save.
+            'service_category_id' => ['required', 'integer', ServiceCategory::selectableExists()],
             'name' => ['required', 'string', 'max:255'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
             'price' => ['required', 'string', new MoneyFormat],
@@ -41,6 +44,7 @@ class ServiceRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'service_category_id' => 'categoria',
             'name' => 'nome',
             'duration_minutes' => 'duração',
             'price' => 'preço',
@@ -57,6 +61,7 @@ class ServiceRequest extends FormRequest
     public function serviceAttributes(): array
     {
         return [
+            'service_category_id' => $this->integer('service_category_id'),
             'name' => $this->string('name')->trim()->toString(),
             'duration_minutes' => $this->integer('duration_minutes'),
             'price' => (int) Format::parseThousandths($this->string('price')->toString()),

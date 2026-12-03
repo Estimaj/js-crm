@@ -4,6 +4,7 @@ namespace Tests\Feature\Services;
 
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,6 +17,8 @@ class ServicesTest extends TestCase
     use RefreshDatabase;
 
     private User $user;
+
+    private ?ServiceCategory $category = null;
 
     protected function setUp(): void
     {
@@ -30,7 +33,10 @@ class ServicesTest extends TestCase
      */
     private function validInput(array $overrides = []): array
     {
+        $this->category ??= ServiceCategory::factory()->create();
+
         return array_merge([
+            'service_category_id' => $this->category->id,
             'name' => 'Corte',
             'duration_minutes' => '45',
             'price' => '25,50',
@@ -227,6 +233,97 @@ class ServicesTest extends TestCase
         $this->assertSoftDeleted($service);
         $this->actingAs($this->user)->get('/services')->assertInertia(fn (Assert $page) => $page->has('services', 0));
         $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')->assertNotFound();
+    }
+
+    public function test_a_service_needs_an_active_category(): void
+    {
+        $archived = ServiceCategory::factory()->create();
+        $archived->delete();
+
+        $this->actingAs($this->user)->post('/services', $this->validInput(['service_category_id' => '']))
+            ->assertSessionHasErrors('service_category_id');
+        $this->actingAs($this->user)->post('/services', $this->validInput(['service_category_id' => 9999]))
+            ->assertSessionHasErrors('service_category_id');
+        $this->actingAs($this->user)->post('/services', $this->validInput(['service_category_id' => $archived->id]))
+            ->assertSessionHasErrors('service_category_id');
+
+        $this->assertSame(0, Service::query()->count());
+    }
+
+    public function test_the_form_offers_only_active_categories_and_none_when_there_are_none(): void
+    {
+        $this->actingAs($this->user)->get('/services/create')
+            ->assertInertia(fn (Assert $page) => $page->has('categories', 0));
+
+        ServiceCategory::factory()->create(['name' => 'Unhas']);
+        ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        ServiceCategory::factory()->create(['name' => 'Antiga'])->delete();
+
+        $this->actingAs($this->user)->get('/services/create')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('categories', 2)
+                ->where('categories.0.name', 'Cabelo')
+                ->where('categories.1.name', 'Unhas'));
+    }
+
+    public function test_editing_price_or_duration_leaves_the_category_alone(): void
+    {
+        $service = Service::factory()->create();
+        $category = $service->service_category_id;
+
+        $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
+            'service_category_id' => $category,
+            'duration_minutes' => '90',
+            'price' => '40',
+        ]))->assertRedirect('/services');
+
+        $fresh = $service->fresh();
+        $this->assertSame($category, $fresh->service_category_id);
+        $this->assertSame(90, $fresh->duration_minutes);
+        $this->assertSame(40_000, $fresh->price);
+    }
+
+    public function test_the_edit_form_shows_the_services_category(): void
+    {
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')
+            ->assertInertia(fn (Assert $page) => $page->where('service.service_category_id', $service->service_category_id));
+    }
+
+    public function test_a_service_whose_category_is_archived_must_pick_an_active_one_to_save(): void
+    {
+        $service = Service::factory()->create();
+        $archived = $service->category;
+        $archived->delete();
+        $active = ServiceCategory::factory()->create();
+
+        $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('categories', 1)
+                ->where('categories.0.id', $active->id));
+
+        $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
+            'service_category_id' => $archived->id,
+            'name' => 'Renomeado',
+        ]))->assertSessionHasErrors('service_category_id');
+        $this->assertSame($archived->id, $service->fresh()->service_category_id);
+
+        $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
+            'service_category_id' => $active->id,
+            'name' => 'Renomeado',
+        ]))->assertSessionDoesntHaveErrors();
+        $this->assertSame($active->id, $service->fresh()->service_category_id);
+    }
+
+    public function test_an_archived_service_keeps_its_category(): void
+    {
+        $service = Service::factory()->create();
+        $category = $service->service_category_id;
+
+        $this->actingAs($this->user)->delete('/services/'.$service->id);
+
+        $this->assertSame($category, Service::withTrashed()->find($service->id)->service_category_id);
     }
 
     public function test_the_input_is_validated(): void

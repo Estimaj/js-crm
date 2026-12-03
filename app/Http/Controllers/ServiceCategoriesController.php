@@ -13,7 +13,7 @@ class ServiceCategoriesController extends Controller
     public function index(): Response
     {
         return Inertia::render('service-categories/index', [
-            'categories' => ServiceCategory::query()->orderBy('name')->get(['id', 'name']),
+            'categories' => ServiceCategory::query()->withCount('services')->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

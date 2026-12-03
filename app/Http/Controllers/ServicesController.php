@@ -6,6 +6,7 @@ use App\Enums\QuantityUnit;
 use App\Http\Requests\ServiceRequest;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\ServiceProduct;
 use App\Models\Setting;
 use App\Services\Services\ServiceDeskService;
@@ -52,6 +53,7 @@ class ServicesController extends Controller
         return Inertia::render('services/form', [
             'service' => [
                 'id' => $service->id,
+                'service_category_id' => $service->service_category_id,
                 'name' => $service->name,
                 'duration_minutes' => (string) $service->duration_minutes,
                 'price' => Format::moneyInput($service->price),
@@ -95,6 +97,9 @@ class ServicesController extends Controller
 
         return [
             'hourly_rate' => Setting::current()->hourly_rate,
+            'categories' => ServiceCategory::query()
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'products' => Product::query()
                 ->selectable($productIds)
                 ->orderBy('name')
