@@ -87,8 +87,8 @@ export default function Reports({
                                     </td>
                                 </tr>
                             )}
-                            {services.map((row) => (
-                                <tr key={row.category}>
+                            {services.map((row, index) => (
+                                <tr key={index}>
                                     <td>{row.category}</td>
                                     <td className="text-right">{row.revenue}</td>
                                     <td className="text-right">{row.share}</td>

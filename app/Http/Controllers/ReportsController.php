@@ -62,7 +62,7 @@ class ReportsController extends Controller
             'services' => array_map(fn (array $row) => [
                 'category' => $row['category'],
                 'revenue' => $this->amount($row['revenue']),
-                'share' => $this->share($row['revenue'], $revenue),
+                'share' => $row['revenue'] === 0 ? '—' : $this->share($row['revenue'], $revenue),
                 'cost' => $this->amount($row['cost']),
                 'margin' => $this->amount($row['margin']),
             ], $balance->servicesByCategory($start, $end)),

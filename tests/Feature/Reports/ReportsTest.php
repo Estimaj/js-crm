@@ -174,6 +174,18 @@ class ReportsTest extends TestCase
             ->where('services.0', ['category' => 'Cabelo', 'revenue' => '—', 'share' => '—', 'cost' => '10,00'.self::EUR, 'margin' => '-10,00'.self::EUR]));
     }
 
+    public function test_a_category_with_zero_revenue_shows_a_dash_share_even_when_the_total_is_not_zero(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->visit(ServiceCategory::factory()->create(['name' => 'Cabelo']), 30_000);
+        $this->visit(ServiceCategory::factory()->create(['name' => 'Brinde']), 0);
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->where('services.0.share', '—')
+            ->where('services.0.category', 'Brinde')
+            ->where('services.1.share', '100,0%'));
+    }
+
     public function test_an_archived_category_with_visits_in_the_period_is_shown(): void
     {
         $this->actingAs(User::factory()->create());
