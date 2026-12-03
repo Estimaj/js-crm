@@ -40,7 +40,7 @@ function CreateForm() {
                 <Input id="new-category" value={data.name} onChange={(e) => setData('name', e.target.value)} />
                 <InputError message={errors.name} />
             </FormField>
-            <Button type="submit" disabled={processing} className="mt-[1.375rem]">
+            <Button type="submit" disabled={processing} className="mt-[1.125rem]">
                 Criar categoria
             </Button>
         </form>
