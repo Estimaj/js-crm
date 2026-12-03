@@ -27,4 +27,10 @@ cd "$ROOT"
 # Every line of run.log gets a timestamp. The timestamping loop runs beside the runner, and the
 # exec keeps the runner's own pid, so runner_pids and a caller waiting on this run still work.
 exec > >(while IFS= read -r line || [ -n "$line" ]; do printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$line"; done >>"$STATE_DIR/run.log") 2>&1
+# The Mac must stay awake for the whole run. A sleep mid-session leaves a Claude session
+# waiting on the API for hours. caffeinate holds the machine awake until this pid ends, and
+# the exec below keeps the pid, so the hold lasts exactly as long as the run.
+if command -v caffeinate >/dev/null 2>&1; then
+    caffeinate -i -s -w $$ >/dev/null 2>&1 &
+fi
 exec scripts/implement-stack.sh "$@"
