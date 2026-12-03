@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -70,12 +70,10 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
     const [editing, setEditing] = useState<number | null>(null);
     const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
 
-    const archive = (category: CategoryRow) => {
-        if (
-            window.confirm(
-                `Arquivar "${category.name}"? Deixa de aparecer ao escolher a categoria de um serviço, mas os serviços e marcações mantêm-na.`,
-            )
-        ) {
+    const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
+
+    const remove = (category: CategoryRow) => {
+        if (window.confirm(`Eliminar "${category.name}"? Se já foi usada por um serviço ou marcação, é arquivada em vez de eliminada.`)) {
             router.delete(`/service-categories/${category.id}`, { preserveScroll: true });
         }
     };
@@ -102,6 +100,12 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                 </Button>
             </PageHeader>
 
+            {notice && (
+                <p role="status" className="mb-4 max-w-xl text-sm">
+                    {notice}
+                </p>
+            )}
+
             <CreateForm />
 
             <TableCard>
@@ -127,9 +131,11 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                         </td>
                                     ) : (
                                         <>
-                                            <td>
+                                            <td className="max-w-[9rem] break-words whitespace-normal sm:max-w-none">
                                                 <strong className={category.archived ? 'text-muted-foreground' : undefined}>{category.name}</strong>
-                                                {category.archived && <span className="text-muted-foreground ml-2 text-xs">Arquivada</span>}
+                                                {category.archived && (
+                                                    <span className="text-muted-foreground block text-xs sm:ml-2 sm:inline">Arquivada</span>
+                                                )}
                                                 {restoreError?.id === category.id && (
                                                     <InputError message={restoreError.message} className="mt-1 max-w-[11rem] whitespace-normal" />
                                                 )}
@@ -138,16 +144,34 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                             <td>
                                                 <div className="flex flex-wrap justify-end gap-2">
                                                     {category.archived ? (
-                                                        <Button type="button" variant="outline" size="sm" onClick={() => restore(category)}>
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            aria-label={`Restaurar ${category.name}`}
+                                                            onClick={() => restore(category)}
+                                                        >
                                                             Restaurar
                                                         </Button>
                                                     ) : (
                                                         <>
-                                                            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(category.id)}>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                aria-label={`Renomear ${category.name}`}
+                                                                onClick={() => setEditing(category.id)}
+                                                            >
                                                                 Renomear
                                                             </Button>
-                                                            <Button type="button" variant="outline" size="sm" onClick={() => archive(category)}>
-                                                                Arquivar
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                aria-label={`Eliminar ${category.name}`}
+                                                                onClick={() => remove(category)}
+                                                            >
+                                                                Eliminar
                                                             </Button>
                                                         </>
                                                     )}

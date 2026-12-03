@@ -81,6 +81,70 @@ class ServiceCategoriesTest extends TestCase
         $this->assertSame($category->id, $appointment->fresh()->service_category_id);
     }
 
+    public function test_deleting_an_unused_category_removes_it_outright(): void
+    {
+        $category = ServiceCategory::factory()->create();
+
+        $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
+            ->assertRedirect('/service-categories')
+            ->assertSessionHas('notice', 'Categoria eliminada.');
+
+        $this->assertNull(ServiceCategory::withTrashed()->find($category->id));
+    }
+
+    public function test_deleting_a_category_used_by_a_service_archives_it_and_says_so(): void
+    {
+        $category = ServiceCategory::factory()->create();
+        Service::factory()->create(['service_category_id' => $category->id]);
+
+        $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
+            ->assertSessionHas('notice', 'A categoria já foi usada, por isso foi arquivada em vez de eliminada.');
+
+        $this->assertTrue(ServiceCategory::withTrashed()->findOrFail($category->id)->trashed());
+    }
+
+    public function test_a_category_used_only_by_an_archived_service_counts_as_used(): void
+    {
+        $category = ServiceCategory::factory()->create();
+        Service::factory()->create(['service_category_id' => $category->id])->delete();
+
+        $this->actingAs($this->user)->delete('/service-categories/'.$category->id);
+
+        $this->assertTrue(ServiceCategory::withTrashed()->findOrFail($category->id)->trashed());
+    }
+
+    public function test_a_category_used_only_by_a_non_completed_appointment_counts_as_used(): void
+    {
+        $category = ServiceCategory::factory()->create();
+        $other = ServiceCategory::factory()->create();
+        $service = Service::factory()->create(['service_category_id' => $other->id]);
+        Appointment::factory()->create([
+            'service_id' => $service->id,
+            'service_category_id' => $category->id,
+            'status' => 'cancelled',
+        ]);
+
+        $this->actingAs($this->user)->delete('/service-categories/'.$category->id);
+
+        $this->assertTrue(ServiceCategory::withTrashed()->findOrFail($category->id)->trashed());
+    }
+
+    public function test_a_category_used_only_by_a_soft_deleted_appointment_counts_as_used(): void
+    {
+        $category = ServiceCategory::factory()->create();
+        $other = ServiceCategory::factory()->create();
+        $service = Service::factory()->create(['service_category_id' => $other->id]);
+        Appointment::factory()->create([
+            'service_id' => $service->id,
+            'service_category_id' => $category->id,
+        ])->delete();
+
+        $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
+            ->assertSessionHas('notice', 'A categoria já foi usada, por isso foi arquivada em vez de eliminada.');
+
+        $this->assertTrue(ServiceCategory::withTrashed()->findOrFail($category->id)->trashed());
+    }
+
     public function test_restoring_returns_the_category_to_the_list_and_the_select(): void
     {
         $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);

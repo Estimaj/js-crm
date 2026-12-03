@@ -36,14 +36,16 @@ class ServiceCategoriesController extends Controller
     }
 
     /**
-     * Archives the category: it leaves the Service form's select, its
-     * Services and Appointments keep it.
+     * Removes an unused category; a used one is archived instead (its Services
+     * and Appointments keep it) and the page says so.
      */
     public function destroy(ServiceCategory $category): RedirectResponse
     {
-        $this->categories->archive($category);
+        $removed = $this->categories->delete($category);
 
-        return to_route('service-categories.index');
+        return to_route('service-categories.index')->with('notice', $removed
+            ? 'Categoria eliminada.'
+            : 'A categoria já foi usada, por isso foi arquivada em vez de eliminada.');
     }
 
     /**
