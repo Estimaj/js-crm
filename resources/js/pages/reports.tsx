@@ -12,18 +12,21 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Relatórios', href: '/reports' 
 
 type Line = { description: string; amount: string; percent: string };
 type Section = Line & { key: string; rows: Line[] };
+type ServiceRow = { category: string; revenue: string; share: string; cost: string; margin: string };
 
 export default function Reports({
     range,
     partial,
     cards,
     sections,
+    services,
     vat,
 }: {
     range: DateRange;
     partial: boolean;
     cards: { revenue: Line; expenses: Line; profit: Line };
     sections: Section[];
+    services: ServiceRow[];
     vat: { sales: string; costs: string; difference: string; payable: boolean };
 }) {
     const pick = (next: DateRange) => {
@@ -58,6 +61,45 @@ export default function Reports({
                         <tbody>
                             {sections.map((section) => (
                                 <SectionRows key={section.key} section={section} />
+                            ))}
+                        </tbody>
+                    </table>
+                </TableCard>
+            </div>
+
+            <div className="mt-6" data-section="services">
+                <TableCard>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Serviços</th>
+                                <th className="text-right">Faturação</th>
+                                <th className="hidden text-right sm:table-cell">% da faturação</th>
+                                <th className="hidden text-right sm:table-cell">Custo da visita</th>
+                                <th className="hidden text-right sm:table-cell">Margem da visita</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {services.length === 0 && (
+                                <tr>
+                                    <td colSpan={5} className="text-muted-foreground">
+                                        Sem visitas concluídas neste período.
+                                    </td>
+                                </tr>
+                            )}
+                            {services.map((row, index) => (
+                                <tr key={index}>
+                                    <td>
+                                        {row.category}
+                                        <span className="text-muted-foreground block text-xs sm:hidden">
+                                            {row.share} · Custo {row.cost} · Margem {row.margin}
+                                        </span>
+                                    </td>
+                                    <td className="text-right">{row.revenue}</td>
+                                    <td className="hidden text-right sm:table-cell">{row.share}</td>
+                                    <td className="hidden text-right sm:table-cell">{row.cost}</td>
+                                    <td className="hidden text-right sm:table-cell">{row.margin}</td>
+                                </tr>
                             ))}
                         </tbody>
                     </table>

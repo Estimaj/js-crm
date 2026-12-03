@@ -10,6 +10,9 @@ use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Purchase;
 use App\Models\PurchaseLine;
+use App\Models\ServiceCategory;
+use App\Services\Appointments\VisitCostService;
+use App\Support\Format;
 use Carbon\CarbonImmutable;
 
 /**
@@ -97,6 +100,41 @@ final class BalanceService
             'vat' => ['sales' => $onSales, 'costs' => $onCosts, 'difference' => $onSales - $onCosts],
             'partial' => $last->toDateString() > CarbonImmutable::now($timezone)->toDateString(),
         ];
+    }
+
+    /**
+     * The Completed Appointments that start in the period, totalled per Service category
+     * (the one each Appointment holds, archived ones included): price, Visit cost and
+     * Visit margin. Sorted by name; a category with no visits in the period is left out.
+     *
+     * @return list<array{category: string, revenue: int, cost: int, margin: int}>
+     */
+    public function servicesByCategory(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $timezone = config('app.timezone');
+        $first = CarbonImmutable::parse($start->toDateString(), $timezone)->startOfDay();
+        $after = CarbonImmutable::parse($end->toDateString(), $timezone)->startOfDay()->addDay();
+
+        $visits = Appointment::query()
+            ->where('status', AppointmentStatus::Completed->value)
+            ->where('starts_at', '>=', $first)
+            ->where('starts_at', '<', $after)
+            ->get(['id', 'service_category_id', 'price', 'duration_minutes', 'hourly_rate']);
+
+        $costs = (new VisitCostService)->costs($visits);
+        $names = ServiceCategory::withTrashed()->whereIn('id', $visits->pluck('service_category_id')->unique())->pluck('name', 'id');
+
+        return $visits->groupBy('service_category_id')
+            ->map(function ($group, $categoryId) use ($costs, $names) {
+                $revenue = (int) $group->sum('price');
+                // The Visit cost as shown (to the cent), so cost and margin never drift a cent from the revenue.
+                $cost = Format::roundToCent((int) $group->sum(fn (Appointment $visit) => $costs[$visit->id]));
+
+                return ['category' => (string) $names[$categoryId], 'revenue' => $revenue, 'cost' => $cost, 'margin' => $revenue - $cost];
+            })
+            ->sortBy('category', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values()
+            ->all();
     }
 
     /**

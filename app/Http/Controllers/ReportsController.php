@@ -59,6 +59,15 @@ class ReportsController extends Controller
                 'profit' => $line('Lucro', $report['figures']['profit']),
             ],
             'sections' => $sections,
+            'services' => array_map(function (array $row) use ($revenue) {
+                return [
+                    'category' => $row['category'],
+                    'revenue' => $this->amount($row['revenue']),
+                    'share' => $row['revenue'] === 0 ? '—' : $this->share($row['revenue'], $revenue),
+                    'cost' => $this->amount($row['cost']),
+                    'margin' => $this->amount($row['margin']),
+                ];
+            }, $balance->servicesByCategory($start, $end)),
             'vat' => [
                 'sales' => Format::money($report['vat']['sales']),
                 'costs' => Format::money($report['vat']['costs']),
@@ -66,6 +75,12 @@ class ReportsController extends Controller
                 'payable' => $report['vat']['difference'] > 0,
             ],
         ]);
+    }
+
+    /** The amount as money, or "—" when it is zero. */
+    private function amount(int $amount): string
+    {
+        return $amount === 0 ? '—' : Format::money($amount);
     }
 
     /** The amount as a percentage of revenue, or "—" when revenue is zero. */
