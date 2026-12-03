@@ -74,9 +74,9 @@ export default function Reports({
                             <tr>
                                 <th>Serviços</th>
                                 <th className="text-right">Faturação</th>
-                                <th className="text-right">% da faturação</th>
-                                <th className="text-right">Custo da visita</th>
-                                <th className="text-right">Margem da visita</th>
+                                <th className="hidden text-right sm:table-cell">% da faturação</th>
+                                <th className="hidden text-right sm:table-cell">Custo da visita</th>
+                                <th className="hidden text-right sm:table-cell">Margem da visita</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -89,11 +89,16 @@ export default function Reports({
                             )}
                             {services.map((row, index) => (
                                 <tr key={index}>
-                                    <td>{row.category}</td>
+                                    <td>
+                                        {row.category}
+                                        <span className="text-muted-foreground block text-xs sm:hidden">
+                                            Custo {row.cost} · Margem {row.margin}
+                                        </span>
+                                    </td>
                                     <td className="text-right">{row.revenue}</td>
-                                    <td className="text-right">{row.share}</td>
-                                    <td className="text-right">{row.cost}</td>
-                                    <td className="text-right">{row.margin}</td>
+                                    <td className="hidden text-right sm:table-cell">{row.share}</td>
+                                    <td className="hidden text-right sm:table-cell">{row.cost}</td>
+                                    <td className="hidden text-right sm:table-cell">{row.margin}</td>
                                 </tr>
                             ))}
                         </tbody>

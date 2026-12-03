@@ -174,6 +174,20 @@ class ReportsTest extends TestCase
             ->where('services.0', ['category' => 'Cabelo', 'revenue' => '—', 'share' => '—', 'cost' => '10,00'.self::EUR, 'margin' => '-10,00'.self::EUR]));
     }
 
+    public function test_the_visit_margin_is_worked_from_the_rounded_visit_cost_so_cost_and_margin_add_up_to_revenue(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $visit = $this->visit($category, 100_000);
+        // 60 min at 15,145 €/h costs exactly 15,145 €.
+        $visit->update(['hourly_rate' => 15_145]);
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->where('services.0.revenue', '100,00'.self::EUR)
+            ->where('services.0.cost', '15,15'.self::EUR)
+            ->where('services.0.margin', '84,85'.self::EUR));
+    }
+
     public function test_a_category_with_zero_revenue_shows_a_dash_share_even_when_the_total_is_not_zero(): void
     {
         $this->actingAs(User::factory()->create());

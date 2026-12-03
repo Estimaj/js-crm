@@ -59,13 +59,18 @@ class ReportsController extends Controller
                 'profit' => $line('Lucro', $report['figures']['profit']),
             ],
             'sections' => $sections,
-            'services' => array_map(fn (array $row) => [
-                'category' => $row['category'],
-                'revenue' => $this->amount($row['revenue']),
-                'share' => $row['revenue'] === 0 ? '—' : $this->share($row['revenue'], $revenue),
-                'cost' => $this->amount($row['cost']),
-                'margin' => $this->amount($row['margin']),
-            ], $balance->servicesByCategory($start, $end)),
+            'services' => array_map(function (array $row) use ($revenue) {
+                // The margin comes from the cost as shown (to the cent), so the two never drift a cent from the revenue.
+                $cost = intdiv($row['cost'] + 5, 10) * 10;
+
+                return [
+                    'category' => $row['category'],
+                    'revenue' => $this->amount($row['revenue']),
+                    'share' => $row['revenue'] === 0 ? '—' : $this->share($row['revenue'], $revenue),
+                    'cost' => $this->amount($cost),
+                    'margin' => $this->amount($row['revenue'] - $cost),
+                ];
+            }, $balance->servicesByCategory($start, $end)),
             'vat' => [
                 'sales' => Format::money($report['vat']['sales']),
                 'costs' => Format::money($report['vat']['costs']),
