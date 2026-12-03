@@ -7,6 +7,8 @@ use App\Models\Appointment;
 use App\Models\Expense;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -130,6 +132,70 @@ class ReportsTest extends TestCase
                 ->where('cards.expenses.percent', '—')
                 ->where('cards.profit.percent', '—')
             );
+    }
+
+    private function visit(ServiceCategory $category, int $price, string $startsAt = '2026-11-10 10:00:00', string $status = 'completed'): Appointment
+    {
+        $service = Service::factory()->create(['service_category_id' => $category->id]);
+
+        return Appointment::factory()->create([
+            'service_id' => $service->id, 'service_category_id' => $category->id, 'status' => $status, 'price' => $price,
+            'starts_at' => $startsAt, 'ends_at' => $startsAt, 'duration_minutes' => 60, 'hourly_rate' => 10_000,
+        ]);
+    }
+
+    public function test_the_services_section_totals_completed_visits_per_category_and_adds_up_to_revenue(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
+
+        $this->visit($hair, 60_000);
+        $this->visit($hair, 20_000);
+        $this->visit($nails, 20_000);
+        $this->visit($nails, 99_000, status: 'pending');
+        $this->visit($nails, 99_000, startsAt: '2026-10-10 10:00:00');
+
+        $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('cards.revenue.amount', '100,00'.self::EUR)
+            ->has('services', 2)
+            ->where('services.0', ['category' => 'Cabelo', 'revenue' => '80,00'.self::EUR, 'share' => '80,0%', 'cost' => '20,00'.self::EUR, 'margin' => '60,00'.self::EUR])
+            ->where('services.1', ['category' => 'Unhas', 'revenue' => '20,00'.self::EUR, 'share' => '20,0%', 'cost' => '10,00'.self::EUR, 'margin' => '10,00'.self::EUR])
+        );
+    }
+
+    public function test_the_services_section_shows_dashes_for_zero_amounts_and_zero_revenue(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $this->visit($category, 0);
+
+        $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('services.0', ['category' => 'Cabelo', 'revenue' => '—', 'share' => '—', 'cost' => '10,00'.self::EUR, 'margin' => '-10,00'.self::EUR]));
+    }
+
+    public function test_an_archived_category_with_visits_in_the_period_is_shown(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $old = ServiceCategory::factory()->create(['name' => 'Antiga']);
+        $this->visit($old, 30_000);
+        $old->delete();
+
+        $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('services', 1)->where('services.0.category', 'Antiga'));
+        $this->get('/reports?start=2026-10-01&end=2026-10-31')->assertInertia(fn (Assert $page) => $page->has('services', 0));
+    }
+
+    public function test_visits_are_grouped_by_the_category_the_appointment_holds(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
+        $visit = $this->visit($hair, 30_000);
+        $visit->service->update(['service_category_id' => $nails->id]);
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->has('services', 1)->where('services.0.category', 'Cabelo'));
     }
 
     public function test_the_vat_group_has_its_lines_and_total_and_flags_a_payable_difference(): void
