@@ -12,6 +12,7 @@ use App\Models\Purchase;
 use App\Models\PurchaseLine;
 use App\Models\ServiceCategory;
 use App\Services\Appointments\VisitCostService;
+use App\Support\Format;
 use Carbon\CarbonImmutable;
 
 /**
@@ -126,7 +127,8 @@ final class BalanceService
         return $visits->groupBy('service_category_id')
             ->map(function ($group, $categoryId) use ($costs, $names) {
                 $revenue = (int) $group->sum('price');
-                $cost = (int) $group->sum(fn (Appointment $visit) => $costs[$visit->id]);
+                // The Visit cost as shown (to the cent), so cost and margin never drift a cent from the revenue.
+                $cost = Format::roundToCent((int) $group->sum(fn (Appointment $visit) => $costs[$visit->id]));
 
                 return ['category' => (string) $names[$categoryId], 'revenue' => $revenue, 'cost' => $cost, 'margin' => $revenue - $cost];
             })

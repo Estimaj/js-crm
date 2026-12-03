@@ -28,6 +28,14 @@ final class Format
     }
 
     /**
+     * Thousandths rounded to the cent (half away from zero), still in thousandths.
+     */
+    public static function roundToCent(int $thousandths): int
+    {
+        return ($thousandths < 0 ? -1 : 1) * intdiv(abs($thousandths) + 5, 10) * 10;
+    }
+
+    /**
      * A duration in minutes: 45min, 1h and 1h 15min.
      */
     public static function duration(int $minutes): string
