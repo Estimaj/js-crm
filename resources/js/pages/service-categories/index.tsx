@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler, useEffect, useId, useMemo, useState } from 'react';
+import { FormEventHandler, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Serviços e Preços', href: '/services' },
@@ -82,6 +82,17 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
             clearErrors();
         }
     }, [targets, data.target_id, setData, clearErrors]);
+
+    // A refusal from the server sets the error while the list refreshes (processing); any other change to the
+    // list, such as a category restored elsewhere, makes an old target error stale.
+    const targetsKey = targets.map((t) => t.id).join(',');
+    const processingRef = useRef(processing);
+    processingRef.current = processing;
+    useEffect(() => {
+        if (!processingRef.current) {
+            clearErrors('target_id');
+        }
+    }, [targetsKey, clearErrors]);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -214,7 +225,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                             </td>
                                             <td className={phoneCell}>
                                                 {category.services_count}
-                                                <span className="sm:hidden"> serviços</span>
+                                                <span className="sm:hidden"> {category.services_count === 1 ? 'serviço' : 'serviços'}</span>
                                             </td>
                                             <td className={phoneFullWidthCell}>
                                                 <div className="flex flex-wrap justify-start gap-2 sm:justify-end">
