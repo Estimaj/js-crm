@@ -92,7 +92,7 @@ export default function Reports({
                                     <td>
                                         {row.category}
                                         <span className="text-muted-foreground block text-xs sm:hidden">
-                                            Custo {row.cost} · Margem {row.margin}
+                                            {row.share} · Custo {row.cost} · Margem {row.margin}
                                         </span>
                                     </td>
                                     <td className="text-right">{row.revenue}</td>
