@@ -13,7 +13,7 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Relatórios', href: '/reports' 
 
 type Line = { description: string; amount: string; percent: string };
 type Section = Line & { key: string; rows: Line[] };
-type ServiceLine = { category: string; revenue: string; share: string; cost: string; margin: string };
+type ServiceLine = { name: string; revenue: string; share: string; cost: string; margin: string };
 type ServiceRow = ServiceLine & { services: ServiceLine[] };
 
 export default function Reports({
@@ -147,8 +147,8 @@ function ServiceTableRow({ line, strong = false }: { line: ServiceLine; strong?:
 
     return (
         <tr>
-            <td className={strong ? undefined : 'pl-8'}>
-                <Name>{line.category}</Name>
+            <td className={strong ? undefined : '!pl-8'}>
+                <Name>{line.name}</Name>
                 <span className="text-muted-foreground block text-xs sm:hidden">
                     {line.share} · Custo {line.cost} · Margem {line.margin}
                 </span>

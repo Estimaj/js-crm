@@ -15,6 +15,7 @@ use App\Models\ServiceCategory;
 use App\Services\Appointments\VisitCostService;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * The salon's figures over a period: Revenue, Payments received, Expenses,
@@ -106,12 +107,12 @@ final class BalanceService
     /**
      * The Completed Appointments that start in the period, totalled per Service category
      * (the one each Appointment holds, archived ones included): price, Visit cost and
-     * Visit margin. Sorted by name; a category with no visits in the period is left out.
+     * Visit margin. Sorted by name; a category with neither visits in the period nor an active Service is left out.
      *
      * Each category carries its Services (the active ones of the category, with zeros when unvisited,
      * and archived ones that were visited), which add up to it.
      *
-     * @return list<array{category: string, revenue: int, cost: int, margin: int, services: list<array{service: string, revenue: int, cost: int, margin: int}>}>
+     * @return list<array{name: string, revenue: int, cost: int, margin: int, services: list<array{name: string, revenue: int, cost: int, margin: int}>}>
      */
     public function servicesByCategory(CarbonImmutable $start, CarbonImmutable $end): array
     {
@@ -126,43 +127,65 @@ final class BalanceService
             ->get(['id', 'service_id', 'service_category_id', 'price', 'duration_minutes', 'hourly_rate']);
 
         $costs = (new VisitCostService)->costs($visits);
-        $names = ServiceCategory::withTrashed()->whereIn('id', $visits->pluck('service_category_id')->unique())->pluck('name', 'id');
+        $visitsByCategory = $visits->groupBy('service_category_id');
+        // The active Services in an active category with no visit in the period; a moved Service sits with its visits only.
+        $activeByCategory = Service::query()
+            ->whereIn('service_category_id', ServiceCategory::query()->select('id'))
+            ->whereNotIn('id', $visits->pluck('service_id')->unique())
+            ->get(['id', 'name', 'service_category_id'])
+            ->groupBy('service_category_id');
 
-        $visitedServices = $visits->pluck('service_id')->unique();
-        $serviceNames = Service::withTrashed()->whereIn('id', $visitedServices)->pluck('name', 'id');
-        $activeServices = Service::query()->get(['id', 'name', 'service_category_id'])->groupBy('service_category_id');
+        $categoryIds = $visitsByCategory->keys()->merge($activeByCategory->keys())->unique();
+        $names = ServiceCategory::withTrashed()->whereIn('id', $categoryIds)->pluck('name', 'id');
+        $serviceNames = Service::withTrashed()->whereIn('id', $visits->pluck('service_id')->unique())->pluck('name', 'id');
 
-        return $visits->groupBy('service_category_id')
-            ->map(function ($group, $categoryId) use ($costs, $names, $serviceNames, $activeServices, $visitedServices) {
-                $rows = $group->groupBy('service_id')->map(function ($visitsOfService, $serviceId) use ($costs, $serviceNames) {
-                    $revenue = (int) $visitsOfService->sum('price');
-                    // The Visit cost as shown (to the cent), so cost and margin never drift a cent from the revenue.
-                    $cost = Format::roundToCent((int) $visitsOfService->sum(fn (Appointment $visit) => $costs[$visit->id]));
-
-                    return ['service' => (string) $serviceNames[$serviceId], 'revenue' => $revenue, 'cost' => $cost, 'margin' => $revenue - $cost];
-                });
-
-                // An active Service of the category with no visits in the period is listed with nothing.
-                foreach ($activeServices->get($categoryId, []) as $service) {
-                    if (! $visitedServices->contains($service->id)) {
-                        $rows->push(['service' => $service->name, 'revenue' => 0, 'cost' => 0, 'margin' => 0]);
-                    }
-                }
-
-                $rows = $rows->sortBy('service', SORT_NATURAL | SORT_FLAG_CASE)->values();
-
-                // The category is the sum of its Service rows.
-                return [
-                    'category' => (string) $names[$categoryId],
-                    'revenue' => (int) $rows->sum('revenue'),
-                    'cost' => (int) $rows->sum('cost'),
-                    'margin' => (int) $rows->sum('margin'),
-                    'services' => $rows->all(),
-                ];
-            })
-            ->sortBy('category', SORT_NATURAL | SORT_FLAG_CASE)
+        return $categoryIds
+            ->map(fn ($categoryId) => $this->categoryRow(
+                (string) $names[$categoryId],
+                $visitsByCategory->get($categoryId, collect()),
+                $activeByCategory->get($categoryId, collect()),
+                $costs,
+                $serviceNames,
+            ))
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values()
             ->all();
+    }
+
+    /**
+     * One category row: its visited Services plus its active unvisited ones, and the category as their sum.
+     *
+     * @param  Collection<int, Appointment>  $visits  the category's visits
+     * @param  Collection<int, Service>  $activeServices  the category's active Services with no visit in the period
+     * @param  Collection<int, int>  $costs  the Visit cost of each visit, by id
+     * @param  Collection<int, string>  $serviceNames  the visited Services' names, by id
+     * @return array{name: string, revenue: int, cost: int, margin: int, services: list<array{name: string, revenue: int, cost: int, margin: int}>}
+     */
+    private function categoryRow(string $name, Collection $visits, Collection $activeServices, Collection $costs, Collection $serviceNames): array
+    {
+        $rows = $visits->groupBy('service_id')->map(function ($visitsOfService, $serviceId) use ($costs, $serviceNames) {
+            $revenue = (int) $visitsOfService->sum('price');
+            // The Visit cost as shown (to the cent), so cost and margin never drift a cent from the revenue.
+            $cost = Format::roundToCent((int) $visitsOfService->sum(fn (Appointment $visit) => $costs[$visit->id]));
+
+            return ['name' => (string) $serviceNames[$serviceId], 'revenue' => $revenue, 'cost' => $cost, 'margin' => $revenue - $cost];
+        });
+
+        // An active Service of the category with no visits in the period is listed with nothing.
+        foreach ($activeServices as $service) {
+            $rows->push(['name' => $service->name, 'revenue' => 0, 'cost' => 0, 'margin' => 0]);
+        }
+
+        $rows = $rows->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+
+        // The category is the sum of its Service rows.
+        return [
+            'name' => $name,
+            'revenue' => (int) $rows->sum('revenue'),
+            'cost' => (int) $rows->sum('cost'),
+            'margin' => (int) $rows->sum('margin'),
+            'services' => $rows->all(),
+        ];
     }
 
     /**

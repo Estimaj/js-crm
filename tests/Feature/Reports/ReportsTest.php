@@ -159,8 +159,8 @@ class ReportsTest extends TestCase
         $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('cards.revenue.amount', '100,00'.self::EUR)
             ->has('services', 2)
-            ->where('services.0.category', 'Cabelo')->where('services.0.revenue', '80,00'.self::EUR)->where('services.0.share', '80,0%')->where('services.0.cost', '20,00'.self::EUR)->where('services.0.margin', '60,00'.self::EUR)
-            ->where('services.1.category', 'Unhas')->where('services.1.revenue', '20,00'.self::EUR)->where('services.1.share', '20,0%')->where('services.1.cost', '10,00'.self::EUR)->where('services.1.margin', '10,00'.self::EUR)
+            ->where('services.0.name', 'Cabelo')->where('services.0.revenue', '80,00'.self::EUR)->where('services.0.share', '80,0%')->where('services.0.cost', '20,00'.self::EUR)->where('services.0.margin', '60,00'.self::EUR)
+            ->where('services.1.name', 'Unhas')->where('services.1.revenue', '20,00'.self::EUR)->where('services.1.share', '20,0%')->where('services.1.cost', '10,00'.self::EUR)->where('services.1.margin', '10,00'.self::EUR)
         );
     }
 
@@ -196,7 +196,7 @@ class ReportsTest extends TestCase
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
             ->where('services.0.share', '—')
-            ->where('services.0.category', 'Brinde')
+            ->where('services.0.name', 'Brinde')
             ->where('services.1.share', '100,0%'));
     }
 
@@ -208,7 +208,7 @@ class ReportsTest extends TestCase
         $old->delete();
 
         $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->has('services', 1)->where('services.0.category', 'Antiga'));
+            ->has('services', 1)->where('services.0.name', 'Antiga'));
         $this->get('/reports?start=2026-10-01&end=2026-10-31')->assertInertia(fn (Assert $page) => $page->has('services', 0));
     }
 
@@ -221,7 +221,7 @@ class ReportsTest extends TestCase
         $visit->service->update(['service_category_id' => $nails->id]);
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
-            ->has('services', 1)->where('services.0.category', 'Cabelo'));
+            ->has('services', 1)->where('services.0.name', 'Cabelo'));
     }
 
     private function visitOf(Service $service, int $price, string $startsAt = '2026-11-10 10:00:00'): Appointment
@@ -248,8 +248,8 @@ class ReportsTest extends TestCase
             ->where('services.0.cost', '30,00'.self::EUR)
             ->where('services.0.margin', '70,00'.self::EUR)
             ->has('services.0.services', 2)
-            ->where('services.0.services.0', ['category' => 'Cor', 'revenue' => '20,00'.self::EUR, 'share' => '20,0%', 'cost' => '10,00'.self::EUR, 'margin' => '10,00'.self::EUR])
-            ->where('services.0.services.1', ['category' => 'Corte', 'revenue' => '80,00'.self::EUR, 'share' => '80,0%', 'cost' => '20,00'.self::EUR, 'margin' => '60,00'.self::EUR])
+            ->where('services.0.services.0', ['name' => 'Cor', 'revenue' => '20,00'.self::EUR, 'share' => '20,0%', 'cost' => '10,00'.self::EUR, 'margin' => '10,00'.self::EUR])
+            ->where('services.0.services.1', ['name' => 'Corte', 'revenue' => '80,00'.self::EUR, 'share' => '80,0%', 'cost' => '20,00'.self::EUR, 'margin' => '60,00'.self::EUR])
         );
     }
 
@@ -263,7 +263,7 @@ class ReportsTest extends TestCase
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
             ->has('services.0.services', 2)
-            ->where('services.0.services.0', ['category' => 'Alisamento', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—']));
+            ->where('services.0.services.0', ['name' => 'Alisamento', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—']));
     }
 
     public function test_an_archived_service_is_hidden_without_a_figure_and_listed_with_one(): void
@@ -279,9 +279,26 @@ class ReportsTest extends TestCase
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
             ->has('services.0.services', 2)
-            ->where('services.0.services.0.category', 'Antigo')
-            ->where('services.0.services.1.category', 'Corte'));
-        $this->get('/reports?start=2026-10-01&end=2026-10-31')->assertInertia(fn (Assert $page) => $page->has('services', 0));
+            ->where('services.0.services.0.name', 'Antigo')
+            ->where('services.0.services.1.name', 'Corte'));
+        $this->get('/reports?start=2026-10-01&end=2026-10-31')->assertInertia(fn (Assert $page) => $page
+            ->has('services', 1)
+            ->has('services.0.services', 1)
+            ->where('services.0.services.0.name', 'Corte'));
+    }
+
+    public function test_an_active_service_is_listed_with_dashes_when_its_category_has_no_visits(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
+        Service::factory()->create(['name' => 'Manicure', 'service_category_id' => $nails->id]);
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->has('services', 1)
+            ->where('services.0', [
+                'name' => 'Unhas', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—',
+                'services' => [['name' => 'Manicure', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—']],
+            ]));
     }
 
     public function test_a_service_moved_to_another_category_is_not_listed_twice(): void
@@ -296,8 +313,8 @@ class ReportsTest extends TestCase
         $moved->update(['service_category_id' => $nails->id]);
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
-            ->has('services.0.services', 1)->where('services.0.services.0.category', 'Corte')
-            ->has('services.1.services', 1)->where('services.1.services.0.category', 'Gel'));
+            ->has('services.0.services', 1)->where('services.0.services.0.name', 'Corte')
+            ->has('services.1.services', 1)->where('services.1.services.0.name', 'Gel'));
     }
 
     public function test_service_rows_add_up_to_the_category_when_costs_round(): void
