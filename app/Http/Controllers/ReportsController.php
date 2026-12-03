@@ -59,15 +59,9 @@ class ReportsController extends Controller
                 'profit' => $line('Lucro', $report['figures']['profit']),
             ],
             'sections' => $sections,
-            'services' => array_map(function (array $row) use ($revenue) {
-                return [
-                    'category' => $row['category'],
-                    'revenue' => $this->amount($row['revenue']),
-                    'share' => $row['revenue'] === 0 ? '—' : $this->share($row['revenue'], $revenue),
-                    'cost' => $this->amount($row['cost']),
-                    'margin' => $this->amount($row['margin']),
-                ];
-            }, $balance->servicesByCategory($start, $end)),
+            'services' => array_map(fn (array $row) => $this->serviceLine($row, $revenue) + [
+                'services' => array_map(fn (array $service) => $this->serviceLine($service, $revenue), $row['services']),
+            ], $balance->servicesByCategory($start, $end)),
             'vat' => [
                 'sales' => Format::money($report['vat']['sales']),
                 'costs' => Format::money($report['vat']['costs']),
@@ -75,6 +69,21 @@ class ReportsController extends Controller
                 'payable' => $report['vat']['difference'] > 0,
             ],
         ]);
+    }
+
+    /**
+     * @param  array{name: string, revenue: int, cost: int, margin: int}  $figures
+     * @return array{name: string, revenue: string, share: string, cost: string, margin: string}
+     */
+    private function serviceLine(array $figures, int $revenue): array
+    {
+        return [
+            'name' => $figures['name'],
+            'revenue' => $this->amount($figures['revenue']),
+            'share' => $figures['revenue'] === 0 ? '—' : $this->share($figures['revenue'], $revenue),
+            'cost' => $this->amount($figures['cost']),
+            'margin' => $this->amount($figures['margin']),
+        ];
     }
 
     /** The amount as money, or "—" when it is zero. */
