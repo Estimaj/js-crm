@@ -284,6 +284,22 @@ class ReportsTest extends TestCase
         $this->get('/reports?start=2026-10-01&end=2026-10-31')->assertInertia(fn (Assert $page) => $page->has('services', 0));
     }
 
+    public function test_a_service_moved_to_another_category_is_not_listed_twice(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
+        $moved = Service::factory()->create(['name' => 'Corte', 'service_category_id' => $hair->id]);
+        $other = Service::factory()->create(['name' => 'Gel', 'service_category_id' => $nails->id]);
+        $this->visitOf($moved, 30_000);
+        $this->visitOf($other, 10_000);
+        $moved->update(['service_category_id' => $nails->id]);
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->has('services.0.services', 1)->where('services.0.services.0.category', 'Corte')
+            ->has('services.1.services', 1)->where('services.1.services.0.category', 'Gel'));
+    }
+
     public function test_service_rows_add_up_to_the_category_when_costs_round(): void
     {
         $this->actingAs(User::factory()->create());

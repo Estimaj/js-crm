@@ -128,11 +128,12 @@ final class BalanceService
         $costs = (new VisitCostService)->costs($visits);
         $names = ServiceCategory::withTrashed()->whereIn('id', $visits->pluck('service_category_id')->unique())->pluck('name', 'id');
 
-        $serviceNames = Service::withTrashed()->pluck('name', 'id');
+        $visitedServices = $visits->pluck('service_id')->unique();
+        $serviceNames = Service::withTrashed()->whereIn('id', $visitedServices)->pluck('name', 'id');
         $activeServices = Service::query()->get(['id', 'name', 'service_category_id'])->groupBy('service_category_id');
 
         return $visits->groupBy('service_category_id')
-            ->map(function ($group, $categoryId) use ($costs, $names, $serviceNames, $activeServices) {
+            ->map(function ($group, $categoryId) use ($costs, $names, $serviceNames, $activeServices, $visitedServices) {
                 $rows = $group->groupBy('service_id')->map(function ($visitsOfService, $serviceId) use ($costs, $serviceNames) {
                     $revenue = (int) $visitsOfService->sum('price');
                     // The Visit cost as shown (to the cent), so cost and margin never drift a cent from the revenue.
@@ -141,10 +142,9 @@ final class BalanceService
                     return ['service' => (string) $serviceNames[$serviceId], 'revenue' => $revenue, 'cost' => $cost, 'margin' => $revenue - $cost];
                 });
 
-                // An active Service of the category with no visits is listed with nothing.
-                $visited = $group->pluck('service_id')->unique();
+                // An active Service of the category with no visits in the period is listed with nothing.
                 foreach ($activeServices->get($categoryId, []) as $service) {
-                    if (! $visited->contains($service->id)) {
+                    if (! $visitedServices->contains($service->id)) {
                         $rows->push(['service' => $service->name, 'revenue' => 0, 'cost' => 0, 'margin' => 0]);
                     }
                 }
