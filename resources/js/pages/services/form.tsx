@@ -84,6 +84,7 @@ export default function ServicesForm({
         uses_colour_formula: service?.uses_colour_formula ?? false,
         products: service?.products ?? [],
     });
+    const categoryArchived = service?.service_category_id != null && !categories.some((category) => category.id === service.service_category_id);
     const lineErrors = errors as Record<string, string | undefined>;
 
     const title = service ? 'Editar serviço' : 'Novo serviço';
@@ -144,7 +145,7 @@ export default function ServicesForm({
                         </Label>
                         {categories.length === 0 ? (
                             <p className="text-muted-foreground text-sm">
-                                Ainda não há categorias.{' '}
+                                Não há categorias ativas.{' '}
                                 <Link href="/service-categories" className="underline">
                                     Criar categoria em Categorias
                                 </Link>
@@ -167,7 +168,20 @@ export default function ServicesForm({
                                 ))}
                             </select>
                         )}
-                        <InputError message={errors.service_category_id} />
+                        {categoryArchived && (
+                            <p className="text-muted-foreground text-sm">
+                                {categories.length > 0
+                                    ? 'A categoria deste serviço está arquivada. Escolha outra.'
+                                    : 'A categoria deste serviço está arquivada. Crie ou restaure uma categoria.'}
+                            </p>
+                        )}
+                        <InputError
+                            message={
+                                categoryArchived && data.service_category_id === '' && errors.service_category_id
+                                    ? 'Escolha uma categoria ativa para guardar este serviço.'
+                                    : errors.service_category_id
+                            }
+                        />
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
