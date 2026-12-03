@@ -159,8 +159,8 @@ class ReportsTest extends TestCase
         $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('cards.revenue.amount', '100,00'.self::EUR)
             ->has('services', 2)
-            ->where('services.0', ['category' => 'Cabelo', 'revenue' => '80,00'.self::EUR, 'share' => '80,0%', 'cost' => '20,00'.self::EUR, 'margin' => '60,00'.self::EUR])
-            ->where('services.1', ['category' => 'Unhas', 'revenue' => '20,00'.self::EUR, 'share' => '20,0%', 'cost' => '10,00'.self::EUR, 'margin' => '10,00'.self::EUR])
+            ->where('services.0.category', 'Cabelo')->where('services.0.revenue', '80,00'.self::EUR)->where('services.0.share', '80,0%')->where('services.0.cost', '20,00'.self::EUR)->where('services.0.margin', '60,00'.self::EUR)
+            ->where('services.1.category', 'Unhas')->where('services.1.revenue', '20,00'.self::EUR)->where('services.1.share', '20,0%')->where('services.1.cost', '10,00'.self::EUR)->where('services.1.margin', '10,00'.self::EUR)
         );
     }
 
@@ -171,7 +171,7 @@ class ReportsTest extends TestCase
         $this->visit($category, 0);
 
         $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('services.0', ['category' => 'Cabelo', 'revenue' => '—', 'share' => '—', 'cost' => '10,00'.self::EUR, 'margin' => '-10,00'.self::EUR]));
+            ->where('services.0.revenue', '—')->where('services.0.share', '—')->where('services.0.cost', '10,00'.self::EUR)->where('services.0.margin', '-10,00'.self::EUR));
     }
 
     public function test_the_visit_margin_is_worked_from_the_rounded_visit_cost_so_cost_and_margin_add_up_to_revenue(): void
@@ -222,6 +222,83 @@ class ReportsTest extends TestCase
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
             ->has('services', 1)->where('services.0.category', 'Cabelo'));
+    }
+
+    private function visitOf(Service $service, int $price, string $startsAt = '2026-11-10 10:00:00'): Appointment
+    {
+        return Appointment::factory()->create([
+            'service_id' => $service->id, 'service_category_id' => $service->service_category_id, 'status' => 'completed', 'price' => $price,
+            'starts_at' => $startsAt, 'ends_at' => $startsAt, 'duration_minutes' => 60, 'hourly_rate' => 10_000,
+        ]);
+    }
+
+    public function test_service_rows_sit_under_their_category_with_the_four_figures_and_add_up_to_it(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $cut = Service::factory()->create(['name' => 'Corte', 'service_category_id' => $hair->id]);
+        $colour = Service::factory()->create(['name' => 'Cor', 'service_category_id' => $hair->id]);
+        $this->visitOf($cut, 60_000);
+        $this->visitOf($cut, 20_000);
+        $this->visitOf($colour, 20_000);
+
+        $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('services', 1)
+            ->where('services.0.revenue', '100,00'.self::EUR)
+            ->where('services.0.cost', '30,00'.self::EUR)
+            ->where('services.0.margin', '70,00'.self::EUR)
+            ->has('services.0.services', 2)
+            ->where('services.0.services.0', ['category' => 'Cor', 'revenue' => '20,00'.self::EUR, 'share' => '20,0%', 'cost' => '10,00'.self::EUR, 'margin' => '10,00'.self::EUR])
+            ->where('services.0.services.1', ['category' => 'Corte', 'revenue' => '80,00'.self::EUR, 'share' => '80,0%', 'cost' => '20,00'.self::EUR, 'margin' => '60,00'.self::EUR])
+        );
+    }
+
+    public function test_an_active_service_with_no_visits_is_listed_with_dashes(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $cut = Service::factory()->create(['name' => 'Corte', 'service_category_id' => $hair->id]);
+        Service::factory()->create(['name' => 'Alisamento', 'service_category_id' => $hair->id]);
+        $this->visitOf($cut, 30_000);
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->has('services.0.services', 2)
+            ->where('services.0.services.0', ['category' => 'Alisamento', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—']));
+    }
+
+    public function test_an_archived_service_is_hidden_without_a_figure_and_listed_with_one(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $cut = Service::factory()->create(['name' => 'Corte', 'service_category_id' => $hair->id]);
+        $old = Service::factory()->create(['name' => 'Antigo', 'service_category_id' => $hair->id]);
+        Service::factory()->create(['name' => 'Velho', 'service_category_id' => $hair->id])->delete();
+        $this->visitOf($cut, 30_000);
+        $this->visitOf($old, 10_000);
+        $old->delete();
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->has('services.0.services', 2)
+            ->where('services.0.services.0.category', 'Antigo')
+            ->where('services.0.services.1.category', 'Corte'));
+        $this->get('/reports?start=2026-10-01&end=2026-10-31')->assertInertia(fn (Assert $page) => $page->has('services', 0));
+    }
+
+    public function test_service_rows_add_up_to_the_category_when_costs_round(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        foreach (['A', 'B'] as $name) {
+            $service = Service::factory()->create(['name' => $name, 'service_category_id' => $hair->id]);
+            // 60 min at 15,145 €/h costs exactly 15,145 €, shown as 15,15 €.
+            $this->visitOf($service, 50_000)->update(['hourly_rate' => 15_145]);
+        }
+
+        $this->get('/reports')->assertInertia(fn (Assert $page) => $page
+            ->where('services.0.services.0.cost', '15,15'.self::EUR)
+            ->where('services.0.services.1.cost', '15,15'.self::EUR)
+            ->where('services.0.cost', '30,30'.self::EUR)
+            ->where('services.0.margin', '69,70'.self::EUR));
     }
 
     public function test_the_vat_group_has_its_lines_and_total_and_flags_a_payable_difference(): void

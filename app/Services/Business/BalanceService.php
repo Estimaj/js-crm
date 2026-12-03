@@ -10,6 +10,7 @@ use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Purchase;
 use App\Models\PurchaseLine;
+use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Services\Appointments\VisitCostService;
 use App\Support\Format;
@@ -107,7 +108,10 @@ final class BalanceService
      * (the one each Appointment holds, archived ones included): price, Visit cost and
      * Visit margin. Sorted by name; a category with no visits in the period is left out.
      *
-     * @return list<array{category: string, revenue: int, cost: int, margin: int}>
+     * Each category carries its Services (the active ones of the category, with zeros when unvisited,
+     * and archived ones that were visited), which add up to it.
+     *
+     * @return list<array{category: string, revenue: int, cost: int, margin: int, services: list<array{service: string, revenue: int, cost: int, margin: int}>}>
      */
     public function servicesByCategory(CarbonImmutable $start, CarbonImmutable $end): array
     {
@@ -119,18 +123,42 @@ final class BalanceService
             ->where('status', AppointmentStatus::Completed->value)
             ->where('starts_at', '>=', $first)
             ->where('starts_at', '<', $after)
-            ->get(['id', 'service_category_id', 'price', 'duration_minutes', 'hourly_rate']);
+            ->get(['id', 'service_id', 'service_category_id', 'price', 'duration_minutes', 'hourly_rate']);
 
         $costs = (new VisitCostService)->costs($visits);
         $names = ServiceCategory::withTrashed()->whereIn('id', $visits->pluck('service_category_id')->unique())->pluck('name', 'id');
 
-        return $visits->groupBy('service_category_id')
-            ->map(function ($group, $categoryId) use ($costs, $names) {
-                $revenue = (int) $group->sum('price');
-                // The Visit cost as shown (to the cent), so cost and margin never drift a cent from the revenue.
-                $cost = Format::roundToCent((int) $group->sum(fn (Appointment $visit) => $costs[$visit->id]));
+        $serviceNames = Service::withTrashed()->pluck('name', 'id');
+        $activeServices = Service::query()->get(['id', 'name', 'service_category_id'])->groupBy('service_category_id');
 
-                return ['category' => (string) $names[$categoryId], 'revenue' => $revenue, 'cost' => $cost, 'margin' => $revenue - $cost];
+        return $visits->groupBy('service_category_id')
+            ->map(function ($group, $categoryId) use ($costs, $names, $serviceNames, $activeServices) {
+                $rows = $group->groupBy('service_id')->map(function ($visitsOfService, $serviceId) use ($costs, $serviceNames) {
+                    $revenue = (int) $visitsOfService->sum('price');
+                    // The Visit cost as shown (to the cent), so cost and margin never drift a cent from the revenue.
+                    $cost = Format::roundToCent((int) $visitsOfService->sum(fn (Appointment $visit) => $costs[$visit->id]));
+
+                    return ['service' => (string) $serviceNames[$serviceId], 'revenue' => $revenue, 'cost' => $cost, 'margin' => $revenue - $cost];
+                });
+
+                // An active Service of the category with no visits is listed with nothing.
+                $visited = $group->pluck('service_id')->unique();
+                foreach ($activeServices->get($categoryId, []) as $service) {
+                    if (! $visited->contains($service->id)) {
+                        $rows->push(['service' => $service->name, 'revenue' => 0, 'cost' => 0, 'margin' => 0]);
+                    }
+                }
+
+                $rows = $rows->sortBy('service', SORT_NATURAL | SORT_FLAG_CASE)->values();
+
+                // The category is the sum of its Service rows.
+                return [
+                    'category' => (string) $names[$categoryId],
+                    'revenue' => (int) $rows->sum('revenue'),
+                    'cost' => (int) $rows->sum('cost'),
+                    'margin' => (int) $rows->sum('margin'),
+                    'services' => $rows->all(),
+                ];
             })
             ->sortBy('category', SORT_NATURAL | SORT_FLAG_CASE)
             ->values()

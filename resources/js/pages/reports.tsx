@@ -7,12 +7,14 @@ import { type DateRange } from '@/lib/date-range';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { PiggyBank, Receipt, Wallet } from 'lucide-react';
+import { Fragment } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Relatórios', href: '/reports' }];
 
 type Line = { description: string; amount: string; percent: string };
 type Section = Line & { key: string; rows: Line[] };
-type ServiceRow = { category: string; revenue: string; share: string; cost: string; margin: string };
+type ServiceLine = { category: string; revenue: string; share: string; cost: string; margin: string };
+type ServiceRow = ServiceLine & { services: ServiceLine[] };
 
 export default function Reports({
     range,
@@ -88,18 +90,12 @@ export default function Reports({
                                 </tr>
                             )}
                             {services.map((row, index) => (
-                                <tr key={index}>
-                                    <td>
-                                        {row.category}
-                                        <span className="text-muted-foreground block text-xs sm:hidden">
-                                            {row.share} · Custo {row.cost} · Margem {row.margin}
-                                        </span>
-                                    </td>
-                                    <td className="text-right">{row.revenue}</td>
-                                    <td className="hidden text-right sm:table-cell">{row.share}</td>
-                                    <td className="hidden text-right sm:table-cell">{row.cost}</td>
-                                    <td className="hidden text-right sm:table-cell">{row.margin}</td>
-                                </tr>
+                                <Fragment key={index}>
+                                    <ServiceTableRow line={row} strong />
+                                    {row.services.map((service, serviceIndex) => (
+                                        <ServiceTableRow key={serviceIndex} line={service} />
+                                    ))}
+                                </Fragment>
                             ))}
                         </tbody>
                     </table>
@@ -143,6 +139,25 @@ export default function Reports({
                 </p>
             </div>
         </AppLayout>
+    );
+}
+
+function ServiceTableRow({ line, strong = false }: { line: ServiceLine; strong?: boolean }) {
+    const Name = strong ? 'strong' : 'span';
+
+    return (
+        <tr>
+            <td className={strong ? undefined : 'pl-8'}>
+                <Name>{line.category}</Name>
+                <span className="text-muted-foreground block text-xs sm:hidden">
+                    {line.share} · Custo {line.cost} · Margem {line.margin}
+                </span>
+            </td>
+            <td className="text-right">{line.revenue}</td>
+            <td className="hidden text-right sm:table-cell">{line.share}</td>
+            <td className="hidden text-right sm:table-cell">{line.cost}</td>
+            <td className="hidden text-right sm:table-cell">{line.margin}</td>
+        </tr>
     );
 }
 

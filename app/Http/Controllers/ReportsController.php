@@ -59,15 +59,9 @@ class ReportsController extends Controller
                 'profit' => $line('Lucro', $report['figures']['profit']),
             ],
             'sections' => $sections,
-            'services' => array_map(function (array $row) use ($revenue) {
-                return [
-                    'category' => $row['category'],
-                    'revenue' => $this->amount($row['revenue']),
-                    'share' => $row['revenue'] === 0 ? '—' : $this->share($row['revenue'], $revenue),
-                    'cost' => $this->amount($row['cost']),
-                    'margin' => $this->amount($row['margin']),
-                ];
-            }, $balance->servicesByCategory($start, $end)),
+            'services' => array_map(fn (array $row) => $this->serviceLine($row['category'], $row, $revenue) + [
+                'services' => array_map(fn (array $service) => $this->serviceLine($service['service'], $service, $revenue), $row['services']),
+            ], $balance->servicesByCategory($start, $end)),
             'vat' => [
                 'sales' => Format::money($report['vat']['sales']),
                 'costs' => Format::money($report['vat']['costs']),
@@ -75,6 +69,21 @@ class ReportsController extends Controller
                 'payable' => $report['vat']['difference'] > 0,
             ],
         ]);
+    }
+
+    /**
+     * @param  array{revenue: int, cost: int, margin: int}  $figures
+     * @return array{category: string, revenue: string, share: string, cost: string, margin: string}
+     */
+    private function serviceLine(string $name, array $figures, int $revenue): array
+    {
+        return [
+            'category' => $name,
+            'revenue' => $this->amount($figures['revenue']),
+            'share' => $figures['revenue'] === 0 ? '—' : $this->share($figures['revenue'], $revenue),
+            'cost' => $this->amount($figures['cost']),
+            'margin' => $this->amount($figures['margin']),
+        ];
     }
 
     /** The amount as money, or "—" when it is zero. */
