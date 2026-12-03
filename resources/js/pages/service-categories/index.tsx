@@ -7,12 +7,17 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler, useEffect, useMemo, useState } from 'react';
+import { FormEventHandler, useEffect, useId, useMemo, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Serviços e Preços', href: '/services' },
     { title: 'Categorias', href: '/service-categories' },
 ];
+
+// On phones each row wraps: the name and the count share the first line, and the actions or an open form take the next.
+// TableCard sets the cell height and borders for every td, so the phone rules override them with `!`. From `sm` up the table is unchanged.
+const phoneCell = 'max-sm:h-auto! max-sm:border-t-0! max-sm:py-1';
+const phoneFullWidthCell = `${phoneCell} max-sm:w-full whitespace-normal`;
 
 interface CategoryRow {
     id: number;
@@ -68,6 +73,7 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
 
 function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; targets: CategoryRow[]; onDone: () => void }) {
     const { data, setData, post, errors, processing, clearErrors } = useForm({ target_id: '' });
+    const selectId = useId();
 
     // A chosen target that is archived or deleted while the form is open drops out of the list: forget it.
     useEffect(() => {
@@ -84,9 +90,9 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
 
     return (
         <form onSubmit={submit} className="flex flex-wrap items-start gap-2">
-            <div className="grid min-w-0 flex-1 basis-full gap-1.5 sm:basis-48">
+            <FormField label={`Mover os serviços de ${category.name} para:`} htmlFor={selectId} className="min-w-0 flex-1 basis-full sm:basis-48">
                 <select
-                    aria-label={`Categoria de destino para ${category.name}`}
+                    id={selectId}
                     value={data.target_id}
                     onChange={(e) => {
                         setData('target_id', e.target.value);
@@ -94,20 +100,21 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
                     }}
                     className="border-input bg-background h-9 w-full max-w-full min-w-0 rounded-md border px-3 text-sm"
                 >
-                    <option value="">Mover serviços de "{category.name}" para…</option>
+                    <option value="">Escolha uma categoria…</option>
                     {targets.map((target) => (
                         <option key={target.id} value={target.id}>
                             {target.name}
                         </option>
                     ))}
                 </select>
-                <InputError message={errors.target_id} />
+                {/* With no active target left, the "choose another" error would contradict the line below it. */}
+                <InputError message={targets.length === 0 ? undefined : errors.target_id} />
                 {targets.length === 0 && (
                     <p className="text-muted-foreground text-sm break-words whitespace-normal">
                         Não há outra categoria ativa para receber os serviços.
                     </p>
                 )}
-            </div>
+            </FormField>
             <Button type="submit" disabled={processing || targets.length === 0}>
                 Substituir
             </Button>
@@ -166,8 +173,8 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                 {categories.length === 0 ? (
                     <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há categorias.</p>
                 ) : (
-                    <table>
-                        <thead>
+                    <table className="block sm:table">
+                        <thead className="max-sm:hidden">
                             <tr>
                                 <th>Nome</th>
                                 <th>Serviços</th>
@@ -176,15 +183,18 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                 </th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="block sm:table-row-group">
                             {categories.map((category) => (
-                                <tr key={category.id}>
+                                <tr
+                                    key={category.id}
+                                    className="flex flex-wrap items-center max-sm:border-t max-sm:border-[#f1eeea] max-sm:py-2 first:max-sm:border-t-0 sm:table-row"
+                                >
                                     {open?.kind === 'rename' && open.id === category.id ? (
-                                        <td colSpan={3}>
+                                        <td colSpan={3} className={phoneFullWidthCell}>
                                             <RenameForm category={category} onDone={() => setOpen(null)} />
                                         </td>
                                     ) : open?.kind === 'replace' && open.id === category.id ? (
-                                        <td colSpan={3} className="max-w-0 whitespace-normal sm:max-w-none">
+                                        <td colSpan={3} className={phoneFullWidthCell}>
                                             <ReplaceForm
                                                 category={category}
                                                 targets={categories.filter((c) => !c.archived && c.id !== category.id)}
@@ -193,7 +203,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                         </td>
                                     ) : (
                                         <>
-                                            <td className="max-w-[9rem] break-words whitespace-normal sm:max-w-none">
+                                            <td className={`min-w-0 flex-1 break-words whitespace-normal ${phoneCell}`}>
                                                 <strong className={category.archived ? 'text-muted-foreground' : undefined}>{category.name}</strong>
                                                 {category.archived && (
                                                     <span className="text-muted-foreground block text-xs sm:ml-2 sm:inline">Arquivada</span>
@@ -202,9 +212,12 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                     <InputError message={restoreError.message} className="mt-1 max-w-[11rem] whitespace-normal" />
                                                 )}
                                             </td>
-                                            <td>{category.services_count}</td>
-                                            <td>
-                                                <div className="flex flex-wrap justify-end gap-2">
+                                            <td className={phoneCell}>
+                                                {category.services_count}
+                                                <span className="sm:hidden"> serviços</span>
+                                            </td>
+                                            <td className={phoneFullWidthCell}>
+                                                <div className="flex flex-wrap justify-start gap-2 sm:justify-end">
                                                     {category.archived ? (
                                                         <Button
                                                             type="button"
