@@ -15,7 +15,7 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 <!-- quality:layers:start -->
 | Layer    | Grade | Checks |
 | -------- | ----- | ------ |
-| Backend  | A     | static analysis pass, code style pass, line coverage 96.9% |
+| Backend  | A     | static analysis pass, code style pass, line coverage 97.2% |
 | Frontend | A     | lint pass, type check pass |
 <!-- quality:layers:end -->
 
@@ -32,7 +32,7 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 | Domain     | Grade       | Matching |
 | ---------- | ----------- | -------- |
 | People     | A           | 34 files, 10 tests |
-| Appointments | A           | 19 files, 6 tests |
+| Appointments | A           | 20 files, 6 tests |
 | Services   | A           | 10 files, 1 tests |
 | Stock      | A           | 38 files, 5 tests |
 | Payments   | A           | 6 files, 2 tests |
