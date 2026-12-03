@@ -52,7 +52,9 @@
 #   --max-issues <n>    stop after n issues in this run (default: all)
 #   --worktree <path>   worktree to build in (default: ../<repo>-stack)
 #   --repo <owner/name> GitHub repository (default: this checkout's origin)
-#   --model <name>      Claude model for every session (default: sonnet)
+#   --model <name>      model for the implement sessions (default: "implement" in scripts/reviewers.json)
+#   --effort <level>    effort for the implement sessions: low, medium, high, xhigh or max
+#                       (default: "implement" in scripts/reviewers.json)
 #   --uiux-dry-run <n>  replay the UI/UX round of ticket #n on its existing branch and
 #                       post nothing: the reviewer's comment and images are written to
 #                       issue-<n>/round-dry-<time>/dry-run/ in the state folder (see
@@ -78,7 +80,10 @@ CI_TIMEOUT=600
 CI_POLL_INTERVAL=30
 DRY_RUN=0
 UIUX_DRY_RUN=""
-MODEL=sonnet
+# The implement sessions' model and effort: empty until load_implement fills them from the
+# "implement" entry of scripts/reviewers.json, unless --model or --effort set them first.
+MODEL=""
+EFFORT=""
 STATE_DIR=""
 STATE_FILE=""
 # Set to 1 by implement() when a retry made no new commit.
@@ -111,29 +116,57 @@ CLAUDE_DENY=(
     'Bash(gh pr edit:*)' 'Bash(gh pr close:*)'
 )
 
-# Reviewer models and allow-lists live in scripts/reviewers.json. The file is
-# read at the start of each run, so a model change needs no code change.
+# Models, efforts and allow-lists live in scripts/reviewers.json. The file is read at the
+# start of each run, so a model or effort change needs no code change.
 REVIEWERS_FILE=""
 
 load_reviewers() { # root
     REVIEWERS_FILE="$1/scripts/reviewers.json"
-    jq -e '.models as $m | (.reviewers | length > 0)
+    jq -e '
+        def levels: ["low", "medium", "high", "xhigh", "max"];
+        def tier_ok: type == "object"
+            and (.model | type == "string" and length > 0)
+            and ((has("effort") | not) or (.effort | IN(levels[])));
+        .models as $m | (.models | type == "object" and length > 0 and all(.[]; tier_ok))
+        and (.implement | tier_ok)
+        and (.reviewers | length > 0)
         and all(.reviewers[]; $m[.model] != null and (.allow | type == "array" and length > 0))
         and (.reviewers.uiux | (.maxBudgetUsd | type == "number" and . > 0) and (.timeLimitMinutes | type == "number" and . > 0))' \
         "$REVIEWERS_FILE" >/dev/null 2>&1 \
         || die "reviewer configuration is missing or invalid: $REVIEWERS_FILE"
 }
 
-# Prints the model name for a reviewer (standards, spec, security or uiux, or uiux-plan for the planning session).
-reviewer_model() {
-    jq -er --arg r "$1" '.models[.reviewers[$r].model]' "$REVIEWERS_FILE" \
-        || die "no model configured for reviewer $1 in $REVIEWERS_FILE"
+# The model and effort of a tier in "models" (standard, strongest, light or planning). The
+# effort prints nothing when the tier sets none, and then no --effort flag is passed.
+tier_model() { # tier
+    jq -er --arg t "$1" '.models[$t].model' "$REVIEWERS_FILE" \
+        || die "no model configured for tier $1 in $REVIEWERS_FILE"
+}
+tier_effort() { # tier
+    jq -r --arg t "$1" '.models[$t].effort // empty' "$REVIEWERS_FILE"
+}
+
+# A reviewer runs on its tier. The reviewer is standards, spec, security, uiux or uiux-plan.
+reviewer_model() { # reviewer
+    tier_model "$(jq -r --arg r "$1" '.reviewers[$r].model' "$REVIEWERS_FILE")"
+}
+reviewer_effort() { # reviewer
+    tier_effort "$(jq -r --arg r "$1" '.reviewers[$r].model' "$REVIEWERS_FILE")"
+}
+
+# The implement sessions take the "implement" entry, unless --model or --effort set them.
+load_implement() {
+    [ -n "$MODEL" ] || MODEL=$(jq -er '.implement.model' "$REVIEWERS_FILE")
+    [ -n "$EFFORT" ] || EFFORT=$(jq -r '.implement.effort // empty' "$REVIEWERS_FILE")
 }
 
 # The UI/UX session's spend cap in dollars, and its wall-clock limit in seconds (the
 # configuration says minutes). Both live in reviewers.json so they can be tuned.
 uiux_budget() { jq -er '.reviewers.uiux.maxBudgetUsd' "$REVIEWERS_FILE"; }
 uiux_time_limit() { jq -er '.reviewers.uiux.timeLimitMinutes * 60 | floor | if . < 1 then 1 else . end' "$REVIEWERS_FILE"; }
+# The implement session's wall-clock limit in seconds. A session that runs past it is stopped
+# and tried once more (see implement). A missing setting means 45 minutes.
+implement_time_limit() { jq -er '(.implement.timeLimitMinutes // 45) * 60 | floor' "$REVIEWERS_FILE"; }
 
 # Kills a process and everything it started. The host has no `timeout` command, so the
 # runner's watchdog uses this to stop a session that ran too long.
@@ -181,6 +214,7 @@ parse_args() {
             --worktree) WORKTREE=$2; shift ;;
             --repo) REPO=$2; shift ;;
             --model) MODEL=$2; shift ;;
+            --effort) case "$2" in low | medium | high | xhigh | max) EFFORT=$2 ;; *) die "--effort takes low, medium, high, xhigh or max, not '$2'" ;; esac; shift ;;
             --uiux-dry-run) UIUX_DRY_RUN=${2:-}; [ $# -ge 2 ] || die "--uiux-dry-run needs one issue number"; shift ;;
             -h|--help) usage; exit 0 ;;
             *) die "unknown argument: $1 (see --help)" ;;
@@ -359,20 +393,42 @@ record_session() { # issue step session-id
     echo "session $3: $2 for #$1"
 }
 
-run_claude() { # session-id session-name prompt-file log-file
+# Runs one Claude Code session in the worktree and waits for it. With a limit in seconds (the
+# fifth argument), a watchdog stops the session once it has run that long, and the function
+# returns 124, the code `timeout` uses for the same thing.
+run_claude() { # session-id session-name prompt-file log-file [limit-seconds]
+    local pid watchdog="" status=0 stopped="$4.timed-out"
+    rm -f "$stopped"
     (cd "$WORKTREE" && claude -p "$(cat "$3")" \
         --session-id "$1" \
         --name "$2" \
-        --model "$MODEL" \
+        --model "$MODEL" ${EFFORT:+--effort "$EFFORT"} \
         --permission-mode acceptEdits \
         --add-dir "$STATE_DIR" \
         --disallowedTools "${CLAUDE_DENY[@]}" \
-        --allowedTools "${CLAUDE_ALLOW[@]}") </dev/null >"$4" 2>&1
+        --allowedTools "${CLAUDE_ALLOW[@]}") </dev/null >"$4" 2>&1 &
+    pid=$!
+    if [ -n "${5:-}" ]; then
+        # The watchdog's own stderr is dropped: stopping the session makes bash report its jobs as terminated.
+        (sleep "$5"; : >"$stopped"; kill_tree "$pid") 2>/dev/null &
+        watchdog=$!
+    fi
+    wait "$pid" 2>/dev/null || status=$?
+    if [ -n "$watchdog" ]; then
+        kill_tree "$watchdog"
+        wait "$watchdog" 2>/dev/null || true
+    fi
+    if [ -e "$stopped" ]; then
+        rm -f "$stopped"
+        echo "runner: the session was stopped after $5 seconds, the wall-clock limit" >>"$4"
+        return 124
+    fi
+    return "$status"
 }
 
 implement() { # issue title branch parent attempt feedback
     local n=$1 title=$2 branch=$3 parent=$4 attempt=$5 feedback=$6
-    local dir prompt log before sid
+    local dir prompt log before sid limit status
     dir=$(issue_dir "$n")
     prompt="$dir/implement-$attempt.prompt.md"
     log="$dir/implement-$attempt.log"
@@ -392,10 +448,23 @@ implement() { # issue title branch parent attempt feedback
     } >"$prompt"
 
     before=$(git -C "$WORKTREE" rev-parse HEAD)
+    limit=$(implement_time_limit)
     sid=$(new_session)
     record_session "$n" "implement attempt $attempt" "$sid"
-    run_claude "$sid" "implement #$n attempt $attempt" "$prompt" "$log" \
-        || die "implement failed for #$n (attempt $attempt), session $sid, see $log"
+    status=0
+    run_claude "$sid" "implement #$n attempt $attempt" "$prompt" "$log" "$limit" || status=$?
+    if [ "$status" -eq 124 ]; then
+        # The session ran past its wall-clock limit, most often a stalled API or a sleeping host.
+        # Its partial work is dropped, and a fresh session tries once more from the same commit.
+        git -C "$WORKTREE" reset --quiet --hard "$before"
+        git -C "$WORKTREE" clean --quiet -fd
+        sid=$(new_session)
+        record_session "$n" "implement attempt $attempt (retry after the time limit)" "$sid"
+        log="$dir/implement-$attempt-retry.log"
+        status=0
+        run_claude "$sid" "implement #$n attempt $attempt (retry)" "$prompt" "$log" "$limit" || status=$?
+    fi
+    [ "$status" -eq 0 ] || die "implement failed for #$n (attempt $attempt), session $sid, see $log"
     if [ -n "$(git -C "$WORKTREE" status --porcelain)" ]; then
         die "implement left uncommitted changes in $WORKTREE. Commit or discard them, then run the script again."
     fi
@@ -868,7 +937,7 @@ write_mcp_config() { # mode screenshots-dir config-file
 # the browser check's result when the app ran, else the reason there are no screenshots.
 run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     local n=$1 pr=$2 round=$3 parent=$4 name=$5 mode=${6:-none} detail=${7:-no reason was given}
-    local dir key sid prompt log body model tool title extra=""
+    local dir key sid prompt log body model effort tool title extra=""
     title=$(reviewer_title "$name")
     local -a allow=()
     dir=$(round_dir "$n" "$round")
@@ -948,6 +1017,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         fi
     fi
     model=$(reviewer_model "$key")
+    effort=$(reviewer_effort "$key")
     sid=$(new_session)
     record_session "$n" "$key reviewer round $round" "$sid" >&2
     # Only a UI/UX reviewer that had the app running attaches screenshots.
@@ -976,7 +1046,8 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     fi
     for ((try = 1; try <= tries; try++)); do
         if [ "$try" -gt 1 ]; then
-            model=$(jq -er '.models.standard' "$REVIEWERS_FILE") || die "no standard model configured in $REVIEWERS_FILE"
+            model=$(tier_model standard)
+            effort=$(tier_effort standard)
             sid=$(new_session)
             record_session "$n" "$key reviewer round $round (retry on $model)" "$sid" >&2
             log="$dir/$key-retry.log"
@@ -987,7 +1058,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
                 REVIEW_BODY_DIR="$dir" REVIEW_EXTRA_SECTIONS="$extra" \
                 REVIEW_URL_FILE="$dir/$key-comment-url" REVIEW_STACK="$review_stack" REVIEW_LOG_DIR="$review_log" \
                 claude -p "$(cat "$prompt")" \
-                --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" \
+                --session-id "$sid" --name "$key reviewer #$n round $round" --model "$model" ${effort:+--effort "$effort"} \
                 "${mode_args[@]}" --add-dir "$STATE_DIR" ${mcp_args[@]+"${mcp_args[@]}"} \
                 ${cap_args[@]+"${cap_args[@]}"} \
                 --disallowedTools "${CLAUDE_DENY[@]}" \
@@ -1021,7 +1092,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
 # reads the plan, runs the browser test on those pages, and only then starts the
 # review session that posts the comment.
 run_uiux_plan() { # issue pr round parent
-    local n=$1 pr=$2 round=$3 parent=$4 dir prompt log sid model
+    local n=$1 pr=$2 round=$3 parent=$4 dir prompt log sid model effort
     local -a allow=()
     dir=$(round_dir "$n" "$round")
     prompt="$dir/uiux-plan.prompt.md"
@@ -1045,11 +1116,12 @@ run_uiux_plan() { # issue pr round parent
     } >"$prompt"
     while IFS= read -r tool; do allow+=("$tool"); done < <(reviewer_allow uiux-plan)
     model=$(reviewer_model uiux-plan)
+    effort=$(reviewer_effort uiux-plan)
     sid=$(new_session)
     record_session "$n" "uiux plan round $round" "$sid" >&2
     (cd "$WORKTREE" \
         && claude -p "$(cat "$prompt")" \
-            --session-id "$sid" --name "uiux plan #$n round $round" --model "$model" \
+            --session-id "$sid" --name "uiux plan #$n round $round" --model "$model" ${effort:+--effort "$effort"} \
             --permission-mode acceptEdits --add-dir "$STATE_DIR" \
             --disallowedTools "${CLAUDE_DENY[@]}" \
             --allowedTools "${allow[@]}") </dev/null >"$log" 2>&1 || true
@@ -1637,6 +1709,7 @@ main() {
     root=$(git rev-parse --show-toplevel)
     cd "$root"
     load_reviewers "$root"
+    load_implement
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
     STATE_DIR="$(cd "$root/.." && pwd)/$(basename "$root")-implement-stack"
     STATE_FILE="$STATE_DIR/state.tsv"

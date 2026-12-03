@@ -53,6 +53,10 @@ export function TableCard({ search, sort, toolbar, paginator, children }: TableC
                     )}
                 </div>
             )}
+            {/* Rows do not wrap: the table is nowrap, so a row wider than a phone card scrolls sideways here,
+                and the Dusk page test fails a page at 390 px for it. To make a row fit a phone, add max-sm:
+                classes to its cells with the ! suffix (for example max-sm:h-auto!), because the cell rules
+                below are more specific than a plain max-sm: class. */}
             <div
                 className={cn(
                     'overflow-x-auto',
