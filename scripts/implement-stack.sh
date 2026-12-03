@@ -164,6 +164,9 @@ load_implement() {
 # configuration says minutes). Both live in reviewers.json so they can be tuned.
 uiux_budget() { jq -er '.reviewers.uiux.maxBudgetUsd' "$REVIEWERS_FILE"; }
 uiux_time_limit() { jq -er '.reviewers.uiux.timeLimitMinutes * 60 | floor | if . < 1 then 1 else . end' "$REVIEWERS_FILE"; }
+# The implement session's wall-clock limit in seconds. A session that runs past it is stopped
+# and tried once more (see implement). A missing setting means 45 minutes.
+implement_time_limit() { jq -er '(.implement.timeLimitMinutes // 45) * 60 | floor' "$REVIEWERS_FILE"; }
 
 # Kills a process and everything it started. The host has no `timeout` command, so the
 # runner's watchdog uses this to stop a session that ran too long.
@@ -390,7 +393,12 @@ record_session() { # issue step session-id
     echo "session $3: $2 for #$1"
 }
 
-run_claude() { # session-id session-name prompt-file log-file
+# Runs one Claude Code session in the worktree and waits for it. With a limit in seconds (the
+# fifth argument), a watchdog stops the session once it has run that long, and the function
+# returns 124, the code `timeout` uses for the same thing.
+run_claude() { # session-id session-name prompt-file log-file [limit-seconds]
+    local pid watchdog="" status=0 stopped="$4.timed-out"
+    rm -f "$stopped"
     (cd "$WORKTREE" && claude -p "$(cat "$3")" \
         --session-id "$1" \
         --name "$2" \
@@ -398,12 +406,29 @@ run_claude() { # session-id session-name prompt-file log-file
         --permission-mode acceptEdits \
         --add-dir "$STATE_DIR" \
         --disallowedTools "${CLAUDE_DENY[@]}" \
-        --allowedTools "${CLAUDE_ALLOW[@]}") </dev/null >"$4" 2>&1
+        --allowedTools "${CLAUDE_ALLOW[@]}") </dev/null >"$4" 2>&1 &
+    pid=$!
+    if [ -n "${5:-}" ]; then
+        # The watchdog's own stderr is dropped: stopping the session makes bash report its jobs as terminated.
+        (sleep "$5"; : >"$stopped"; kill_tree "$pid") 2>/dev/null &
+        watchdog=$!
+    fi
+    wait "$pid" 2>/dev/null || status=$?
+    if [ -n "$watchdog" ]; then
+        kill_tree "$watchdog"
+        wait "$watchdog" 2>/dev/null || true
+    fi
+    if [ -e "$stopped" ]; then
+        rm -f "$stopped"
+        echo "runner: the session was stopped after $5 seconds, the wall-clock limit" >>"$4"
+        return 124
+    fi
+    return "$status"
 }
 
 implement() { # issue title branch parent attempt feedback
     local n=$1 title=$2 branch=$3 parent=$4 attempt=$5 feedback=$6
-    local dir prompt log before sid
+    local dir prompt log before sid limit status
     dir=$(issue_dir "$n")
     prompt="$dir/implement-$attempt.prompt.md"
     log="$dir/implement-$attempt.log"
@@ -423,10 +448,23 @@ implement() { # issue title branch parent attempt feedback
     } >"$prompt"
 
     before=$(git -C "$WORKTREE" rev-parse HEAD)
+    limit=$(implement_time_limit)
     sid=$(new_session)
     record_session "$n" "implement attempt $attempt" "$sid"
-    run_claude "$sid" "implement #$n attempt $attempt" "$prompt" "$log" \
-        || die "implement failed for #$n (attempt $attempt), session $sid, see $log"
+    status=0
+    run_claude "$sid" "implement #$n attempt $attempt" "$prompt" "$log" "$limit" || status=$?
+    if [ "$status" -eq 124 ]; then
+        # The session ran past its wall-clock limit, most often a stalled API or a sleeping host.
+        # Its partial work is dropped, and a fresh session tries once more from the same commit.
+        git -C "$WORKTREE" reset --quiet --hard "$before"
+        git -C "$WORKTREE" clean --quiet -fd
+        sid=$(new_session)
+        record_session "$n" "implement attempt $attempt (retry after the time limit)" "$sid"
+        log="$dir/implement-$attempt-retry.log"
+        status=0
+        run_claude "$sid" "implement #$n attempt $attempt (retry)" "$prompt" "$log" "$limit" || status=$?
+    fi
+    [ "$status" -eq 0 ] || die "implement failed for #$n (attempt $attempt), session $sid, see $log"
     if [ -n "$(git -C "$WORKTREE" status --porcelain)" ]; then
         die "implement left uncommitted changes in $WORKTREE. Commit or discard them, then run the script again."
     fi

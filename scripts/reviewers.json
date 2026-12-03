@@ -5,7 +5,7 @@
         "light": {"model": "claude-haiku-5-5", "effort": "xhigh"},
         "planning": {"model": "claude-sonnet-5-5", "effort": "medium"}
     },
-    "implement": {"model": "claude-haiku-5-5", "effort": "xhigh"},
+    "implement": {"model": "claude-haiku-5-5", "effort": "xhigh", "timeLimitMinutes": 45},
     "reviewers": {
         "standards": {
             "model": "standard",
