@@ -6,9 +6,10 @@ use App\Models\Appointment;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Archiving and restoring Service categories, and the rows the Categorias page shows.
+ * Archiving, restoring and replacing Service categories, and the rows the Categorias page shows.
  * An archived category keeps its Services and Appointments. Whether a restore
  * is allowed (no active category with the same name) is checked by
  * `ServiceCategoryRestoreRequest` before this runs.
@@ -66,5 +67,29 @@ final class ServiceCategoryService
     public function restore(ServiceCategory $category): void
     {
         $category->restore();
+    }
+
+    /**
+     * Moves every Service (archived included) from one category to another in
+     * one transaction. The source stays. The target is validated by
+     * `ServiceCategoryReplaceRequest`.
+     *
+     * @return int how many Services moved
+     */
+    public function replace(ServiceCategory $source, ServiceCategory $target): int
+    {
+        return DB::transaction(function () use ($source, $target): int {
+            $moved = 0;
+
+            Service::withTrashed()
+                ->where('service_category_id', $source->id)
+                ->get()
+                ->each(function (Service $service) use ($target, &$moved): void {
+                    $service->update(['service_category_id' => $target->id]);
+                    $moved++;
+                });
+
+            return $moved;
+        });
     }
 }

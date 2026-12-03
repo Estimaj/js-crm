@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ServiceCategoryReplaceRequest;
 use App\Http\Requests\ServiceCategoryRequest;
 use App\Http\Requests\ServiceCategoryRestoreRequest;
 use App\Models\ServiceCategory;
@@ -56,5 +57,22 @@ class ServiceCategoriesController extends Controller
         $this->categories->restore($category);
 
         return to_route('service-categories.index');
+    }
+
+    /**
+     * Moves every Service of this category (archived ones too) to another
+     * active category. Appointments keep the category they were booked with.
+     */
+    public function replace(ServiceCategoryReplaceRequest $request, ServiceCategory $category): RedirectResponse
+    {
+        $target = $request->target();
+        $moved = $this->categories->replace($category, $target);
+
+        return to_route('service-categories.index')->with('notice', sprintf(
+            '%d %s para "%s".',
+            $moved,
+            $moved === 1 ? 'serviço movido' : 'serviços movidos',
+            $target->name,
+        ));
     }
 }

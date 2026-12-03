@@ -7,12 +7,17 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler, useState } from 'react';
+import { FormEventHandler, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Serviços e Preços', href: '/services' },
     { title: 'Categorias', href: '/service-categories' },
 ];
+
+// On phones each row wraps: the name and the count share the first line, and the actions or an open form take the next.
+// TableCard sets the cell height and borders for every td, so the phone rules override them with `!`. From `sm` up the table is unchanged.
+const phoneCell = 'max-sm:h-auto! max-sm:border-t-0! max-sm:py-1';
+const phoneFullWidthCell = `${phoneCell} max-sm:w-full whitespace-normal`;
 
 interface CategoryRow {
     id: number;
@@ -66,8 +71,75 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
     );
 }
 
+function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; targets: CategoryRow[]; onDone: () => void }) {
+    const { data, setData, post, errors, processing, clearErrors } = useForm({ target_id: '' });
+    const selectId = useId();
+
+    // A chosen target that is archived or deleted while the form is open drops out of the list: forget it.
+    useEffect(() => {
+        if (data.target_id !== '' && !targets.some((t) => String(t.id) === data.target_id)) {
+            setData('target_id', '');
+            clearErrors();
+        }
+    }, [targets, data.target_id, setData, clearErrors]);
+
+    // A refusal from the server sets the error while the list refreshes (processing); any other change to the
+    // list, such as a category restored elsewhere, makes an old target error stale.
+    const targetsKey = targets.map((t) => t.id).join(',');
+    const processingRef = useRef(processing);
+    processingRef.current = processing;
+    useEffect(() => {
+        if (!processingRef.current) {
+            clearErrors('target_id');
+        }
+    }, [targetsKey, clearErrors]);
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+        post(`/service-categories/${category.id}/replace`, { preserveScroll: true, onSuccess: onDone });
+    };
+
+    return (
+        <form onSubmit={submit} className="flex flex-wrap items-start gap-2">
+            <FormField label={`Mover os serviços de ${category.name} para:`} htmlFor={selectId} className="min-w-0 flex-1 basis-full sm:basis-48">
+                <select
+                    id={selectId}
+                    value={data.target_id}
+                    onChange={(e) => {
+                        setData('target_id', e.target.value);
+                        clearErrors('target_id');
+                    }}
+                    className="border-input bg-background h-9 w-full max-w-full min-w-0 rounded-md border px-3 text-sm"
+                >
+                    <option value="">Escolha uma categoria…</option>
+                    {targets.map((target) => (
+                        <option key={target.id} value={target.id}>
+                            {target.name}
+                        </option>
+                    ))}
+                </select>
+                {/* With no active target left, the "choose another" error would contradict the line below it. */}
+                <InputError message={targets.length === 0 ? undefined : errors.target_id} />
+                {targets.length === 0 && (
+                    <p className="text-muted-foreground text-sm break-words whitespace-normal">
+                        Não há outra categoria ativa para receber os serviços.
+                    </p>
+                )}
+            </FormField>
+            <Button type="submit" disabled={processing || targets.length === 0}>
+                Substituir
+            </Button>
+            <Button type="button" variant="outline" onClick={onDone}>
+                Cancelar
+            </Button>
+        </form>
+    );
+}
+
 export default function ServiceCategoriesIndex({ categories }: { categories: CategoryRow[] }) {
-    const [editing, setEditing] = useState<number | null>(null);
+    // One inline form at a time: rename or replace, on a single row.
+    const [open, setOpen] = useState<{ kind: 'rename' | 'replace'; id: number } | null>(null);
+    const activeIds = useMemo(() => categories.filter((c) => !c.archived).map((c) => c.id), [categories]);
     const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
 
     const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
@@ -112,8 +184,8 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                 {categories.length === 0 ? (
                     <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há categorias.</p>
                 ) : (
-                    <table>
-                        <thead>
+                    <table className="block sm:table">
+                        <thead className="max-sm:hidden">
                             <tr>
                                 <th>Nome</th>
                                 <th>Serviços</th>
@@ -122,16 +194,27 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                 </th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="block sm:table-row-group">
                             {categories.map((category) => (
-                                <tr key={category.id}>
-                                    {editing === category.id ? (
-                                        <td colSpan={3}>
-                                            <RenameForm category={category} onDone={() => setEditing(null)} />
+                                <tr
+                                    key={category.id}
+                                    className="flex flex-wrap items-center max-sm:border-t max-sm:border-[#f1eeea] max-sm:py-2 first:max-sm:border-t-0 sm:table-row"
+                                >
+                                    {open?.kind === 'rename' && open.id === category.id ? (
+                                        <td colSpan={3} className={phoneFullWidthCell}>
+                                            <RenameForm category={category} onDone={() => setOpen(null)} />
+                                        </td>
+                                    ) : open?.kind === 'replace' && open.id === category.id ? (
+                                        <td colSpan={3} className={phoneFullWidthCell}>
+                                            <ReplaceForm
+                                                category={category}
+                                                targets={categories.filter((c) => !c.archived && c.id !== category.id)}
+                                                onDone={() => setOpen(null)}
+                                            />
                                         </td>
                                     ) : (
                                         <>
-                                            <td className="max-w-[9rem] break-words whitespace-normal sm:max-w-none">
+                                            <td className={`min-w-0 flex-1 break-words whitespace-normal ${phoneCell}`}>
                                                 <strong className={category.archived ? 'text-muted-foreground' : undefined}>{category.name}</strong>
                                                 {category.archived && (
                                                     <span className="text-muted-foreground block text-xs sm:ml-2 sm:inline">Arquivada</span>
@@ -140,9 +223,12 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                     <InputError message={restoreError.message} className="mt-1 max-w-[11rem] whitespace-normal" />
                                                 )}
                                             </td>
-                                            <td>{category.services_count}</td>
-                                            <td>
-                                                <div className="flex flex-wrap justify-end gap-2">
+                                            <td className={phoneCell}>
+                                                {category.services_count}
+                                                <span className="sm:hidden"> {category.services_count === 1 ? 'serviço' : 'serviços'}</span>
+                                            </td>
+                                            <td className={phoneFullWidthCell}>
+                                                <div className="flex flex-wrap justify-start gap-2 sm:justify-end">
                                                     {category.archived ? (
                                                         <Button
                                                             type="button"
@@ -160,10 +246,21 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                                 variant="outline"
                                                                 size="sm"
                                                                 aria-label={`Renomear ${category.name}`}
-                                                                onClick={() => setEditing(category.id)}
+                                                                onClick={() => setOpen({ kind: 'rename', id: category.id })}
                                                             >
                                                                 Renomear
                                                             </Button>
+                                                            {activeIds.some((id) => id !== category.id) && (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    aria-label={`Substituir ${category.name}`}
+                                                                    onClick={() => setOpen({ kind: 'replace', id: category.id })}
+                                                                >
+                                                                    Substituir
+                                                                </Button>
+                                                            )}
                                                             <Button
                                                                 type="button"
                                                                 variant="outline"
