@@ -76,8 +76,9 @@ class AppointmentsDemoSeeder extends Seeder
 
                 if ($calendar->isBeforeCutoff($day)) {
                     $this->settle($statusDesk, $appointment, $past++, $by);
-                } elseif ($ordinal % 3 !== 0) {
-                    $statusDesk->change($appointment, AppointmentStatus::Confirmed->value, $by);
+                } elseif ($ordinal % 3 === 0) {
+                    // Booking starts Confirmed, so the scheduled third is moved back to Pending.
+                    $statusDesk->change($appointment, AppointmentStatus::Pending->value, $by);
                 }
 
                 $cursor = $cursor->addMinutes($service->duration_minutes + self::GAP_MINUTES);

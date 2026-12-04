@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Books an Appointment for a Staff member. It starts Pending and copies the
+ * Books an Appointment for a Staff member. It starts Confirmed and copies the
  * Service's category, price and duration and the current Hourly rate. A new Client can be
  * created in the same step.
  */
@@ -60,7 +60,7 @@ final class BookingService
                 'service_category_id' => $service->service_category_id,
                 'starts_at' => $startsAt,
                 'ends_at' => $startsAt->addMinutes($duration),
-                'status' => AppointmentStatus::Pending->value,
+                'status' => AppointmentStatus::Confirmed->value,
                 'price' => $price ?? $service->price,
                 'duration_minutes' => $duration,
                 'hourly_rate' => Setting::current()->hourly_rate,

@@ -318,7 +318,7 @@ export default function AppointmentDialog({
         <DialogShell
             label={appointment ? `Marcação · ${statusLabel}` : 'Nova marcação'}
             title={appointment ? appointment.client_name : 'Marcar serviço'}
-            description={appointment ? `Estado: ${statusLabel}` : 'Fica pendente até ser confirmada.'}
+            description={appointment ? `Estado: ${statusLabel}` : 'Fica confirmada ao guardar.'}
             onClose={onClose}
             start={
                 appointment ? (
