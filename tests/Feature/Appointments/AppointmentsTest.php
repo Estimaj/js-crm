@@ -659,6 +659,11 @@ class AppointmentsTest extends TestCase
         $this->assertStringContainsString('Fica confirmada ao guardar.', file_get_contents(resource_path('js/components/appointments/appointment-dialog.tsx')));
     }
 
+    public function test_the_create_dialog_shows_its_helper_text_on_screen_and_the_edit_dialog_does_not(): void
+    {
+        $this->assertStringContainsString('showDescription={!appointment}', file_get_contents(resource_path('js/components/appointments/appointment-dialog.tsx')));
+    }
+
     public function test_the_routes_sit_under_the_appointments_address(): void
     {
         $this->assertSame('/appointments', route('appointments.index', absolute: false));

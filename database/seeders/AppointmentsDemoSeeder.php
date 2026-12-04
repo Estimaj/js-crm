@@ -19,9 +19,9 @@ use Illuminate\Database\Seeder;
  * three Time Blocks, all for the testing login (the only Staff member).
  *
  * Appointments before the cutoff are Completed through StatusDeskService so
- * the Services' Products are used up through the stock
- * ledger (ADR 0003). A few of them are Cancelled or No-show instead. From the
- * cutoff on they stay scheduled: about a third Pending, the rest Confirmed.
+ * the Services' Products are used up through the stock ledger (ADR 0003). A few
+ * of them are Cancelled or No-show instead. From the cutoff on they stay
+ * scheduled: about a third Pending, the rest Confirmed.
  *
  * Each day is filled in order from the opening time, skipping over its Time
  * Block, so nothing overlaps. Needs the Clients, Services and Purchases seeders
@@ -77,7 +77,7 @@ class AppointmentsDemoSeeder extends Seeder
                 if ($calendar->isBeforeCutoff($day)) {
                     $this->settle($statusDesk, $appointment, $past++, $by);
                 } elseif ($ordinal % 3 === 0) {
-                    // The scheduled third stays Pending; the rest stay Confirmed as booked.
+                    // The scheduled third is set to Pending; the rest stay Confirmed as booked.
                     $statusDesk->change($appointment, AppointmentStatus::Pending->value, $by);
                 }
 
