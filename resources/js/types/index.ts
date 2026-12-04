@@ -55,3 +55,11 @@ export interface User {
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
 }
+
+/** A Client as the Appointment screens list it. */
+export interface ClientOption {
+    id: number;
+    name: string;
+    phone: string | null;
+    colour_formula: string | null;
+}
