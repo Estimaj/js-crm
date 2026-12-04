@@ -52,20 +52,20 @@ export default function ClientField({
     const matches = clients.filter((c) => matchesClient(c, search));
 
     // Opening or closing starts the search afresh, so the next opening shows the full list.
-    const setPopover = (next: boolean) => {
+    const handleOpenChange = (next: boolean) => {
         setOpen(next);
         setSearch('');
     };
 
     const pick = (value: string) => {
         onPickClient(value);
-        setPopover(false);
+        handleOpenChange(false);
     };
 
     return (
         <>
             <FormField label="Cliente" htmlFor="client" className="sm:col-span-2">
-                <Popover open={open} onOpenChange={setPopover}>
+                <Popover open={open} onOpenChange={handleOpenChange}>
                     <PopoverTrigger asChild>
                         <Button
                             id="client"
@@ -89,17 +89,18 @@ export default function ClientField({
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
                         {/* The list is filtered here, not by cmdk, so that accents and phone punctuation are ignored. */}
+                        {/* cmdk highlights the first row, so "+ Novo cliente" comes after the matches: Enter then picks the Client that matched. */}
                         <Command shouldFilter={false}>
                             <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={setSearch} />
                             <CommandList>
-                                <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
-                                    {NEW_CLIENT_LABEL}
-                                </CommandItem>
                                 {matches.map((c) => (
                                     <CommandItem key={c.id} value={`client-${c.id}`} onSelect={() => pick(String(c.id))}>
                                         <ClientLabel client={c} />
                                     </CommandItem>
                                 ))}
+                                <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
+                                    {NEW_CLIENT_LABEL}
+                                </CommandItem>
                             </CommandList>
                             {matches.length === 0 && <p className="text-muted-foreground py-6 text-center text-sm">Nenhum cliente encontrado.</p>}
                         </Command>
