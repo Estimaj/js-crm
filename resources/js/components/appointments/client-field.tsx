@@ -14,6 +14,9 @@ export const NEW_CLIENT = 'new';
 
 const NEW_CLIENT_LABEL = '+ Novo cliente';
 
+// The "+ Novo cliente" button shown above the list while Clients match, styled like the rows below it.
+const NEW_CLIENT_BUTTON = 'border-border hover:bg-accent hover:text-accent-foreground flex w-full items-center border-b px-3 py-2 text-left text-sm';
+
 // A Client as the Cliente field lists it: the name, then the phone when there is one.
 function ClientLabel({ client }: { client: ClientOption }) {
     return (
@@ -89,20 +92,41 @@ export default function ClientField({
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
                         {/* The list is filtered here, not by cmdk, so that accents and phone punctuation are ignored. */}
-                        {/* cmdk highlights the first row, so "+ Novo cliente" comes after the matches: Enter then picks the Client that matched. */}
                         <Command shouldFilter={false}>
                             <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={setSearch} />
+                            {/* While Clients match, "+ Novo cliente" is this button, not a list row, so arrow keys and Enter cannot reach it and
+                                Enter picks the Client that matched. It sits above the list, so it stays in view at phone width. Enter on the
+                                focused button is stopped here, or cmdk would pick the highlighted Client instead. */}
+                            {matches.length > 0 && (
+                                <button
+                                    type="button"
+                                    className={NEW_CLIENT_BUTTON}
+                                    onClick={() => pick(NEW_CLIENT)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.stopPropagation();
+                                        }
+                                    }}
+                                >
+                                    {NEW_CLIENT_LABEL}
+                                </button>
+                            )}
                             <CommandList>
+                                {/* With no match, "+ Novo cliente" is the only row, so cmdk highlights it and Enter picks it. */}
+                                {matches.length === 0 && (
+                                    <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
+                                        {NEW_CLIENT_LABEL}
+                                    </CommandItem>
+                                )}
                                 {matches.map((c) => (
                                     <CommandItem key={c.id} value={`client-${c.id}`} onSelect={() => pick(String(c.id))}>
                                         <ClientLabel client={c} />
                                     </CommandItem>
                                 ))}
-                                <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
-                                    {NEW_CLIENT_LABEL}
-                                </CommandItem>
                             </CommandList>
-                            {matches.length === 0 && <p className="text-muted-foreground py-6 text-center text-sm">Nenhum cliente encontrado.</p>}
+                            {search !== '' && matches.length === 0 && (
+                                <p className="text-muted-foreground py-6 text-center text-sm">Nenhum cliente encontrado.</p>
+                            )}
                         </Command>
                     </PopoverContent>
                 </Popover>

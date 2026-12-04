@@ -34,9 +34,11 @@ class AppointmentClientSearchTest extends DuskTestCase
         $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
 
         $this->browse(function (Browser $browser) use ($client, $token) {
-            // Enter with no arrow key picks the Client that matched, not "+ Novo cliente".
+            // The match is highlighted before the keys are sent. ArrowDown must not reach "+ Novo cliente":
+            // Enter would then pick it and create a duplicate Client.
             $this->searchForClient($browser, 'joao '.$token, $client->name)
-                ->keys('input[cmdk-input]', '{enter}')
+                ->waitFor('//div[@cmdk-item][@aria-selected="true"][contains(., "'.$client->name.'")]')
+                ->keys('input[cmdk-input]', '{arrow_down}', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->assertSeeIn('#client', $client->name)
                 ->assertMissing('#new_client_name');
