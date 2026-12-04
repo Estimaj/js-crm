@@ -26,6 +26,9 @@ trait CreatesAppointments
     /** @var list<User> */
     private array $createdStaff = [];
 
+    /** @var list<Service> */
+    private array $createdServices = [];
+
     /** The Staff member the browser signs in as: the seeded testing login. */
     protected function signedInStaff(): User
     {
@@ -52,8 +55,14 @@ trait CreatesAppointments
         );
     }
 
-    /** One Appointment on the given day, for the signed-in Staff member unless one is passed. */
-    protected function appointmentOn(Carbon $day, AppointmentStatus $status = AppointmentStatus::Pending, ?User $staff = null): Appointment
+    /** A Service the test needs, removed after the test. */
+    protected function serviceCreated(array $attributes = []): Service
+    {
+        return $this->createdServices[] = Service::factory()->create($attributes);
+    }
+
+    /** One Appointment on the given day, for the signed-in Staff member unless one is passed, on the Service given or a new one. */
+    protected function appointmentOn(Carbon $day, AppointmentStatus $status = AppointmentStatus::Pending, ?User $staff = null, ?Service $service = null): Appointment
     {
         $staff ??= $this->signedInStaff();
         $start = $day->copy()->startOfDay()->setHour(8 + $this->hoursBooked($day, $staff));
@@ -61,7 +70,7 @@ trait CreatesAppointments
         $appointment = Appointment::factory()->create([
             'client_id' => Client::factory()->create()->id,
             'user_id' => $staff->id,
-            'service_id' => Service::factory()->create()->id,
+            'service_id' => ($service ?? Service::factory()->create())->id,
             'starts_at' => $start,
             'ends_at' => $start->copy()->addHour(),
             'status' => $status->value,
@@ -79,11 +88,16 @@ trait CreatesAppointments
             Service::withTrashed()->whereKey($appointment->service_id)->forceDelete();
         }
 
+        foreach ($this->createdServices as $service) {
+            $service->forceDelete();
+        }
+
         foreach ($this->createdStaff as $staff) {
             $staff->delete();
         }
 
         $this->createdAppointments = [];
+        $this->createdServices = [];
         $this->createdStaff = [];
     }
 

@@ -17,7 +17,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * duration and Hourly rate are copied when it is created (ADR 0002: thousandths),
  * so later changes to the Service or the Hourly rate do not alter it. The
  * Service category is copied the same way, and follows the Service only when
- * the Appointment's Service is changed.
+ * the Appointment's Service is changed. The one exception is the edit form:
+ * picking a Service there takes its current price and duration, and saving
+ * stores the values the form shows.
  *
  * @property Carbon $starts_at
  * @property Carbon $ends_at

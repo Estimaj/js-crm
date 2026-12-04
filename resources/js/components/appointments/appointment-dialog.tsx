@@ -237,12 +237,19 @@ export default function AppointmentDialog({
     // A stored formula stays visible and editable even if the Service does not use one, so saving never drops it unseen.
     const usesColourFormula = (service?.uses_colour_formula ?? appointment?.uses_colour_formula ?? false) || data.colour_formula !== '';
 
+    // The picked Service's current price and duration, which an Appointment copies when it is booked and when it is edited to that Service.
+    const priceAndDurationFor = (serviceId: number | '') => {
+        const picked = services.find((s) => s.id === serviceId);
+
+        return picked ? { duration_minutes: String(picked.duration_minutes), price: picked.price } : {};
+    };
+
     const startFor = (serviceId: number | '', clientId: number | '') => {
         const picked = services.find((s) => s.id === serviceId);
         const known = clients.find((c) => c.id === clientId);
 
         return {
-            ...(picked ? { duration_minutes: String(picked.duration_minutes), price: picked.price } : {}),
+            ...priceAndDurationFor(serviceId),
             // A Service that uses a Colour formula starts with the Client colour formula.
             colour_formula: picked?.uses_colour_formula ? (known?.colour_formula ?? '') : '',
         };
@@ -250,7 +257,12 @@ export default function AppointmentDialog({
 
     const pickService = (value: string) => {
         const serviceId = value === '' ? '' : Number(value);
-        setData((current) => ({ ...current, service_id: serviceId, ...(appointment ? {} : startFor(serviceId, current.client_id)) }));
+        // An edit takes only the price and duration: the colour formula stays as the Appointment has it.
+        setData((current) => ({
+            ...current,
+            service_id: serviceId,
+            ...(appointment ? priceAndDurationFor(serviceId) : startFor(serviceId, current.client_id)),
+        }));
     };
 
     const pickClient = (value: string) => {
