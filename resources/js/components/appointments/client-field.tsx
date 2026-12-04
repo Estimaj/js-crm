@@ -7,15 +7,21 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { matchesClient } from '@/lib/client-search';
 import type { ClientOption } from '@/types';
 import { ChevronsUpDown } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 // The value of the "+ Novo cliente" option. A new Client has no client_id yet.
 export const NEW_CLIENT = 'new';
 
 const NEW_CLIENT_LABEL = '+ Novo cliente';
 
-// The "+ Novo cliente" button shown above the list while Clients match, styled like the rows below it.
-const NEW_CLIENT_BUTTON = 'border-border hover:bg-accent hover:text-accent-foreground flex w-full items-center border-b px-3 py-2 text-left text-sm';
+// The cmdk value of a Client row.
+const clientRow = (client: ClientOption) => `client-${client.id}`;
+
+// The row highlighted when the list opens or the search changes: the first matching Client, or "+ Novo cliente" when nothing matches.
+const defaultRow = (matches: ClientOption[]) => (matches.length > 0 ? clientRow(matches[0]) : NEW_CLIENT);
+
+// Keys that move the highlight on purpose, so the highlight may then rest on "+ Novo cliente".
+const MOVING_KEYS = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
 
 // A Client as the Cliente field lists it: the name, then the phone when there is one.
 function ClientLabel({ client }: { client: ClientOption }) {
@@ -51,13 +57,57 @@ export default function ClientField({
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
+    // The highlighted row, held here so that the highlight can be steered away from "+ Novo cliente" (see handleHighlight).
+    const [highlight, setHighlight] = useState('');
+    // True once Staff move the highlight with the keyboard or the pointer.
+    const movedRef = useRef(false);
+    // The row to highlight once "+ Novo cliente" has rendered as the highlight (see handleHighlight).
+    const correctionRef = useRef<string | null>(null);
     const chosen = clientId === '' ? undefined : clients.find((c) => c.id === clientId);
     const matches = clients.filter((c) => matchesClient(c, search));
+
+    // cmdk highlights the first row of the list whenever the search changes, and "+ Novo cliente" is that first row. While Clients match,
+    // the highlight goes to the first Client instead, so Enter picks what the search found. Staff can still reach "+ Novo cliente" with the arrow keys.
+    const handleHighlight = (value: string) => {
+        if (value === NEW_CLIENT && matches.length > 0 && !movedRef.current) {
+            const first = clientRow(matches[0]);
+
+            if (highlight === NEW_CLIENT) {
+                setHighlight(first);
+                return;
+            }
+
+            // Show "+ Novo cliente" first, then the first Client once that has rendered. cmdk only takes a new value when the highlight
+            // changes, so going through "+ Novo cliente" makes cmdk pick up the first Client even when it was already highlighted.
+            correctionRef.current = first;
+            setHighlight(NEW_CLIENT);
+            return;
+        }
+
+        setHighlight(value);
+    };
+
+    // Runs before paint, once the "+ Novo cliente" highlight has rendered.
+    useLayoutEffect(() => {
+        if (correctionRef.current !== null) {
+            const row = correctionRef.current;
+            correctionRef.current = null;
+            setHighlight(row);
+        }
+    }, [highlight]);
 
     // Opening or closing starts the search afresh, so the next opening shows the full list.
     const handleOpenChange = (next: boolean) => {
         setOpen(next);
         setSearch('');
+        movedRef.current = false;
+        setHighlight(defaultRow(clients));
+    };
+
+    const handleSearch = (value: string) => {
+        setSearch(value);
+        movedRef.current = false;
+        setHighlight(defaultRow(clients.filter((c) => matchesClient(c, value))));
     };
 
     const pick = (value: string) => {
@@ -91,31 +141,28 @@ export default function ClientField({
                         </Button>
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
-                        {/* The list is filtered here, not by cmdk, so that accents and phone punctuation are ignored. */}
-                        <Command shouldFilter={false}>
-                            <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={setSearch} />
-                            {/* While Clients match, "+ Novo cliente" is this button, not a list row, so arrow keys and Enter cannot reach it and
-                                Enter picks the Client that matched. It sits above the list, so it stays in view at phone width. Keys pressed on
-                                the focused button are stopped here, so cmdk's root does not move its highlight or pick the highlighted Client. */}
-                            {matches.length > 0 && (
-                                <button
-                                    type="button"
-                                    className={NEW_CLIENT_BUTTON}
-                                    onClick={() => pick(NEW_CLIENT)}
-                                    onKeyDown={(e) => e.stopPropagation()}
-                                >
-                                    {NEW_CLIENT_LABEL}
-                                </button>
-                            )}
+                        {/* The list is filtered here, not by cmdk, so that accents and phone punctuation are ignored. "+ Novo cliente" is the first
+                            row, reached with the arrow keys. */}
+                        <Command
+                            shouldFilter={false}
+                            value={highlight}
+                            onValueChange={handleHighlight}
+                            onKeyDown={(e) => {
+                                if (MOVING_KEYS.includes(e.key)) {
+                                    movedRef.current = true;
+                                }
+                            }}
+                            onPointerMove={() => {
+                                movedRef.current = true;
+                            }}
+                        >
+                            <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={handleSearch} />
                             <CommandList>
-                                {/* With no match, "+ Novo cliente" is the only row, so cmdk highlights it and Enter picks it. */}
-                                {matches.length === 0 && (
-                                    <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
-                                        {NEW_CLIENT_LABEL}
-                                    </CommandItem>
-                                )}
+                                <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
+                                    {NEW_CLIENT_LABEL}
+                                </CommandItem>
                                 {matches.map((c) => (
-                                    <CommandItem key={c.id} value={`client-${c.id}`} onSelect={() => pick(String(c.id))}>
+                                    <CommandItem key={c.id} value={clientRow(c)} onSelect={() => pick(String(c.id))}>
                                         <ClientLabel client={c} />
                                     </CommandItem>
                                 ))}
