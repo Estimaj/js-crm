@@ -95,18 +95,14 @@ export default function ClientField({
                         <Command shouldFilter={false}>
                             <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={setSearch} />
                             {/* While Clients match, "+ Novo cliente" is this button, not a list row, so arrow keys and Enter cannot reach it and
-                                Enter picks the Client that matched. It sits above the list, so it stays in view at phone width. Enter on the
-                                focused button is stopped here, or cmdk would pick the highlighted Client instead. */}
+                                Enter picks the Client that matched. It sits above the list, so it stays in view at phone width. Keys pressed on
+                                the focused button are stopped here, so cmdk's root does not move its highlight or pick the highlighted Client. */}
                             {matches.length > 0 && (
                                 <button
                                     type="button"
                                     className={NEW_CLIENT_BUTTON}
                                     onClick={() => pick(NEW_CLIENT)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            e.stopPropagation();
-                                        }
-                                    }}
+                                    onKeyDown={(e) => e.stopPropagation()}
                                 >
                                     {NEW_CLIENT_LABEL}
                                 </button>
