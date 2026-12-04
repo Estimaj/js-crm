@@ -463,6 +463,144 @@ class AppointmentsTest extends TestCase
         $this->assertSame('original', $appointment->fresh()->notes);
     }
 
+    /**
+     * The fields the edit form sends for an Appointment, so a test changes only what it names.
+     *
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function editing(Appointment $appointment, array $overrides = []): array
+    {
+        return array_merge([
+            'service_id' => $appointment->service_id,
+            'date' => $appointment->starts_at->toDateString(),
+            'start_time' => $appointment->starts_at->format('H:i'),
+            'duration_minutes' => (string) $appointment->duration_minutes,
+            'colour_formula' => '',
+            'notes' => '',
+        ], $overrides);
+    }
+
+    public function test_an_edit_saves_the_price_and_duration_moves_the_end_and_keeps_the_start(): void
+    {
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'starts_at' => '2026-11-23 10:00:00',
+            'ends_at' => '2026-11-23 10:45:00',
+            'price' => 25_500,
+            'duration_minutes' => 45,
+            'hourly_rate' => 10_000,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['duration_minutes' => '90', 'price' => '40,5']))
+            ->assertSessionHasNoErrors();
+
+        $appointment->refresh();
+        $this->assertSame(90, $appointment->duration_minutes);
+        $this->assertSame(40_500, $appointment->price);
+        $this->assertSame('2026-11-23 10:00:00', $appointment->starts_at->toDateTimeString());
+        $this->assertSame('2026-11-23 11:30:00', $appointment->ends_at->toDateTimeString());
+        $this->assertSame(10_000, $appointment->hourly_rate);
+    }
+
+    public function test_a_save_that_keeps_the_stored_price_and_duration_keeps_them_though_the_service_has_changed(): void
+    {
+        $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'service_id' => $service->id,
+            'starts_at' => '2026-11-23 10:00:00',
+            'ends_at' => '2026-11-23 11:00:00',
+            'price' => 30_000,
+            'duration_minutes' => 60,
+        ]);
+        $service->update(['duration_minutes' => 120, 'price' => 99_000]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['price' => '30,00', 'duration_minutes' => '60', 'notes' => 'Trazer toalha']))
+            ->assertSessionHasNoErrors();
+
+        $appointment->refresh();
+        $this->assertSame(60, $appointment->duration_minutes);
+        $this->assertSame(30_000, $appointment->price);
+        $this->assertSame('2026-11-23 11:00:00', $appointment->ends_at->toDateTimeString());
+        $this->assertSame('Trazer toalha', $appointment->notes);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function everyStatus(): array
+    {
+        return [
+            'pending' => ['pending'],
+            'confirmed' => ['confirmed'],
+            'completed' => ['completed'],
+            'cancelled' => ['cancelled'],
+            'no show' => ['no_show'],
+        ];
+    }
+
+    #[DataProvider('everyStatus')]
+    public function test_an_edit_saves_the_price_and_duration_whatever_the_status(string $status): void
+    {
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'status' => $status,
+            'starts_at' => '2026-11-23 10:00:00',
+            'ends_at' => '2026-11-23 11:00:00',
+            'price' => 30_000,
+            'duration_minutes' => 60,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['duration_minutes' => '30', 'price' => '12,50']))
+            ->assertSessionHasNoErrors();
+
+        $appointment->refresh();
+        $this->assertSame($status, $appointment->status);
+        $this->assertSame(30, $appointment->duration_minutes);
+        $this->assertSame(12_500, $appointment->price);
+        $this->assertSame('2026-11-23 10:30:00', $appointment->ends_at->toDateTimeString());
+    }
+
+    public function test_an_edit_may_end_exactly_at_midnight(): void
+    {
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'starts_at' => '2026-11-23 23:00:00',
+            'ends_at' => '2026-11-23 23:30:00',
+            'duration_minutes' => 30,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['duration_minutes' => '60', 'price' => '30']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('2026-11-24 00:00:00', $appointment->refresh()->ends_at->toDateTimeString());
+    }
+
+    public function test_an_edit_that_ends_after_midnight_is_rejected_and_nothing_is_saved(): void
+    {
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'starts_at' => '2026-11-23 23:00:00',
+            'ends_at' => '2026-11-23 23:45:00',
+            'price' => 25_500,
+            'duration_minutes' => 45,
+            'notes' => 'original',
+        ]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['duration_minutes' => '90', 'price' => '40,50', 'notes' => 'alterado']))
+            ->assertSessionHasErrors(['duration_minutes' => 'A marcação tem de terminar até às 24:00.']);
+
+        $appointment->refresh();
+        $this->assertSame(45, $appointment->duration_minutes);
+        $this->assertSame(25_500, $appointment->price);
+        $this->assertSame('2026-11-23 23:45:00', $appointment->ends_at->toDateTimeString());
+        $this->assertSame('original', $appointment->notes);
+    }
+
     /** @return array<string, array{string}> */
     public static function invalidMoney(): array
     {
