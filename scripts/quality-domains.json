@@ -47,6 +47,7 @@
             "tests/Feature/Appointments/AppointmentsTest.php",
             "tests/Feature/Appointments/AppointmentStatusTest.php",
             "tests/Feature/Appointments/TimeBlocksTest.php",
+            "tests/Browser/AppointmentClientSearchTest.php",
             "tests/Unit/LanesTest.php",
             "tests/Unit/TimeOfDayTest.php",
             "tests/Unit/WeekdayTest.php"

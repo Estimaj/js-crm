@@ -60,16 +60,16 @@ export default function ClientField({
     // The highlighted row, held here so that the highlight can be steered away from "+ Novo cliente" (see handleHighlight).
     const [highlight, setHighlight] = useState('');
     // True once Staff move the highlight with the keyboard or the pointer.
-    const movedRef = useRef(false);
+    const staffMovedRef = useRef(false);
     // The row to highlight once "+ Novo cliente" has rendered as the highlight (see handleHighlight).
-    const correctionRef = useRef<string | null>(null);
+    const rowAfterNewClientRef = useRef<string | null>(null);
     const chosen = clientId === '' ? undefined : clients.find((c) => c.id === clientId);
     const matches = clients.filter((c) => matchesClient(c, search));
 
     // cmdk highlights the first row of the list whenever the search changes, and "+ Novo cliente" is that first row. While Clients match,
     // the highlight goes to the first Client instead, so Enter picks what the search found. Staff can still reach "+ Novo cliente" with the arrow keys.
     const handleHighlight = (value: string) => {
-        if (value === NEW_CLIENT && matches.length > 0 && !movedRef.current) {
+        if (value === NEW_CLIENT && matches.length > 0 && !staffMovedRef.current) {
             const first = clientRow(matches[0]);
 
             if (highlight === NEW_CLIENT) {
@@ -79,7 +79,7 @@ export default function ClientField({
 
             // Show "+ Novo cliente" first, then the first Client once that has rendered. cmdk only takes a new value when the highlight
             // changes, so going through "+ Novo cliente" makes cmdk pick up the first Client even when it was already highlighted.
-            correctionRef.current = first;
+            rowAfterNewClientRef.current = first;
             setHighlight(NEW_CLIENT);
             return;
         }
@@ -89,29 +89,34 @@ export default function ClientField({
 
     // Runs before paint, once the "+ Novo cliente" highlight has rendered.
     useLayoutEffect(() => {
-        if (correctionRef.current !== null) {
-            const row = correctionRef.current;
-            correctionRef.current = null;
+        if (rowAfterNewClientRef.current !== null) {
+            const row = rowAfterNewClientRef.current;
+            rowAfterNewClientRef.current = null;
             setHighlight(row);
         }
     }, [highlight]);
 
+    // Starts the search afresh with this query, highlighting the first Client it matches, or "+ Novo cliente" when none does.
+    const startSearch = (query: string) => {
+        setSearch(query);
+        staffMovedRef.current = false;
+        setHighlight(defaultRow(clients.filter((c) => matchesClient(c, query))));
+    };
+
     // Opening or closing starts the search afresh, so the next opening shows the full list.
     const handleOpenChange = (next: boolean) => {
         setOpen(next);
-        setSearch('');
-        movedRef.current = false;
-        setHighlight(defaultRow(clients));
+        startSearch('');
     };
 
-    const handleSearch = (value: string) => {
-        setSearch(value);
-        movedRef.current = false;
-        setHighlight(defaultRow(clients.filter((c) => matchesClient(c, value))));
-    };
+    // The row already chosen. Picking it again changes nothing, because the dialog would refill the price, duration and colour formula.
+    const chosenValue = newClient ? NEW_CLIENT : String(clientId);
 
     const pick = (value: string) => {
-        onPickClient(value);
+        if (value !== chosenValue) {
+            onPickClient(value);
+        }
+
         handleOpenChange(false);
     };
 
@@ -149,14 +154,14 @@ export default function ClientField({
                             onValueChange={handleHighlight}
                             onKeyDown={(e) => {
                                 if (MOVING_KEYS.includes(e.key)) {
-                                    movedRef.current = true;
+                                    staffMovedRef.current = true;
                                 }
                             }}
                             onPointerMove={() => {
-                                movedRef.current = true;
+                                staffMovedRef.current = true;
                             }}
                         >
-                            <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={handleSearch} />
+                            <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={startSearch} />
                             <CommandList>
                                 <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
                                     {NEW_CLIENT_LABEL}

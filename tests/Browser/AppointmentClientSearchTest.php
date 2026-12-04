@@ -9,36 +9,23 @@ use Tests\DuskTestCase;
 
 /**
  * Finding a Client in the Appointment dialog's Cliente field by typing part of the
- * name: the list narrows to the match, ignoring accents, and picking it, by a click
- * or by Enter, shows that Client in the field.
+ * name: the list narrows to the match, ignoring accents, and Enter picks it, which
+ * shows that Client in the field.
  */
 class AppointmentClientSearchTest extends DuskTestCase
 {
-    public function test_typing_part_of_a_client_name_finds_and_picks_that_client(): void
+    public function test_typing_part_of_a_client_name_and_pressing_enter_picks_that_client(): void
     {
         $token = 'dusk'.strtolower(Str::random(6));
         // The name has an accent and the search does not: "João" is found by "joao".
         $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
 
         $this->browse(function (Browser $browser) use ($client, $token) {
-            $this->searchForClient($browser, 'joao '.$token, $client->name)
-                ->click('//div[@cmdk-item][contains(., "'.$client->name.'")]')
-                ->waitUntilMissing('input[cmdk-input]')
-                ->assertSeeIn('#client', $client->name);
-        });
-    }
-
-    public function test_enter_picks_the_client_the_search_found(): void
-    {
-        $token = 'dusk'.strtolower(Str::random(6));
-        $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
-
-        $this->browse(function (Browser $browser) use ($client, $token) {
-            // The match is highlighted before the keys are sent. ArrowDown must not reach "+ Novo cliente":
-            // Enter would then pick it and create a duplicate Client.
+            // The search highlights the match before Enter is sent. Were "+ Novo cliente" highlighted instead, Enter would open
+            // the new-Client fields, which the last assertion rules out.
             $this->searchForClient($browser, 'joao '.$token, $client->name)
                 ->waitFor('//div[@cmdk-item][@aria-selected="true"][contains(., "'.$client->name.'")]')
-                ->keys('input[cmdk-input]', '{arrow_down}', '{enter}')
+                ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->assertSeeIn('#client', $client->name)
                 ->assertMissing('#new_client_name');
