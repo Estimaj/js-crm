@@ -38,17 +38,20 @@ class AppointmentServicePickTest extends DuskTestCase
                 ->waitFor('#service')
                 ->assertInputValue('#duration_minutes', '60')
                 ->assertInputValue('#price', '30,00')
-                ->select('#service', $picked->name)
+                ->select('#service', $picked->id)
                 ->waitUntil("document.getElementById('duration_minutes').value === '90'")
                 ->assertInputValue('#price', '40,50')
                 ->assertInputValue('#colour_formula', 'Fórmula de teste')
-                ->select('#service', $stored->name)
+                ->select('#service', $stored->id)
                 ->waitUntil("document.getElementById('duration_minutes').value === '45'")
                 ->assertInputValue('#price', '25,50')
                 ->assertInputValue('#colour_formula', 'Fórmula de teste')
                 ->clear('#duration_minutes')
                 ->type('#duration_minutes', '75')
-                ->assertInputValue('#duration_minutes', '75');
+                ->assertInputValue('#duration_minutes', '75')
+                ->clear('#price')
+                ->type('#price', '55,00')
+                ->assertInputValue('#price', '55,00');
         });
 
         // Picking fills the form only: nothing is saved until the form is.

@@ -492,11 +492,15 @@ class AppointmentsTest extends TestCase
             'hourly_rate' => 10_000,
         ]);
 
+        $clientId = $appointment->client_id;
+
         $this->actingAs($this->user)
             ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['duration_minutes' => '90', 'price' => '40,5']))
             ->assertSessionHasNoErrors();
 
         $appointment->refresh();
+        $this->assertSame($clientId, $appointment->client_id);
+        $this->assertSame($this->user->id, $appointment->user_id);
         $this->assertSame(90, $appointment->duration_minutes);
         $this->assertSame(40_500, $appointment->price);
         $this->assertSame('2026-11-23 10:00:00', $appointment->starts_at->toDateTimeString());
