@@ -12,6 +12,8 @@ import { useState } from 'react';
 // The value of the "+ Novo cliente" option. A new Client has no client_id yet.
 export const NEW_CLIENT = 'new';
 
+const NEW_CLIENT_LABEL = '+ Novo cliente';
+
 // A Client as the Cliente field lists it: the name, then the phone when there is one.
 function ClientLabel({ client }: { client: ClientOption }) {
     return (
@@ -75,7 +77,7 @@ export default function ClientField({
                         >
                             <span className="min-w-0 truncate">
                                 {newClient ? (
-                                    '+ Novo cliente'
+                                    NEW_CLIENT_LABEL
                                 ) : chosen ? (
                                     <ClientLabel client={chosen} />
                                 ) : (
@@ -91,7 +93,7 @@ export default function ClientField({
                             <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={setSearch} />
                             <CommandList>
                                 <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
-                                    + Novo cliente
+                                    {NEW_CLIENT_LABEL}
                                 </CommandItem>
                                 {matches.map((c) => (
                                     <CommandItem key={c.id} value={`client-${c.id}`} onSelect={() => pick(String(c.id))}>
