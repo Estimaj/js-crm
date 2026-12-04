@@ -1,13 +1,28 @@
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
-import { selectClass } from '@/lib/select-class';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { matchesClient } from '@/lib/client-search';
 import type { ClientOption } from '@/types';
+import { ChevronsUpDown } from 'lucide-react';
+import { useState } from 'react';
 
 // The value of the "+ Novo cliente" option. A new Client has no client_id yet.
 export const NEW_CLIENT = 'new';
 
-// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen.
+// A Client as the Cliente field lists it: the name, then the phone when there is one.
+function ClientLabel({ client }: { client: ClientOption }) {
+    return (
+        <>
+            {client.name}
+            {client.phone && <span className="text-muted-foreground"> · {client.phone}</span>}
+        </>
+    );
+}
+
+// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen. Staff type part of a name or phone to narrow the list.
 export default function ClientField({
     clients,
     clientId,
@@ -29,24 +44,65 @@ export default function ClientField({
     onNewClientName: (value: string) => void;
     onNewClientPhone: (value: string) => void;
 }) {
+    const [open, setOpen] = useState(false);
+    const [search, setSearch] = useState('');
+    const chosen = clientId === '' ? undefined : clients.find((c) => c.id === clientId);
+    const matches = clients.filter((c) => matchesClient(c, search));
+
+    // Opening or closing starts the search afresh, so the next opening shows the full list.
+    const setPopover = (next: boolean) => {
+        setOpen(next);
+        setSearch('');
+    };
+
+    const pick = (value: string) => {
+        onPickClient(value);
+        setPopover(false);
+    };
+
     return (
         <>
             <FormField label="Cliente" htmlFor="client" className="sm:col-span-2">
-                <select
-                    id="client"
-                    className={selectClass}
-                    value={clientId === '' ? (newClient ? NEW_CLIENT : '') : clientId}
-                    onChange={(e) => onPickClient(e.target.value)}
-                >
-                    <option value="">Escolher cliente</option>
-                    <option value={NEW_CLIENT}>+ Novo cliente</option>
-                    {clients.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.name}
-                            {c.phone ? ` · ${c.phone}` : ''}
-                        </option>
-                    ))}
-                </select>
+                <Popover open={open} onOpenChange={setPopover}>
+                    <PopoverTrigger asChild>
+                        <Button
+                            id="client"
+                            type="button"
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={open}
+                            className="h-9 w-full justify-between px-3 font-normal"
+                        >
+                            <span className="min-w-0 truncate">
+                                {newClient ? (
+                                    '+ Novo cliente'
+                                ) : chosen ? (
+                                    <ClientLabel client={chosen} />
+                                ) : (
+                                    <span className="text-muted-foreground">Pesquisar cliente…</span>
+                                )}
+                            </span>
+                            <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
+                        {/* The list is filtered here, not by cmdk, so that accents and phone punctuation are ignored. */}
+                        <Command shouldFilter={false}>
+                            <CommandInput placeholder="Pesquisar cliente…" value={search} onValueChange={setSearch} />
+                            <CommandList>
+                                <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
+                                    + Novo cliente
+                                </CommandItem>
+                                {matches.map((c) => (
+                                    <CommandItem key={c.id} value={`client-${c.id}`} onSelect={() => pick(String(c.id))}>
+                                        <ClientLabel client={c} />
+                                    </CommandItem>
+                                ))}
+                            </CommandList>
+                            {matches.length === 0 && <p className="text-muted-foreground py-6 text-center text-sm">Nenhum cliente encontrado.</p>}
+                        </Command>
+                    </PopoverContent>
+                </Popover>
                 <InputError message={errors.client_id} />
             </FormField>
 

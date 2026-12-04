@@ -39,6 +39,7 @@
             "app/Services/Appointments/**",
             "resources/js/pages/appointments/**",
             "resources/js/components/appointments/client-field.tsx",
+            "resources/js/lib/client-search.ts",
             "database/migrations/*_create_appointments_table.php",
             "database/migrations/*_create_time_blocks_table.php"
         ],

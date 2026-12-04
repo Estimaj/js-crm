@@ -29,6 +29,9 @@ trait CreatesAppointments
     /** @var list<Service> */
     private array $createdServices = [];
 
+    /** @var list<Client> */
+    private array $createdClients = [];
+
     /** The Staff member the browser signs in as: the seeded testing login. */
     protected function signedInStaff(): User
     {
@@ -61,6 +64,12 @@ trait CreatesAppointments
         return $this->createdServices[] = Service::factory()->create($attributes);
     }
 
+    /** A Client the test needs, removed after the test. */
+    protected function clientCreated(array $attributes = []): Client
+    {
+        return $this->createdClients[] = Client::factory()->create($attributes);
+    }
+
     /** One Appointment on the given day, for the signed-in Staff member unless one is passed, on the Service given or a new one. */
     protected function appointmentOn(Carbon $day, AppointmentStatus $status = AppointmentStatus::Pending, ?User $staff = null, ?Service $service = null): Appointment
     {
@@ -79,13 +88,17 @@ trait CreatesAppointments
         return $this->createdAppointments[] = $appointment;
     }
 
-    /** Removes what this test created: its Appointments, their Clients and Services, and extra Staff. DuskTestCase calls it before the app shuts down. */
+    /** Removes what this test created: its Appointments, their Clients and Services, the Clients and Services it made on its own, and extra Staff. DuskTestCase calls it before the app shuts down. */
     protected function deleteCreatedAppointments(): void
     {
         foreach ($this->createdAppointments as $appointment) {
             $appointment->forceDelete();
             Client::withTrashed()->whereKey($appointment->client_id)->forceDelete();
             Service::withTrashed()->whereKey($appointment->service_id)->forceDelete();
+        }
+
+        foreach ($this->createdClients as $client) {
+            $client->forceDelete();
         }
 
         foreach ($this->createdServices as $service) {
@@ -97,6 +110,7 @@ trait CreatesAppointments
         }
 
         $this->createdAppointments = [];
+        $this->createdClients = [];
         $this->createdServices = [];
         $this->createdStaff = [];
     }
