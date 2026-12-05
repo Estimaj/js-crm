@@ -30,13 +30,11 @@ export function matchesClient(client: ClientOption, query: string): boolean {
     }
 
     // A search that mixes letters with digits is a name search only, so "joao 9" does not match by phone alone.
-    if (/\p{L}/u.test(query)) {
+    if (!isPhoneSearch(query)) {
         return false;
     }
 
-    const digits = digitsOf(query);
-
-    return digits !== '' && client.phone !== null && digitsOf(client.phone).includes(digits);
+    return client.phone !== null && digitsOf(client.phone).includes(digitsOf(query));
 }
 
 // Whether a search is a phone search: it has digits and no letters, the same test matchesClient makes. Creating a Client from a phone search fills Telefone, not Nome.

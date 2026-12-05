@@ -279,16 +279,17 @@ export default function AppointmentDialog({
         }));
     };
 
-    // Creates a Client from the Cliente search: the new-Client fields open with the text searched for as the name, or as the phone when it is only digits. Only a change from a chosen
-    // Client refills the price, duration and colour formula, as "+ Novo cliente" does. Searching again while already creating keeps what Staff edited.
+    // Creates a Client from the Cliente search: a name search fills Nome with the text searched for, and a phone search fills Telefone with it and
+    // leaves Nome as Staff typed it. Only a change from a chosen Client refills the price, duration and colour formula, as "+ Novo cliente" does.
+    // Searching again while already creating keeps what Staff edited in those fields.
     const createClientFromSearch = (text: string) => {
         clearErrors('client_id', 'new_client_name', 'new_client_phone');
         setNewClient(true);
         setData((current) => ({
             ...current,
             client_id: '',
-            // A phone search fills Telefone and leaves Nome empty for Staff to type; any other search is the name.
-            ...(isPhoneSearch(text) ? { new_client_name: '', new_client_phone: text } : { new_client_name: text }),
+            // A phone search fills Telefone and leaves Nome as it is; any other search fills Nome.
+            ...(isPhoneSearch(text) ? { new_client_phone: text } : { new_client_name: text }),
             ...(newClient ? {} : startFor(current.service_id, '')),
         }));
     };

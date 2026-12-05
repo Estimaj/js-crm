@@ -55,14 +55,14 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->assertInputValue('#new_client_name', $newName)
                 ->assertPresent('#new_client_phone')
                 ->assertInputValue('#new_client_phone', '')
-                // A search made only of digits is a phone: the row fills Telefone and leaves Nome empty for Staff to type.
+                // A search made only of digits is a phone: the row fills Telefone and leaves the name Staff typed in Nome.
                 ->click('#client')
                 ->waitFor('input[cmdk-input]')
                 ->type('input[cmdk-input]', $digits)
                 ->waitForTextIn(self::HIGHLIGHTED_ROW, 'Criar cliente “'.$digits.'”')
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
-                ->assertInputValue('#new_client_name', '')
+                ->assertInputValue('#new_client_name', $newName)
                 ->assertInputValue('#new_client_phone', $digits);
         });
     }
