@@ -16,7 +16,7 @@ Remove the entry in the PR that pays the debt.
 ### Client search rules have no unit tests
 
 - **Where**: `resources/js/lib/client-search.ts` (the Cliente field's search) and `tests/Browser/AppointmentClientSearchTest.php`.
-- **Shortcut**: The picker is covered by one browser test (a name part typed, then Enter). The phone-digit rule, the word-order rule and the rule that a search mixing letters and digits never matches by phone have no test.
+- **Shortcut**: The picker is covered by one browser test (a name part typed, then Enter). The phone-digit rule, the word-order rule, the rule that a search mixing letters and digits never matches by phone, and the rule that the list opens on the chosen Client (and returns to it when the search is cleared) have no test.
 - **Why**: Issue #323 rules out adding a JavaScript test runner, and the repo has no other test layer for the frontend.
 - **Fix**: Give `resources/js` a test layer, which needs its own decision about a runner, then move these rules under test. No issue tracks it yet.
 
