@@ -2,6 +2,7 @@
 
 namespace Tests\Browser;
 
+use App\Models\Client;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Laravel\Dusk\Browser;
@@ -19,16 +20,17 @@ class AppointmentClientSearchTest extends DuskTestCase
     // The row of the Cliente list the highlight rests on. Dusk's waitForTextIn takes CSS, not XPath, so the row is found by its cmdk attributes.
     private const HIGHLIGHTED_ROW = '[cmdk-item][aria-selected="true"]';
 
-    public function test_the_client_search_picks_a_client_and_prefills_a_new_client_through_novo_cliente(): void
+    public function test_the_client_search_picks_a_client_and_prefills_a_new_client_from_the_search(): void
     {
         $token = 'dusk'.strtolower(Str::random(6));
         // The name has an accent and the search does not: "João" is found by "joao".
         $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
         $newName = 'Nova '.$token;
-        // Nine digits that no Client's phone holds, so a search of them matches no Client.
+        // Nine digits that no Client's phone holds, so a search of them matches no Client. The search is typed spaced, as the phone is written.
         $digits = '9'.random_int(10000000, 99999999);
+        $spaced = substr($digits, 0, 3).' '.substr($digits, 3, 3).' '.substr($digits, 6);
 
-        $this->browse(function (Browser $browser) use ($client, $token, $newName, $digits) {
+        $this->browse(function (Browser $browser) use ($client, $token, $newName, $spaced) {
             $this->openClientList($browser)
                 // Nothing is typed and no Client is chosen, so the list opens with no row highlighted: Enter picks nothing.
                 ->keys('input[cmdk-input]', '{enter}')
@@ -43,13 +45,13 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->waitUntilMissing('input[cmdk-input]')
                 ->assertSeeIn('#client', $client->name)
                 ->assertMissing('#new_client_name')
-                // No Client is called $newName, so no row offers to create one: "+ Novo cliente" is the row the search rests on, and
-                // Enter on it opens the new-Client fields with the search text as the name and the phone left empty.
+                // No Client is called $newName, so "+ Novo cliente" is the only row the search offers, and the row the search rests on. Enter
+                // on it opens the new-Client fields with the search text as the name and the phone left empty.
                 ->click('#client')
                 ->waitFor('input[cmdk-input]')
                 ->type('input[cmdk-input]', $newName)
                 ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
-                ->assertDontSeeIn('[cmdk-list]', 'Criar cliente')
+                ->assertScript("document.querySelectorAll('[cmdk-item]').length", 1)
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->waitFor('#new_client_name')
@@ -75,13 +77,39 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->assertMissing('#new_client_name')
                 ->click('#client')
                 ->waitFor('input[cmdk-input]')
-                ->type('input[cmdk-input]', $digits)
+                ->type('input[cmdk-input]', $spaced)
                 ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->waitFor('#new_client_phone')
-                ->assertInputValue('#new_client_phone', $digits)
+                ->assertInputValue('#new_client_phone', $spaced)
                 ->assertInputValue('#new_client_name', '');
+        });
+    }
+
+    /**
+     * With no Client at all, "+ Novo cliente" opens chosen with blank fields, and a search still fills them. The test needs an empty database,
+     * which a fresh stack from scripts/stack-up.sh has, so it is skipped when a Client exists rather than removing any.
+     */
+    public function test_the_empty_client_list_fills_a_new_client_from_the_search(): void
+    {
+        if (Client::query()->exists()) {
+            $this->markTestSkipped('Needs an empty database: a fresh stack from scripts/stack-up.sh holds no Clients.');
+        }
+
+        $newName = 'Nova '.strtolower(Str::random(6));
+
+        $this->browse(function (Browser $browser) use ($newName) {
+            $this->openClientList($browser)
+                // Nothing is typed and no Client exists, so "+ Novo cliente" is the chosen row and its fields are empty.
+                ->assertInputValue('#new_client_name', '')
+                ->assertInputValue('#new_client_phone', '')
+                ->type('input[cmdk-input]', $newName)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertInputValue('#new_client_name', $newName)
+                ->assertInputValue('#new_client_phone', '');
         });
     }
 

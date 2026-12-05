@@ -139,9 +139,14 @@ export default function ClientField({
     // The row already chosen. Picking it again changes nothing, because the dialog would refill the price, duration and colour formula again,
     // and would overwrite what Staff typed in the new-Client fields.
     const chosenValue = newClient ? NEW_CLIENT : String(clientId);
+    const newClientFilled = newClientName !== '' || newClientPhone !== '';
 
     const pick = (value: string) => {
-        if (value !== chosenValue) {
+        // The empty list opens with "+ Novo cliente" chosen, before anything is typed. With its fields still blank, a search that has text
+        // fills them when the row is picked, so that case is not treated as the chosen row.
+        const fillsBlankNewClient = value === NEW_CLIENT && newClient && !newClientFilled && typedName !== '';
+
+        if (value !== chosenValue || fillsBlankNewClient) {
             if (value === NEW_CLIENT) {
                 onPickNewClient(typedName);
             } else {

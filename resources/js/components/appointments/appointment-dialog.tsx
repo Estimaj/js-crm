@@ -275,8 +275,9 @@ export default function AppointmentDialog({
     };
 
     // Picks "+ Novo cliente" with the Cliente search text: a name search fills Nome with the text searched for, and a phone search fills Telefone
-    // with it and leaves Nome as Staff typed it. Nothing typed leaves both blank. The price, duration and colour formula refill, since the row is
-    // newly chosen. ClientField does not pick the row again while it is chosen, so what Staff typed in the new-Client fields is kept.
+    // with it and leaves Nome as Staff typed it. Nothing typed leaves both blank. The price, duration and colour formula refill only when the row
+    // is newly chosen. While it is chosen, ClientField calls this again only when its fields are blank and the search has text (the empty list
+    // opens with it chosen), so what Staff typed in the new-Client fields is otherwise kept.
     const pickNewClient = (typed: string) => {
         clearErrors('client_id', 'new_client_name', 'new_client_phone');
         setNewClient(true);
@@ -285,7 +286,7 @@ export default function AppointmentDialog({
             client_id: '',
             // A phone search fills Telefone and leaves Nome as it is; any other search fills Nome.
             ...(isPhoneSearch(typed) ? { new_client_phone: typed } : { new_client_name: typed }),
-            ...startFor(current.service_id, ''),
+            ...(newClient ? {} : startFor(current.service_id, '')),
         }));
     };
 
