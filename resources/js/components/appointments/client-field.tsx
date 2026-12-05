@@ -5,8 +5,9 @@ import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { matchesClient } from '@/lib/client-search';
+import { cn } from '@/lib/utils';
 import type { ClientOption } from '@/types';
-import { ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronsUpDown } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 // The value of the "+ Novo cliente" option. A new Client has no client_id yet.
@@ -16,9 +17,6 @@ const NEW_CLIENT_LABEL = '+ Novo cliente';
 
 // The cmdk value of a Client row.
 const clientRow = (client: ClientOption) => `client-${client.id}`;
-
-// The row highlighted when the list opens or the search changes: the first matching Client, or "+ Novo cliente" when nothing matches.
-const defaultRow = (matches: ClientOption[]) => (matches.length > 0 ? clientRow(matches[0]) : NEW_CLIENT);
 
 // Keys that move the highlight on purpose, so the highlight may then rest on "+ Novo cliente".
 const MOVING_KEYS = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
@@ -66,20 +64,36 @@ export default function ClientField({
     const chosen = clientId === '' ? undefined : clients.find((c) => c.id === clientId);
     const matches = clients.filter((c) => matchesClient(c, search));
 
-    // cmdk highlights the first row of the list whenever the search changes, and "+ Novo cliente" is that first row. While Clients match,
-    // the highlight goes to the first Client instead, so Enter picks what the search found. Staff can still reach "+ Novo cliente" with the arrow keys.
-    const handleHighlight = (value: string) => {
-        if (value === NEW_CLIENT && matches.length > 0 && !staffMovedRef.current) {
-            const first = clientRow(matches[0]);
+    // The row the highlight rests on when the list opens or the search changes. With nothing typed it is the row already chosen, so that
+    // Enter keeps it. Once Staff type, it is the first Client the search matches, or "+ Novo cliente" when none does.
+    const defaultRow = (query: string) => {
+        if (query === '' && newClient) {
+            return NEW_CLIENT;
+        }
 
+        if (query === '' && chosen) {
+            return clientRow(chosen);
+        }
+
+        const first = clients.find((c) => matchesClient(c, query));
+
+        return first ? clientRow(first) : NEW_CLIENT;
+    };
+
+    // cmdk highlights its first row, "+ Novo cliente", whenever the search changes. Instead the highlight goes to the row the search rests on, so
+    // Enter picks what the search found or keeps the chosen Client. Staff can still reach "+ Novo cliente" with the arrow keys.
+    const handleHighlight = (value: string) => {
+        const rest = defaultRow(search);
+
+        if (value === NEW_CLIENT && rest !== NEW_CLIENT && !staffMovedRef.current) {
             if (highlight === NEW_CLIENT) {
-                setHighlight(first);
+                setHighlight(rest);
                 return;
             }
 
-            // Show "+ Novo cliente" first, then the first Client once that has rendered. cmdk only takes a new value when the highlight
-            // changes, so going through "+ Novo cliente" makes cmdk pick up the first Client even when it was already highlighted.
-            rowAfterNewClientRef.current = first;
+            // Show "+ Novo cliente" first, then the resting row once that has rendered. cmdk only takes a new value when the highlight
+            // changes, so going through "+ Novo cliente" makes cmdk pick up the resting row even when it was already highlighted.
+            rowAfterNewClientRef.current = rest;
             setHighlight(NEW_CLIENT);
             return;
         }
@@ -96,11 +110,11 @@ export default function ClientField({
         }
     }, [highlight]);
 
-    // Starts the search afresh with this query, highlighting the first Client it matches, or "+ Novo cliente" when none does.
+    // Starts the search afresh with this query, highlighting the row it rests on.
     const startSearch = (query: string) => {
         setSearch(query);
         staffMovedRef.current = false;
-        setHighlight(defaultRow(clients.filter((c) => matchesClient(c, query))));
+        setHighlight(defaultRow(query));
     };
 
     // Opening or closing starts the search afresh, so the next opening shows the full list.
@@ -165,10 +179,12 @@ export default function ClientField({
                             <CommandList>
                                 <CommandItem value={NEW_CLIENT} onSelect={() => pick(NEW_CLIENT)}>
                                     {NEW_CLIENT_LABEL}
+                                    <Check className={cn('ml-auto size-4', newClient ? 'opacity-100' : 'opacity-0')} />
                                 </CommandItem>
                                 {matches.map((c) => (
                                     <CommandItem key={c.id} value={clientRow(c)} onSelect={() => pick(String(c.id))}>
                                         <ClientLabel client={c} />
+                                        <Check className={cn('ml-auto size-4', !newClient && c.id === clientId ? 'opacity-100' : 'opacity-0')} />
                                     </CommandItem>
                                 ))}
                             </CommandList>
