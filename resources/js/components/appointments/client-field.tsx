@@ -204,11 +204,13 @@ export default function ClientField({
 
             {newClient && (
                 <>
-                    <FormField label="Nome do novo cliente" htmlFor="new_client_name">
+                    {/* content-start keeps the rows of each field at the top of its cell. Without it, the Nome field's error row
+                        stretches the Telefone field's rows and moves its input down. */}
+                    <FormField label="Nome do novo cliente" htmlFor="new_client_name" className="content-start">
                         <Input id="new_client_name" value={newClientName} onChange={(e) => onNewClientName(e.target.value)} />
                         <InputError message={errors.new_client_name} />
                     </FormField>
-                    <FormField label="Telefone" htmlFor="new_client_phone">
+                    <FormField label="Telefone" htmlFor="new_client_phone" className="content-start">
                         <Input id="new_client_phone" value={newClientPhone} onChange={(e) => onNewClientPhone(e.target.value)} />
                         <InputError message={errors.new_client_phone} />
                     </FormField>
