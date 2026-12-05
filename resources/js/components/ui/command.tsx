@@ -3,6 +3,10 @@ import { Command as CommandPrimitive } from 'cmdk';
 import { Search } from 'lucide-react';
 import * as React from 'react';
 
+// shadcn's command component, built on cmdk. cmdk is the one library the Cliente picker adds: it gives a list that filters as Staff type and
+// that the arrow keys walk. No helper in resources/js/lib or app/Support does that, and the Radix packages the project already uses have no
+// combobox. Its other dependencies were already in package-lock.json.
+
 const Command = React.forwardRef<React.ElementRef<typeof CommandPrimitive>, React.ComponentPropsWithoutRef<typeof CommandPrimitive>>(
     ({ className, ...props }, ref) => (
         <CommandPrimitive
