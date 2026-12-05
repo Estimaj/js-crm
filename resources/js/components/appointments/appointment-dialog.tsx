@@ -1,4 +1,4 @@
-import ClientField, { NEW_CLIENT } from '@/components/appointments/client-field';
+import ClientField from '@/components/appointments/client-field';
 import DialogShell from '@/components/appointments/dialog-shell';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
@@ -262,12 +262,7 @@ export default function AppointmentDialog({
     const pickClient = (value: string) => {
         // A pick resolves the Cliente errors that an earlier save left, so the message does not stay under the field.
         clearErrors('client_id', 'new_client_name', 'new_client_phone');
-        setNewClient(value === NEW_CLIENT);
-
-        if (value === NEW_CLIENT) {
-            setData((current) => ({ ...current, client_id: '', ...startFor(current.service_id, '') }));
-            return;
-        }
+        setNewClient(false);
 
         const clientId = value === '' ? '' : Number(value);
         setData((current) => ({
@@ -279,18 +274,18 @@ export default function AppointmentDialog({
         }));
     };
 
-    // Creates a Client from the Cliente search: a name search fills Nome with the text searched for, and a phone search fills Telefone with it and
-    // leaves Nome as Staff typed it. Only a change from a chosen Client refills the price, duration and colour formula, as "+ Novo cliente" does.
-    // Searching again while already creating keeps what Staff edited in those fields.
-    const createClientFromSearch = (text: string) => {
+    // Picks "+ Novo cliente" with the Cliente search text: a name search fills Nome with the text searched for, and a phone search fills Telefone
+    // with it and leaves Nome as Staff typed it. Nothing typed leaves both blank. The price, duration and colour formula refill, since the row is
+    // newly chosen. ClientField does not pick the row again while it is chosen, so what Staff typed in the new-Client fields is kept.
+    const pickNewClient = (typed: string) => {
         clearErrors('client_id', 'new_client_name', 'new_client_phone');
         setNewClient(true);
         setData((current) => ({
             ...current,
             client_id: '',
             // A phone search fills Telefone and leaves Nome as it is; any other search fills Nome.
-            ...(isPhoneSearch(text) ? { new_client_phone: text } : { new_client_name: text }),
-            ...(newClient ? {} : startFor(current.service_id, '')),
+            ...(isPhoneSearch(typed) ? { new_client_phone: typed } : { new_client_name: typed }),
+            ...startFor(current.service_id, ''),
         }));
     };
 
@@ -381,7 +376,7 @@ export default function AppointmentDialog({
                         newClientPhone={data.new_client_phone}
                         errors={errors}
                         onPickClient={pickClient}
-                        onCreateClient={createClientFromSearch}
+                        onPickNewClient={pickNewClient}
                         onNewClientName={(value) => setData('new_client_name', value)}
                         onNewClientPhone={(value) => setData('new_client_phone', value)}
                     />

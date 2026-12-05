@@ -10,22 +10,22 @@ use Tests\DuskTestCase;
 /**
  * Finding a Client in the Appointment dialog's Cliente field by typing part of the
  * name: the list narrows to the match, ignoring accents, and Enter picks it, which
- * shows that Client in the field. When nothing matches, the list offers to create a
- * Client from the search, and Enter on that row opens the new-Client fields filled in: the
- * name, or the phone when the search is only digits.
+ * shows that Client in the field. When nothing matches, "+ Novo cliente" is the row
+ * Enter picks, and it opens the new-Client fields filled in from the search: the name,
+ * or the phone when the search is only digits.
  */
 class AppointmentClientSearchTest extends DuskTestCase
 {
     // The row of the Cliente list the highlight rests on. Dusk's waitForTextIn takes CSS, not XPath, so the row is found by its cmdk attributes.
     private const HIGHLIGHTED_ROW = '[cmdk-item][aria-selected="true"]';
 
-    public function test_the_client_search_picks_a_client_and_offers_to_create_one_from_a_search_with_no_match(): void
+    public function test_the_client_search_picks_a_client_and_prefills_a_new_client_through_novo_cliente(): void
     {
         $token = 'dusk'.strtolower(Str::random(6));
         // The name has an accent and the search does not: "João" is found by "joao".
         $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
         $newName = 'Nova '.$token;
-        // Nine digits that no Client's phone holds, so a search of them offers to create a Client.
+        // Nine digits that no Client's phone holds, so a search of them matches no Client.
         $digits = '9'.random_int(10000000, 99999999);
 
         $this->browse(function (Browser $browser) use ($client, $token, $newName, $digits) {
@@ -43,27 +43,45 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->waitUntilMissing('input[cmdk-input]')
                 ->assertSeeIn('#client', $client->name)
                 ->assertMissing('#new_client_name')
-                // No Client is called $newName, so the search offers to create one. Enter on that row opens the new-Client
-                // fields with the search text as the name and the phone left empty.
+                // No Client is called $newName, so no row offers to create one: "+ Novo cliente" is the row the search rests on, and
+                // Enter on it opens the new-Client fields with the search text as the name and the phone left empty.
                 ->click('#client')
                 ->waitFor('input[cmdk-input]')
                 ->type('input[cmdk-input]', $newName)
-                ->waitForTextIn(self::HIGHLIGHTED_ROW, 'Criar cliente “'.$newName.'”')
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
+                ->assertDontSeeIn('[cmdk-list]', 'Criar cliente')
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->waitFor('#new_client_name')
                 ->assertInputValue('#new_client_name', $newName)
                 ->assertPresent('#new_client_phone')
                 ->assertInputValue('#new_client_phone', '')
-                // A search made only of digits is a phone: the row fills Telefone and leaves the name Staff typed in Nome.
+                // "+ Novo cliente" is already the chosen row, so picking it again changes nothing: the name Staff typed is kept.
                 ->click('#client')
                 ->waitFor('input[cmdk-input]')
-                ->type('input[cmdk-input]', $digits)
-                ->waitForTextIn(self::HIGHLIGHTED_ROW, 'Criar cliente “'.$digits.'”')
+                ->type('input[cmdk-input]', 'Outra')
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->assertInputValue('#new_client_name', $newName)
-                ->assertInputValue('#new_client_phone', $digits);
+                // Picking the Client again clears the new-Client fields. A search made only of digits, then "+ Novo cliente" newly
+                // chosen, fills Telefone with it and leaves Nome blank.
+                ->click('#client')
+                ->waitFor('input[cmdk-input]')
+                ->type('input[cmdk-input]', 'joao '.$token)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, $client->name)
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertMissing('#new_client_name')
+                ->click('#client')
+                ->waitFor('input[cmdk-input]')
+                ->type('input[cmdk-input]', $digits)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->waitFor('#new_client_phone')
+                ->assertInputValue('#new_client_phone', $digits)
+                ->assertInputValue('#new_client_name', '');
         });
     }
 
