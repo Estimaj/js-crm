@@ -260,8 +260,6 @@ export default function AppointmentDialog({
 
     const pickClient = (value: string) => {
         setNewClient(value === NEW_CLIENT);
-        // Whatever the Cliente field said about the last choice no longer holds once a choice is made.
-        clearErrors('client_id', 'new_client_name', 'new_client_phone');
 
         if (value === NEW_CLIENT) {
             setData((current) => ({ ...current, client_id: '', ...startFor(current.service_id, '') }));
