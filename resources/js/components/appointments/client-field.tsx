@@ -166,9 +166,10 @@ export default function ClientField({
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
                         {/* The list is filtered here, not by cmdk, so that accents and phone punctuation are ignored. "+ Novo cliente" is the first
-                            row, reached with the arrow keys. */}
+                            row, reached with the arrow keys. vimBindings is off, so Ctrl+N, Ctrl+P, Ctrl+J and Ctrl+K do not move the highlight. */}
                         <Command
                             shouldFilter={false}
+                            vimBindings={false}
                             value={highlight}
                             onValueChange={handleHighlight}
                             onKeyDown={(e) => {
