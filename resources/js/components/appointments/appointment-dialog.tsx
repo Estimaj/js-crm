@@ -259,8 +259,6 @@ export default function AppointmentDialog({
     };
 
     const pickClient = (value: string) => {
-        // A pick resolves the Cliente errors that an earlier save left, so the message does not stay under the field.
-        clearErrors('client_id', 'new_client_name', 'new_client_phone');
         setNewClient(value === NEW_CLIENT);
 
         if (value === NEW_CLIENT) {

@@ -65,7 +65,8 @@ export default function ClientField({
     const matches = clients.filter((c) => matchesClient(c, search));
 
     // The row the highlight rests on when the list opens or the search changes. With nothing typed it is the row already chosen, so that
-    // Enter keeps it. Once Staff type, it is the first Client the search matches, or "+ Novo cliente" when none does.
+    // Enter keeps it, or no row when no Client is chosen, so that Enter picks nothing. Once Staff type, it is the first Client the search
+    // matches, or "+ Novo cliente" when none does.
     const defaultRow = (query: string) => {
         if (query === '' && newClient) {
             return NEW_CLIENT;
@@ -75,13 +76,17 @@ export default function ClientField({
             return clientRow(chosen);
         }
 
+        if (query === '') {
+            return '';
+        }
+
         const first = clients.find((c) => matchesClient(c, query));
 
         return first ? clientRow(first) : NEW_CLIENT;
     };
 
     // cmdk highlights its first row, "+ Novo cliente", whenever the search changes. Instead the highlight goes to the row the search rests on, so
-    // Enter picks what the search found or keeps the chosen Client. Staff can still reach "+ Novo cliente" with the arrow keys.
+    // Enter picks what the search found, keeps the chosen Client, or picks nothing when neither applies. Staff can still reach "+ Novo cliente" with the arrow keys.
     const handleHighlight = (value: string) => {
         const rest = defaultRow(search);
 
@@ -199,13 +204,11 @@ export default function ClientField({
 
             {newClient && (
                 <>
-                    {/* content-start keeps the rows of each field at the top of its cell. Without it, the Nome field's error row
-                        stretches the Telefone field's rows and moves its input down. */}
-                    <FormField label="Nome do novo cliente" htmlFor="new_client_name" className="content-start">
+                    <FormField label="Nome do novo cliente" htmlFor="new_client_name">
                         <Input id="new_client_name" value={newClientName} onChange={(e) => onNewClientName(e.target.value)} />
                         <InputError message={errors.new_client_name} />
                     </FormField>
-                    <FormField label="Telefone" htmlFor="new_client_phone" className="content-start">
+                    <FormField label="Telefone" htmlFor="new_client_phone">
                         <Input id="new_client_phone" value={newClientPhone} onChange={(e) => onNewClientPhone(e.target.value)} />
                         <InputError message={errors.new_client_phone} />
                     </FormField>

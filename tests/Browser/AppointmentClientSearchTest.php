@@ -21,9 +21,15 @@ class AppointmentClientSearchTest extends DuskTestCase
         $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
 
         $this->browse(function (Browser $browser) use ($client, $token) {
-            // The search highlights the match before Enter is sent. Were "+ Novo cliente" highlighted instead, Enter would open
-            // the new-Client fields, which the last assertion rules out.
-            $this->searchForClient($browser, 'joao '.$token, $client->name)
+            $this->openClientList($browser)
+                // Nothing is typed and no Client is chosen, so the list opens with no row highlighted: Enter picks nothing.
+                ->keys('input[cmdk-input]', '{enter}')
+                ->pause(300)
+                ->assertPresent('input[cmdk-input]')
+                ->assertMissing('#new_client_name')
+                // The search highlights the match before Enter is sent. Were "+ Novo cliente" highlighted instead, Enter would open
+                // the new-Client fields, which the last assertion rules out.
+                ->type('input[cmdk-input]', 'joao '.$token)
                 ->waitFor('//div[@cmdk-item][@aria-selected="true"][contains(., "'.$client->name.'")]')
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
@@ -32,8 +38,8 @@ class AppointmentClientSearchTest extends DuskTestCase
         });
     }
 
-    /** Signs in, opens a new Appointment and types the search into the Cliente field, waiting until the Client is listed. */
-    private function searchForClient(Browser $browser, string $search, string $clientName): Browser
+    /** Signs in, opens a new Appointment and opens its Cliente list, waiting until the search input is there. */
+    private function openClientList(Browser $browser): Browser
     {
         return $browser->resize(1280, 800)
             ->visit('/login')
@@ -45,8 +51,6 @@ class AppointmentClientSearchTest extends DuskTestCase
             ->click('//button[contains(., "Nova marcação")]')
             ->waitFor('#client')
             ->click('#client')
-            ->waitFor('input[cmdk-input]')
-            ->type('input[cmdk-input]', $search)
-            ->waitFor('//div[@cmdk-item][contains(., "'.$clientName.'")]');
+            ->waitFor('input[cmdk-input]');
     }
 }
