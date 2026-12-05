@@ -34,7 +34,7 @@ function ClientLabel({ client }: { client: ClientOption }) {
     );
 }
 
-// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen, or when a Client is created from the search with its text as the name. Staff type part of a name or phone to narrow the list.
+// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen, or when a Client is created from the search with its text as the name, or as the phone when the text is only digits. Staff type part of a name or phone to narrow the list.
 export default function ClientField({
     clients,
     clientId,

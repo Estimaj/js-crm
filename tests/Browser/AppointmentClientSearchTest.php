@@ -11,7 +11,8 @@ use Tests\DuskTestCase;
  * Finding a Client in the Appointment dialog's Cliente field by typing part of the
  * name: the list narrows to the match, ignoring accents, and Enter picks it, which
  * shows that Client in the field. When nothing matches, the list offers to create a
- * Client from the search, and Enter on that row opens the new-Client name filled in.
+ * Client from the search, and Enter on that row opens the new-Client fields filled in: the
+ * name, or the phone when the search is only digits.
  */
 class AppointmentClientSearchTest extends DuskTestCase
 {
@@ -24,8 +25,10 @@ class AppointmentClientSearchTest extends DuskTestCase
         // The name has an accent and the search does not: "João" is found by "joao".
         $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
         $newName = 'Nova '.$token;
+        // Nine digits that no Client's phone holds, so a search of them offers to create a Client.
+        $digits = '9'.random_int(10000000, 99999999);
 
-        $this->browse(function (Browser $browser) use ($client, $token, $newName) {
+        $this->browse(function (Browser $browser) use ($client, $token, $newName, $digits) {
             $this->openClientList($browser)
                 // Nothing is typed and no Client is chosen, so the list opens with no row highlighted: Enter picks nothing.
                 ->keys('input[cmdk-input]', '{enter}')
@@ -51,7 +54,16 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->waitFor('#new_client_name')
                 ->assertInputValue('#new_client_name', $newName)
                 ->assertPresent('#new_client_phone')
-                ->assertInputValue('#new_client_phone', '');
+                ->assertInputValue('#new_client_phone', '')
+                // A search made only of digits is a phone: the row fills Telefone and leaves Nome empty for Staff to type.
+                ->click('#client')
+                ->waitFor('input[cmdk-input]')
+                ->type('input[cmdk-input]', $digits)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, 'Criar cliente “'.$digits.'”')
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertInputValue('#new_client_name', '')
+                ->assertInputValue('#new_client_phone', $digits);
         });
     }
 
