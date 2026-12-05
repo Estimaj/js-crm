@@ -278,6 +278,19 @@ export default function AppointmentDialog({
         }));
     };
 
+    // Creates a Client from the Cliente search: the new-Client fields open with the text searched for as the name. Only a change from a chosen
+    // Client refills the price, duration and colour formula, as "+ Novo cliente" does. Searching again while already creating keeps what Staff edited.
+    const createClientFromSearch = (name: string) => {
+        clearErrors('client_id', 'new_client_name', 'new_client_phone');
+        setNewClient(true);
+        setData((current) => ({
+            ...current,
+            client_id: '',
+            new_client_name: name,
+            ...(newClient ? {} : startFor(current.service_id, '')),
+        }));
+    };
+
     const submit =
         (chain: boolean): FormEventHandler =>
         (e) => {
@@ -365,6 +378,7 @@ export default function AppointmentDialog({
                         newClientPhone={data.new_client_phone}
                         errors={errors}
                         onPickClient={pickClient}
+                        onCreateClient={createClientFromSearch}
                         onNewClientName={(value) => setData('new_client_name', value)}
                         onNewClientPhone={(value) => setData('new_client_phone', value)}
                     />

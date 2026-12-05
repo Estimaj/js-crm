@@ -10,17 +10,22 @@ use Tests\DuskTestCase;
 /**
  * Finding a Client in the Appointment dialog's Cliente field by typing part of the
  * name: the list narrows to the match, ignoring accents, and Enter picks it, which
- * shows that Client in the field.
+ * shows that Client in the field. When nothing matches, the list offers to create a
+ * Client from the search, and Enter on that row opens the new-Client name filled in.
  */
 class AppointmentClientSearchTest extends DuskTestCase
 {
-    public function test_typing_part_of_a_client_name_and_pressing_enter_picks_that_client(): void
+    // The row of the Cliente list the highlight rests on. Dusk's waitForTextIn takes CSS, not XPath, so the row is found by its cmdk attributes.
+    private const HIGHLIGHTED_ROW = '[cmdk-item][aria-selected="true"]';
+
+    public function test_the_client_search_picks_a_client_and_offers_to_create_one_from_a_search_with_no_match(): void
     {
         $token = 'dusk'.strtolower(Str::random(6));
         // The name has an accent and the search does not: "João" is found by "joao".
         $client = $this->clientCreated(['name' => 'João '.$token, 'phone' => '912 345 678']);
+        $newName = 'Nova '.$token;
 
-        $this->browse(function (Browser $browser) use ($client, $token) {
+        $this->browse(function (Browser $browser) use ($client, $token, $newName) {
             $this->openClientList($browser)
                 // Nothing is typed and no Client is chosen, so the list opens with no row highlighted: Enter picks nothing.
                 ->keys('input[cmdk-input]', '{enter}')
@@ -30,11 +35,23 @@ class AppointmentClientSearchTest extends DuskTestCase
                 // The search highlights the match before Enter is sent. Were "+ Novo cliente" highlighted instead, Enter would open
                 // the new-Client fields, which the last assertion rules out.
                 ->type('input[cmdk-input]', 'joao '.$token)
-                ->waitFor('//div[@cmdk-item][@aria-selected="true"][contains(., "'.$client->name.'")]')
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, $client->name)
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->assertSeeIn('#client', $client->name)
-                ->assertMissing('#new_client_name');
+                ->assertMissing('#new_client_name')
+                // No Client is called $newName, so the search offers to create one. Enter on that row opens the new-Client
+                // fields with the search text as the name and the phone left empty.
+                ->click('#client')
+                ->waitFor('input[cmdk-input]')
+                ->type('input[cmdk-input]', $newName)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, 'Criar cliente “'.$newName.'”')
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->waitFor('#new_client_name')
+                ->assertInputValue('#new_client_name', $newName)
+                ->assertPresent('#new_client_phone')
+                ->assertInputValue('#new_client_phone', '');
         });
     }
 
@@ -48,8 +65,11 @@ class AppointmentClientSearchTest extends DuskTestCase
             ->press('button[type="submit"]')
             ->waitUntil("window.location.pathname !== '/login'", 15)
             ->visit('/appointments?view=day&date='.Carbon::today()->toDateString())
-            ->click('//button[contains(., "Nova marcação")]')
+            ->waitForText('Nova marcação')
+            ->clickAtXPath('//button[contains(., "Nova marcação")]')
             ->waitFor('#client')
+            // The dialog animates in, and a click on the field while it is still moving can miss the field.
+            ->pause(300)
             ->click('#client')
             ->waitFor('input[cmdk-input]');
     }

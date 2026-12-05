@@ -15,6 +15,9 @@ export const NEW_CLIENT = 'new';
 
 const NEW_CLIENT_LABEL = '+ Novo cliente';
 
+// The value of the row that creates a Client from the search. The row is offered only when no Client matches what was typed.
+const CREATE_FROM_SEARCH = 'create';
+
 // The cmdk value of a Client row.
 const clientRow = (client: ClientOption) => `client-${client.id}`;
 
@@ -31,7 +34,7 @@ function ClientLabel({ client }: { client: ClientOption }) {
     );
 }
 
-// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen. Staff type part of a name or phone to narrow the list.
+// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen, or when a Client is created from the search with its text as the name. Staff type part of a name or phone to narrow the list.
 export default function ClientField({
     clients,
     clientId,
@@ -40,6 +43,7 @@ export default function ClientField({
     newClientPhone,
     errors,
     onPickClient,
+    onCreateClient,
     onNewClientName,
     onNewClientPhone,
 }: {
@@ -50,6 +54,7 @@ export default function ClientField({
     newClientPhone: string;
     errors: { client_id?: string; new_client_name?: string; new_client_phone?: string };
     onPickClient: (value: string) => void;
+    onCreateClient: (name: string) => void;
     onNewClientName: (value: string) => void;
     onNewClientPhone: (value: string) => void;
 }) {
@@ -63,10 +68,13 @@ export default function ClientField({
     const rowAfterNewClientRef = useRef<string | null>(null);
     const chosen = clientId === '' ? undefined : clients.find((c) => c.id === clientId);
     const matches = clients.filter((c) => matchesClient(c, search));
+    // The text the create row takes as the name, without the spaces around it. The row is offered when something is typed and no Client matches.
+    const typedName = search.trim();
+    const offerCreate = typedName !== '' && matches.length === 0;
 
     // The row the highlight rests on when the list opens or the search changes. With nothing typed it is the row already chosen, so that
     // Enter keeps it, or no row when no Client is chosen, so that Enter picks nothing. Once Staff type, it is the first Client the search
-    // matches, or "+ Novo cliente" when none does.
+    // matches, or the row that creates a Client from the search when none does ("+ Novo cliente" when there is no text to create from).
     const defaultRow = (query: string) => {
         if (query === '' && newClient) {
             return NEW_CLIENT;
@@ -82,11 +90,15 @@ export default function ClientField({
 
         const first = clients.find((c) => matchesClient(c, query));
 
-        return first ? clientRow(first) : NEW_CLIENT;
+        if (first) {
+            return clientRow(first);
+        }
+
+        return query.trim() === '' ? NEW_CLIENT : CREATE_FROM_SEARCH;
     };
 
     // cmdk highlights its first row, "+ Novo cliente", whenever the search changes. Instead the highlight goes to the row the search rests on, so
-    // Enter picks what the search found, keeps the chosen Client, or picks nothing when neither applies. Staff can still reach "+ Novo cliente" with the arrow keys.
+    // Enter picks what the search found or offers, keeps the chosen Client, or picks nothing when neither applies. Staff can still reach "+ Novo cliente" with the arrow keys.
     const handleHighlight = (value: string) => {
         const rest = defaultRow(search);
 
@@ -132,7 +144,10 @@ export default function ClientField({
     const chosenValue = newClient ? NEW_CLIENT : String(clientId);
 
     const pick = (value: string) => {
-        if (value !== chosenValue) {
+        if (value === CREATE_FROM_SEARCH) {
+            // Creating a Client is never the chosen one, so the row always acts.
+            onCreateClient(typedName);
+        } else if (value !== chosenValue) {
             onPickClient(value);
         }
 
@@ -187,6 +202,11 @@ export default function ClientField({
                                     {NEW_CLIENT_LABEL}
                                     <Check className={cn('ml-auto size-4', newClient ? 'opacity-100' : 'opacity-0')} />
                                 </CommandItem>
+                                {offerCreate && (
+                                    <CommandItem value={CREATE_FROM_SEARCH} onSelect={() => pick(CREATE_FROM_SEARCH)}>
+                                        Criar cliente “{typedName}”
+                                    </CommandItem>
+                                )}
                                 {matches.map((c) => (
                                     <CommandItem key={c.id} value={clientRow(c)} onSelect={() => pick(String(c.id))}>
                                         <ClientLabel client={c} />
