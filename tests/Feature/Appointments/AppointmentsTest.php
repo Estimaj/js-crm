@@ -112,7 +112,7 @@ class AppointmentsTest extends TestCase
                 ->where('appointments.2.lanes', 1));
     }
 
-    public function test_booking_belongs_to_the_logged_in_staff_member_and_starts_pending(): void
+    public function test_booking_belongs_to_the_logged_in_staff_member_and_starts_confirmed(): void
     {
         $client = Client::factory()->create();
         $service = Service::factory()->create(['duration_minutes' => 45, 'price' => 25_500]);
@@ -126,7 +126,7 @@ class AppointmentsTest extends TestCase
         $this->assertSame($this->user->id, $appointment->user_id);
         $this->assertSame($client->id, $appointment->client_id);
         $this->assertSame($service->id, $appointment->service_id);
-        $this->assertSame('pending', $appointment->status);
+        $this->assertSame('confirmed', $appointment->status);
         $this->assertSame('2026-11-23 10:00:00', $appointment->starts_at->toDateTimeString());
         $this->assertSame('2026-11-23 10:45:00', $appointment->ends_at->toDateTimeString());
     }
@@ -652,6 +652,16 @@ class AppointmentsTest extends TestCase
     public function test_sidebar_links_to_the_appointments_page(): void
     {
         $this->assertStringContainsString("url: '/appointments'", file_get_contents(resource_path('js/components/app-sidebar.tsx')));
+    }
+
+    public function test_the_create_dialog_says_a_new_booking_is_confirmed_on_save(): void
+    {
+        $this->assertStringContainsString('Fica confirmada ao guardar.', file_get_contents(resource_path('js/components/appointments/appointment-dialog.tsx')));
+    }
+
+    public function test_the_create_dialog_shows_its_helper_text_on_screen_and_the_edit_dialog_does_not(): void
+    {
+        $this->assertStringContainsString('showDescription={!appointment}', file_get_contents(resource_path('js/components/appointments/appointment-dialog.tsx')));
     }
 
     public function test_the_routes_sit_under_the_appointments_address(): void
