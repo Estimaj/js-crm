@@ -46,9 +46,10 @@
 #
 # One real run goes at a time. A run, and --uiux-dry-run, hold <state dir>/run.lock while they
 # work and refuse to start when another run holds it; a lock left by a killed run is taken over.
-# A plain --dry-run and --help take no lock and create nothing. A real run, --uiux-dry-run and
+# A plain --dry-run and --help take no lock and create nothing; --dry-run given together with
+# --uiux-dry-run is the replay and takes it. A real run, --uiux-dry-run and
 # scripts/runner-start.sh also refuse to start while the earlier layout's sibling state folders
-# (with rows) or build worktree still exist; --dry-run only warns.
+# (with rows) or build worktree still exist; a plain --dry-run only warns.
 #
 # Usage: scripts/implement-stack.sh [options]
 #   --dry-run           print the queue and the branch chain, change nothing and create no state
@@ -1746,12 +1747,17 @@ main() {
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
     resolve_paths
 
-    # Leftovers of the old layout stop a real run and the replay, and only warn on a plain --dry-run.
-    if [ "$DRY_RUN" -eq 1 ]; then runner_legacy_guard warn "$REPO"; else runner_legacy_guard refuse "$REPO" || exit 1; fi
+    # A real run and the UI/UX replay build in the same worktree and Docker stack. --dry-run does not
+    # change that for the replay, so --dry-run --uiux-dry-run counts as the replay, not as a plain
+    # --dry-run, which only reads.
+    local builds=0
+    if [ "$DRY_RUN" -eq 0 ] || [ -n "$UIUX_DRY_RUN" ]; then builds=1; fi
 
-    # A real run and the UI/UX replay share the build worktree and the Docker stack, so both take the
-    # lock. A plain --dry-run only reads and takes none.
-    if [ "$DRY_RUN" -eq 0 ]; then take_run_lock "$@"; fi
+    # Leftovers of the old layout stop a real run and the replay, and only warn on a plain --dry-run.
+    if [ "$builds" -eq 0 ]; then runner_legacy_guard warn "$REPO"; else runner_legacy_guard refuse "$REPO" || exit 1; fi
+
+    # Those two take the lock. A plain --dry-run only reads and takes none.
+    if [ "$builds" -eq 1 ]; then take_run_lock "$@"; fi
 
     # Nothing before the dry-run exit writes runner state. The fetch updates refs inside .git,
     # which is not state, and a plain --dry-run still needs current refs to plan from.

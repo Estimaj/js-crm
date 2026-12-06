@@ -105,6 +105,18 @@ SH);
         $this->assertDirectoryDoesNotExist($this->main.'/.claude');
     }
 
+    public function test_a_dry_run_together_with_the_ui_ux_replay_refuses_too(): void
+    {
+        $old = $this->oldFolder('js-crm-implement-stack', self::ROWS);
+
+        $p = $this->script('implement-stack.sh', '--dry-run', '--uiux-dry-run', '5');
+
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString("error: old runner state in $old", $p->getErrorOutput());
+        $this->assertDirectoryDoesNotExist($this->main.'/.runner');
+        $this->assertDirectoryDoesNotExist($this->main.'/.claude');
+    }
+
     public function test_runner_start_refuses_before_it_creates_a_folder_or_a_log(): void
     {
         $old = $this->oldFolder('js-crm-implement-stack', self::ROWS);

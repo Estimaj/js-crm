@@ -52,16 +52,24 @@ SH);
         $this->sandboxDown();
     }
 
-    /** Runs $code in bash with the runner's scripts sourced and STATE_DIR set. */
-    private function lib(string $code, string $script = 'runner-paths.sh'): Process
+    /**
+     * Runs $code in bash with the runner's scripts sourced and STATE_DIR set.
+     *
+     * @param  array<string, string>  $env
+     */
+    private function lib(string $code, string $script = 'runner-paths.sh', array $env = []): Process
     {
-        return $this->bash("source {$this->repoRoot}/scripts/$script; STATE_DIR={$this->state}; $code", $this->main);
+        return $this->bash("source {$this->repoRoot}/scripts/$script; STATE_DIR={$this->state}; $code", $this->main, $env);
     }
 
-    /** Starts a process that takes the lock and keeps it until it is stopped. Returns its pid. */
-    private function holder(): int
+    /**
+     * Starts a process that takes the lock and keeps it until it is stopped. Returns its pid.
+     *
+     * @param  array<string, string>  $env
+     */
+    private function holder(array $env = []): int
     {
-        $p = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; runner_lock_acquire holder || exit 3; echo ready; exec sleep 120"], $this->main, $this->cleanEnv());
+        $p = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; runner_lock_acquire holder || exit 3; echo ready; exec sleep 120"], $this->main, $env + $this->cleanEnv());
         $p->start();
         $this->started[] = $p;
         $this->waitUntil(fn () => str_contains($p->getOutput(), 'ready'));
@@ -79,12 +87,42 @@ SH);
         file_put_contents($this->state.'/run.lock/pid', $pid."\n");
     }
 
-    private function startTimeOf(int|string $pid): string
+    /** The start time of $pid the way the lock stores it: in the C locale and in UTC, whatever the environment says. */
+    private function startTimeOf(int|string $pid, array $env = ['LC_ALL' => 'C', 'TZ' => 'UTC']): string
     {
-        $p = new Process(['sh', '-c', "ps -o lstart= -p $pid | sed 's/^ *//; s/ *\$//; s/  */ /g'"]);
+        $p = new Process(['sh', '-c', "ps -o lstart= -p $pid | sed 's/^ *//; s/ *\$//; s/  */ /g'"], null, $env);
         $p->mustRun();
 
         return trim($p->getOutput());
+    }
+
+    /**
+     * Environments that make `ps` print a process's start time differently from the C locale in UTC: another time
+     * zone always, and another locale when one is installed. CI has no pt_PT, so the locale is looked up, not assumed.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private function otherEnvironments(int $pid): array
+    {
+        $others = ['TZ=Asia/Tokyo' => ['TZ' => 'Asia/Tokyo'], 'TZ=America/Los_Angeles' => ['TZ' => 'America/Los_Angeles']];
+        $installed = new Process(['locale', '-a']);
+        $installed->run();
+        $names = array_map('trim', explode("\n", $installed->getOutput()));
+        foreach (['pt_PT.UTF-8', 'de_DE.UTF-8', 'fr_FR.UTF-8', 'ja_JP.UTF-8', 'pt_PT.utf8', 'de_DE.utf8', 'fr_FR.utf8', 'ja_JP.utf8'] as $locale) {
+            if (in_array($locale, $names, true)) {
+                $others['LC_ALL='.$locale] = ['LC_ALL' => $locale];
+                break;
+            }
+        }
+        // Keep the ones that change the text, so that a test using them can fail: without that it proves nothing.
+        $reference = $this->startTimeOf($pid);
+        foreach ($others as $name => $env) {
+            if ($this->startTimeOf($pid, $env) === $reference) {
+                unset($others[$name]);
+            }
+        }
+
+        return $others;
     }
 
     /** The pid of a process that has already ended. */
@@ -156,6 +194,47 @@ SH);
         $this->assertSame("stale $holder", $this->lockState());
         $p = $this->lib('runner_lock_acquire second; echo "rc=$?"');
         $this->assertSame("rc=0\n", $p->getOutput());
+    }
+
+    public function test_a_live_lock_stays_held_when_it_is_checked_from_another_time_zone_or_locale(): void
+    {
+        // The run may start from a Desktop task or cron and be checked from a shell, with another LC_ALL or TZ.
+        $holder = $this->holder(['LC_ALL' => 'C', 'TZ' => 'UTC']);
+        $others = $this->otherEnvironments($holder);
+        $this->assertContains('TZ=Asia/Tokyo', array_keys($others), 'a time zone must change what ps prints, or this test cannot fail');
+
+        foreach ($others as $name => $env) {
+            $p = $this->lib('runner_lock_state', 'runner-paths.sh', $env);
+            $this->assertSame("held $holder", trim($p->getOutput()), $name);
+        }
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$? holder=$LOCK_HOLDER"', 'runner-paths.sh', ['TZ' => 'Asia/Tokyo']);
+        $this->assertSame("rc=1 holder=$holder\n", $p->getOutput(), 'another run started from that time zone is still refused');
+    }
+
+    public function test_a_lock_taken_in_another_time_zone_or_locale_is_held_when_checked_in_the_default_one(): void
+    {
+        foreach ([['TZ' => 'Asia/Tokyo'], ['LC_ALL' => 'C', 'TZ' => 'America/Los_Angeles']] as $env) {
+            foreach ($this->started as $earlier) {
+                $earlier->stop(0);
+            }
+            $this->started = [];
+            (new Process(['rm', '-rf', $this->state]))->run();
+            $holder = $this->holder($env);
+
+            $this->assertSame("held $holder", $this->lockState(), json_encode($env));
+        }
+    }
+
+    public function test_the_start_time_in_the_lock_is_the_same_in_every_time_zone_and_locale(): void
+    {
+        $holder = $this->holder();
+        $reference = $this->startTimeOf($holder);
+
+        $this->assertSame($reference, trim((string) file_get_contents($this->state.'/run.lock/started')));
+        foreach ([[], ['TZ' => 'Asia/Tokyo'], ['LC_ALL' => 'C', 'TZ' => 'America/Los_Angeles'], ...array_values($this->otherEnvironments($holder))] as $env) {
+            $p = $this->lib('runner_proc_start '.$holder, 'runner-paths.sh', $env);
+            $this->assertSame($reference, trim($p->getOutput()), json_encode($env));
+        }
     }
 
     public function test_a_process_the_user_may_not_signal_still_counts_as_alive(): void
@@ -282,6 +361,31 @@ SH);
         $this->assertSame(1, $p->getExitCode());
         $this->assertStringContainsString("pid $holder", $p->getErrorOutput());
         $this->assertDirectoryDoesNotExist($this->main.'/.claude/worktrees/runner', 'the refusal came before the worktree was made');
+    }
+
+    public function test_a_dry_run_together_with_uiux_dry_run_is_the_replay_and_takes_the_lock_too(): void
+    {
+        $holder = $this->holder();
+
+        $p = $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh --dry-run --uiux-dry-run 5", $this->main);
+
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString("pid $holder", $p->getErrorOutput());
+        $this->assertDirectoryDoesNotExist($this->main.'/.claude/worktrees/runner', 'the refusal came before the worktree was made');
+        $this->assertSame("held $holder", $this->lockState());
+    }
+
+    public function test_the_two_dry_run_flags_in_either_order_hold_the_lock_while_the_replay_works(): void
+    {
+        // The branch of ticket 5 does not exist, so the replay dies after it took the lock and made the state folder.
+        foreach (['--dry-run --uiux-dry-run 5', '--uiux-dry-run 5 --dry-run'] as $flags) {
+            $p = $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh $flags", $this->main);
+
+            $this->assertSame(1, $p->getExitCode(), $flags);
+            $this->assertStringContainsString('does not exist', $p->getErrorOutput(), $flags);
+            $this->assertDirectoryExists($this->state, "$flags: the lock made the state folder, so the replay got past it");
+            $this->assertDirectoryDoesNotExist($this->state.'/run.lock', "$flags: and the lock was released again");
+        }
     }
 
     public function test_runner_start_refuses_while_the_lock_is_held_before_it_logs_anything(): void
