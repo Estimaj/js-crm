@@ -39,6 +39,7 @@
             "app/Services/Appointments/**",
             "resources/js/pages/appointments/**",
             "resources/js/components/appointments/client-field.tsx",
+            "resources/js/lib/client-search.ts",
             "database/migrations/*_create_appointments_table.php",
             "database/migrations/*_create_time_blocks_table.php"
         ],
@@ -46,6 +47,7 @@
             "tests/Feature/Appointments/AppointmentsTest.php",
             "tests/Feature/Appointments/AppointmentStatusTest.php",
             "tests/Feature/Appointments/TimeBlocksTest.php",
+            "tests/Browser/AppointmentClientSearchTest.php",
             "tests/Unit/LanesTest.php",
             "tests/Unit/TimeOfDayTest.php",
             "tests/Unit/WeekdayTest.php"

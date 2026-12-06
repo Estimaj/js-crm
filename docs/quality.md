@@ -32,7 +32,7 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 | Domain     | Grade       | Matching |
 | ---------- | ----------- | -------- |
 | People     | A           | 34 files, 10 tests |
-| Appointments | A           | 21 files, 6 tests |
+| Appointments | A           | 22 files, 7 tests |
 | Services   | A           | 19 files, 2 tests |
 | Stock      | A           | 38 files, 5 tests |
 | Payments   | A           | 6 files, 2 tests |
