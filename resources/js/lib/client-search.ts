@@ -37,7 +37,7 @@ export function matchesClient(client: ClientOption, query: string): boolean {
     return client.phone !== null && digitsOf(client.phone).includes(digitsOf(query));
 }
 
-// Whether a search is a phone search: it has digits and no letters, the same test matchesClient makes. Creating a Client from a phone search fills Telefone, not Nome.
+// Whether a search is a phone search: it has digits and no letters, the same test matchesClient makes. Picking "+ Novo cliente" from a phone search fills Telefone, not Nome.
 export function isPhoneSearch(query: string): boolean {
     return !/\p{L}/u.test(query) && digitsOf(query) !== '';
 }
