@@ -32,7 +32,7 @@ const START = '<!-- quality:layers:start -->';
 const END = '<!-- quality:layers:end -->';
 const DOMAINS_START = '<!-- quality:domains:start -->';
 const DOMAINS_END = '<!-- quality:domains:end -->';
-const SKIPPED_DIRS = ['.git', 'vendor', 'node_modules', 'storage', 'bootstrap/cache', 'public/build'];
+const SKIPPED_DIRS = ['.git', '.claude', '.runner', 'vendor', 'node_modules', 'storage', 'bootstrap/cache', 'public/build'];
 
 /** @param list<bool> $checks */
 function grade(array $checks, ?float $coverage = null): string
