@@ -233,6 +233,8 @@ A real run and `--uiux-dry-run` hold `.runner/run.lock` while they work, because
 
 `scripts/runner-status.sh` reports a held or stale lock and changes nothing. `scripts/runner-start.sh` also looks for a running `implement-stack.sh` with `pgrep` before it starts, which is a quick check that works across checkouts. The lock is what decides.
 
+**Start runs from the main checkout.** `scripts/runner-start.sh` changes into the toplevel of the checkout it was started in and runs that checkout's own `scripts/implement-stack.sh`, so from a Desktop session worktree it runs that worktree's copy of the scripts. The state and the build worktree still resolve to the main checkout, so the record is the same. A session worktree cut before the merge of #351 (`649aa25`) holds the old scripts, with the old state path that [ADR 0009](../adr/0009-runner-state-lives-in-the-repo.md) describes, and no lock or guard. Start from the main checkout, or from a worktree that contains that commit (`git merge-base --is-ancestor 649aa25 HEAD`). Desktop deleting the session worktree mid-run removes the folder the run works in, and the `git` calls it makes there start failing. Bash keeps reading the script itself, so the run breaks at those calls and not at the script.
+
 A real run, `--uiux-dry-run` and `runner-start` also refuse to start while the earlier layout is still around: a sibling state folder that holds rows, or a build worktree outside `.claude/worktrees/` whose name ends in `-stack`. The message names the folder. `runner-status`, `runner-resolve` and `--dry-run` only warn. See [ADR 0009](../adr/0009-runner-state-lives-in-the-repo.md).
 
 ## Cloud agent sandboxes
