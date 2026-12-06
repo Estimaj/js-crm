@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Services\Services\ServiceDeskService;
 use App\Services\Services\ServiceFiguresService;
 use App\Support\Format;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,9 +21,7 @@ use Inertia\Response;
 class ServicesController extends Controller
 {
     /**
-     * The `category` filter narrows the list to one Service category. The
-     * filter offers the active categories, plus archived ones that still hold
-     * a listed Service, so every listed Service can be filtered to.
+     * The `category` filter narrows the list to one active Service category.
      */
     public function index(Request $request, ServiceFiguresService $figures): Response
     {
@@ -38,11 +37,7 @@ class ServicesController extends Controller
 
         return Inertia::render('services/index', [
             'services' => $services,
-            'categories' => ServiceCategory::query()
-                ->withTrashed()
-                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereHas('services'))
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'categories' => $this->activeCategories(),
             'category' => $category,
         ]);
     }
@@ -101,6 +96,19 @@ class ServicesController extends Controller
     }
 
     /**
+     * The active Service categories by name, for the Service form's select and
+     * the list filter.
+     *
+     * @return Collection<int, ServiceCategory>
+     */
+    private function activeCategories(): Collection
+    {
+        return ServiceCategory::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /**
      * What the editor needs to work out cost and margin live: the Hourly rate
      * and each Product's cost per unit, both in thousandths of a euro. A
      * Service keeps its own archived Products selectable.
@@ -113,9 +121,7 @@ class ServicesController extends Controller
 
         return [
             'hourly_rate' => Setting::current()->hourly_rate,
-            'categories' => ServiceCategory::query()
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'categories' => $this->activeCategories(),
             'products' => Product::query()
                 ->selectable($productIds)
                 ->orderBy('name')

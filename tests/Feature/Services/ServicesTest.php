@@ -136,24 +136,16 @@ class ServicesTest extends TestCase
                 ->where('category', null));
     }
 
-    public function test_the_category_filter_offers_archived_categories_that_still_hold_a_service(): void
+    public function test_the_category_filter_offers_only_active_categories(): void
     {
-        $archived = ServiceCategory::factory()->create(['name' => 'Antiga']);
-        $service = Service::factory()->create(['name' => 'Escova', 'service_category_id' => $archived->id]);
-        $archived->delete();
-        ServiceCategory::factory()->create(['name' => 'Vazia'])->delete();
+        ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        ServiceCategory::factory()->create(['name' => 'Antiga'])->delete();
 
         $this->actingAs($this->user)
             ->get('/services')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('categories', 1)
-                ->where('categories.0.name', 'Antiga'));
-
-        $this->actingAs($this->user)
-            ->get('/services?category='.$archived->id)
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('services', 1)
-                ->where('services.0.id', $service->id));
+                ->where('categories.0.name', 'Cabelo'));
     }
 
     public function test_a_service_costing_more_than_its_price_has_a_negative_margin(): void
