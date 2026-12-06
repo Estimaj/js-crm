@@ -4,6 +4,7 @@ import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { isPhoneSearch } from '@/lib/client-search';
 import { selectClass } from '@/lib/select-class';
 import type { ClientOption } from '@/types';
 import { Link, router, useForm } from '@inertiajs/react';
@@ -278,6 +279,21 @@ export default function AppointmentDialog({
         }));
     };
 
+    // Creates a Client from the Cliente search: a name search fills Nome with the text searched for, and a phone search fills Telefone with it and
+    // leaves Nome as Staff typed it. Only a change from a chosen Client refills the price, duration and colour formula, as "+ Novo cliente" does.
+    // Searching again while already creating keeps what Staff edited in those fields.
+    const createClientFromSearch = (text: string) => {
+        clearErrors('client_id', 'new_client_name', 'new_client_phone');
+        setNewClient(true);
+        setData((current) => ({
+            ...current,
+            client_id: '',
+            // A phone search fills Telefone and leaves Nome as it is; any other search fills Nome.
+            ...(isPhoneSearch(text) ? { new_client_phone: text } : { new_client_name: text }),
+            ...(newClient ? {} : startFor(current.service_id, '')),
+        }));
+    };
+
     const submit =
         (chain: boolean): FormEventHandler =>
         (e) => {
@@ -366,6 +382,7 @@ export default function AppointmentDialog({
                         newClientPhone={data.new_client_phone}
                         errors={errors}
                         onPickClient={pickClient}
+                        onCreateClient={createClientFromSearch}
                         onNewClientName={(value) => setData('new_client_name', value)}
                         onNewClientPhone={(value) => setData('new_client_phone', value)}
                     />
