@@ -1,9 +1,9 @@
-import AppointmentDialog, { AppointmentItem, ClientOption, ServiceOption } from '@/components/appointments/appointment-dialog';
+import AppointmentDialog, { AppointmentItem, ServiceOption } from '@/components/appointments/appointment-dialog';
 import TimeBlockDialog, { TimeBlockItem } from '@/components/appointments/time-block-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem } from '@/types';
+import { type BreadcrumbItem, type ClientOption } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';

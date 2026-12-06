@@ -1,17 +1,13 @@
+import ClientField, { NEW_CLIENT } from '@/components/appointments/client-field';
 import DialogShell from '@/components/appointments/dialog-shell';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { selectClass } from '@/lib/select-class';
+import type { ClientOption } from '@/types';
 import { Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
-
-export interface ClientOption {
-    id: number;
-    name: string;
-    phone: string | null;
-    colour_formula: string | null;
-}
 
 export interface ServiceOption {
     id: number;
@@ -192,9 +188,6 @@ type FormValues = {
     notes: string;
 };
 
-const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
-const NEW_CLIENT = 'new';
-
 const STATUS_LABELS: Record<string, string> = {
     pending: 'Pendente',
     confirmed: 'Confirmada',
@@ -363,41 +356,17 @@ export default function AppointmentDialog({
 
             <form id="appointment-form" onSubmit={submit(false)} className="grid gap-4 sm:grid-cols-2">
                 {!appointment && (
-                    <FormField label="Cliente" htmlFor="client" className="sm:col-span-2">
-                        <select
-                            id="client"
-                            className={selectClass}
-                            value={data.client_id === '' ? (newClient ? NEW_CLIENT : '') : data.client_id}
-                            onChange={(e) => pickClient(e.target.value)}
-                        >
-                            <option value="">Escolher cliente</option>
-                            <option value={NEW_CLIENT}>+ Novo cliente</option>
-                            {clients.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.name}
-                                    {c.phone ? ` · ${c.phone}` : ''}
-                                </option>
-                            ))}
-                        </select>
-                        <InputError message={errors.client_id} />
-                    </FormField>
-                )}
-
-                {!appointment && newClient && (
-                    <>
-                        <FormField label="Nome do novo cliente" htmlFor="new_client_name">
-                            <Input id="new_client_name" value={data.new_client_name} onChange={(e) => setData('new_client_name', e.target.value)} />
-                            <InputError message={errors.new_client_name} />
-                        </FormField>
-                        <FormField label="Telefone" htmlFor="new_client_phone">
-                            <Input
-                                id="new_client_phone"
-                                value={data.new_client_phone}
-                                onChange={(e) => setData('new_client_phone', e.target.value)}
-                            />
-                            <InputError message={errors.new_client_phone} />
-                        </FormField>
-                    </>
+                    <ClientField
+                        clients={clients}
+                        clientId={data.client_id}
+                        newClient={newClient}
+                        newClientName={data.new_client_name}
+                        newClientPhone={data.new_client_phone}
+                        errors={errors}
+                        onPickClient={pickClient}
+                        onNewClientName={(value) => setData('new_client_name', value)}
+                        onNewClientPhone={(value) => setData('new_client_phone', value)}
+                    />
                 )}
 
                 <FormField label="Serviço" htmlFor="service" className="sm:col-span-2">
