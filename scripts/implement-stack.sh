@@ -240,13 +240,18 @@ require_tools() {
 # Rows: issue <TAB> branch <TAB> status <TAB> pr-url. The last row for an
 # issue wins; "stacked" is the only status that counts as done.
 state_set() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >>"$STATE_FILE"; }
-stacked_issues() { awk -F'\t' '$3 == "stacked" { print $1 }' "$STATE_FILE"; }
+# A plain --dry-run creates no state, so a missing state file reads as "nothing stacked".
+stacked_issues() {
+    [ -f "$STATE_FILE" ] || return 0
+    awk -F'\t' '$3 == "stacked" { print $1 }' "$STATE_FILE"
+}
 # Prints the branch the next ticket is stacked on: the last stacked ticket's branch
 # while its pull request is open. Once that pull request has merged, its branch is
 # gone and its commits are in the base branch, so nothing is printed and the next
 # ticket is rooted at the base branch.
 tip_branch() {
     local branch url state
+    [ -f "$STATE_FILE" ] || return 0
     read -r branch url < <(awk -F'\t' '$3 == "stacked" { b = $2; u = $4 } END { print b, u }' "$STATE_FILE")
     [ -n "$branch" ] || return 0
     state=$(gh pr view "${url##*/}" --repo "$REPO" --json state --jq .state) \
@@ -1722,13 +1727,16 @@ main() {
     load_implement
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
     resolve_paths
-    mkdir -p "$STATE_DIR"
-    touch "$STATE_FILE"
 
+    # Nothing before the dry-run exit writes runner state. The fetch updates refs inside .git,
+    # which is not state, and a plain --dry-run still needs current refs to plan from.
     git fetch --quiet --prune origin
 
     if [ -n "$UIUX_DRY_RUN" ]; then
         case "$UIUX_DRY_RUN" in '' | *[!0-9]*) die "--uiux-dry-run needs one issue number" ;; esac
+        # The replay writes its round folder and bootstrap.log here but never changes the ticket's
+        # state: no row is added to state.tsv and the queue is untouched.
+        mkdir -p "$STATE_DIR"
         create_worktree
         uiux_dry_run "$UIUX_DRY_RUN"
         exit 0
@@ -1753,6 +1761,8 @@ main() {
         exit 0
     fi
 
+    mkdir -p "$STATE_DIR"
+    touch "$STATE_FILE"
     ensure_worktree
     stack_queue "$queue" "$parent"
 
