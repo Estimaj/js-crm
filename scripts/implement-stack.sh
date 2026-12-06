@@ -1738,6 +1738,9 @@ main() {
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
     resolve_paths
 
+    # Leftovers of the old layout stop a real run and the replay, and only warn on a plain --dry-run.
+    if [ "$DRY_RUN" -eq 1 ]; then runner_legacy_guard warn "$REPO"; else runner_legacy_guard refuse "$REPO" || exit 1; fi
+
     # A real run and the UI/UX replay share the build worktree and the Docker stack, so both take the
     # lock. A plain --dry-run only reads and takes none.
     if [ "$DRY_RUN" -eq 0 ]; then take_run_lock "$@"; fi

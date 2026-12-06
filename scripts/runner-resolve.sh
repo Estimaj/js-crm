@@ -43,6 +43,7 @@ target=${1#\#}
 [[ "$target" =~ ^[0-9]+(,[0-9]+)*$ ]] || usage
 
 runner_init
+runner_legacy_guard warn "$REPO"
 issues=$(runner_issues)
 run_active=0
 [ -z "$(runner_pids)" ] || run_active=1

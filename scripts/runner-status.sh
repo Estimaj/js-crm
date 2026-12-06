@@ -15,6 +15,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/runner-lib.sh"
 
 runner_init
+runner_legacy_guard warn "$REPO"
 pids=$(runner_pids)
 first_pid=$(head -n 1 <<<"$pids")
 
