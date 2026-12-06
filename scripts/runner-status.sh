@@ -15,6 +15,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/runner-lib.sh"
 
 runner_init
+runner_legacy_guard warn "$REPO"
 pids=$(runner_pids)
 first_pid=$(head -n 1 <<<"$pids")
 
@@ -42,6 +43,12 @@ else
     echo "Runner: not running"
 fi
 if [ -f "$STATE_DIR/run.log" ]; then echo "Log: $STATE_DIR/run.log"; else echo "Log: none yet"; fi
+# The run lock is what stops a second run. This only reports it: a stale lock is taken over by the next run.
+lock=$(runner_lock_state)
+case "$lock" in
+    held*) echo "Run lock: held by pid ${lock#held }" ;;
+    stale*) echo "Run lock: stale, left by pid ${lock#stale }. The next run takes it over." ;;
+esac
 
 # What the run is doing now: the newest log file under the issue it is on.
 if [ -n "$pids" ] && [ -n "$active" ]; then

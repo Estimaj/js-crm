@@ -143,9 +143,9 @@ Before a run starts, Claude checks that no run is already active, runs `--dry-ru
 From Claude, `/runner-start` does those steps for a spec (`spec N`), a ticket (`issue N`) or a list of tickets, and `/runner-status` reports progress, including what is running now and what has failed.
 
 - **Queue.** The open issues labelled `ready-for-agent` that have a `## Parent` heading, lowest number first. An issue waits until every open blocker is in the stack. A spec has no `## Parent` heading, so the script never picks one.
-- **State.** The script keeps its record of stacked issues in `../<repo>-implement-stack/`, outside the repo. Run it from the same checkout each time, so it resumes where it stopped.
+- **State.** The script keeps its record of stacked issues in `.runner/` at the root of the main checkout, which is gitignored, and builds in `.claude/worktrees/runner`. Both are found from the repository, so a run resumes where it stopped from any checkout or worktree. Only one real run goes at a time: it holds `.runner/run.lock`, and `/runner-status` reports the lock. See [ADR 0009](docs/adr/0009-runner-state-lives-in-the-repo.md).
 - **Run.** Once started, the run is unattended. For each ticket it implements, runs the review, waits for CI, and feeds failures back, up to `--max-rounds` attempts. It builds in a separate worktree, so your main checkout is not touched. A ticket that still fails stops the run. Fix it, then run the script again.
-- **Flags.** `--dry-run` prints the queue and changes nothing. `--issues 8,9,10` takes these issues in this order. `--base <branch>` sets the root of the stack (default `main`). `--max-rounds`, `--max-issues`, `--model`, `--effort` and `--repo` are also available. The script's header lists them all.
+- **Flags.** `--dry-run` prints the queue and creates nothing, not even the state folder. `--issues 8,9,10` takes these issues in this order. `--base <branch>` sets the root of the stack (default `main`). `--max-rounds`, `--max-issues`, `--model`, `--effort` and `--repo` are also available. The script's header lists them all.
 - **Requirements.** `git`, `gh` (logged in), `jq`, `perl`, the `claude` CLI, and the host prerequisites in [`docs/agents/environments.md`](docs/agents/environments.md).
 
 Review each pull request at merge, bottom-up, the same as any other pull request.

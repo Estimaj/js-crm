@@ -13,4 +13,11 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
+    server: {
+        watch: {
+            // The runner's build worktree and state live inside the repo. Vite adds these to its own
+            // defaults (.git, node_modules), so the watcher does not walk another full checkout.
+            ignored: ['**/.claude/worktrees/**', '**/.runner/**'],
+        },
+    },
 });

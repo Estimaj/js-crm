@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
 #
 # Helpers shared by scripts/runner-resolve.sh, scripts/runner-status.sh and
-# scripts/runner-start.sh. Sourced, never run on its own. The paths are the ones
-# scripts/implement-stack.sh uses for this checkout.
+# scripts/runner-start.sh. Sourced, never run on its own. The paths come from
+# scripts/runner-paths.sh, the file scripts/implement-stack.sh uses too.
+
+# shellcheck source=runner-paths.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/runner-paths.sh"
 
 die() {
     echo "error: $*" >&2
     exit 1
 }
 
-# Sets ROOT, REPO, STATE_DIR and STATE_FILE for the checkout the script runs in.
+# Sets ROOT (the checkout the script runs in), REPO, MAIN_ROOT, STATE_DIR and STATE_FILE.
 runner_init() {
     ROOT=$(git rev-parse --show-toplevel)
     REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-    STATE_DIR="$(cd "$ROOT/.." && pwd)/$(basename "$ROOT")-implement-stack"
-    STATE_FILE="$STATE_DIR/state.tsv"
+    runner_paths || exit 1
 }
 
-# Prints the pids of running scripts/implement-stack.sh processes, lowest first.
+# Prints the pids of running scripts/implement-stack.sh processes, lowest first. This is a quick
+# check that works across checkouts and can race a run that is just starting; the run lock in
+# scripts/runner-paths.sh is the authority on whether a run holds the repository.
 # The pattern anchors at the start of the command line, so the shell that launched
 # a run, or a shell that merely mentions the script, does not match.
 runner_pids() {

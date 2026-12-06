@@ -37,20 +37,27 @@
 # Every implement attempt and every code review runs as its own named Claude
 # Code session. Their IDs are listed in <state dir>/issue-<n>/sessions.tsv.
 #
-# The work happens in a separate git worktree (default: ../<repo>-stack), so
-# your main checkout is never touched. State and per-attempt logs live in
-# ../<repo>-implement-stack/, outside .git (the review cannot write into .git).
-# A failed issue stops the run. Fix it, then run the
-# script again: it resumes where it stopped.
+# The work happens in a separate git worktree (default:
+# <main checkout>/.claude/worktrees/runner), so your main checkout is never touched. State and
+# per-attempt logs live in <main checkout>/.runner/, outside .git (the review cannot write into
+# .git). Both are found from the repository, not from the checkout the script runs in, so every
+# checkout and worktree of the repository shares one record (docs/adr/0009-runner-state-lives-in-the-repo.md).
+# A failed issue stops the run. Fix it, then run the script again: it resumes where it stopped.
+#
+# One real run goes at a time. A run, and --uiux-dry-run, hold <state dir>/run.lock while they
+# work and refuse to start when another run holds it; a lock left by a killed run is taken over.
+# A plain --dry-run and --help take no lock and create nothing. A real run, --uiux-dry-run and
+# scripts/runner-start.sh also refuse to start while the earlier layout's sibling state folders
+# (with rows) or build worktree still exist; --dry-run only warns.
 #
 # Usage: scripts/implement-stack.sh [options]
-#   --dry-run           print the queue and the branch chain, change nothing
+#   --dry-run           print the queue and the branch chain, change nothing and create no state
 #   --base <branch>     root of the stack (default: main)
 #   --issues 8,9,10     use these issues in this order instead of the queue
 #   --max-rounds <n>    CI and review attempts per issue (default: 4)
 #   --ci-timeout <sec>  fail a ticket whose CI is still pending after this long (default: 600)
 #   --max-issues <n>    stop after n issues in this run (default: all)
-#   --worktree <path>   worktree to build in (default: ../<repo>-stack)
+#   --worktree <path>   worktree to build in (default: <main checkout>/.claude/worktrees/runner)
 #   --repo <owner/name> GitHub repository (default: this checkout's origin)
 #   --model <name>      model for the implement sessions (default: "implement" in scripts/reviewers.json)
 #   --effort <level>    effort for the implement sessions: low, medium, high, xhigh or max
@@ -58,7 +65,8 @@
 #   --uiux-dry-run <n>  replay the UI/UX round of ticket #n on its existing branch and
 #                       post nothing: the reviewer's comment and images are written to
 #                       issue-<n>/round-dry-<time>/dry-run/ in the state folder (see
-#                       docs/agents/environments.md). The ticket's state is not changed.
+#                       docs/agents/environments.md). The ticket's state is not changed. It
+#                       takes the run lock, because it shares the worktree and the Docker stack.
 #
 # Requires git, gh (logged in), jq, perl and the claude CLI, plus the host
 # prerequisites in docs/agents/environments.md. Headless Claude may run only the
@@ -68,6 +76,9 @@
 # pushing and the pull request changes itself.
 
 set -euo pipefail
+
+# shellcheck source=runner-paths.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/runner-paths.sh"
 
 BASE_BRANCH=main
 REPO=""
@@ -237,13 +248,18 @@ require_tools() {
 # Rows: issue <TAB> branch <TAB> status <TAB> pr-url. The last row for an
 # issue wins; "stacked" is the only status that counts as done.
 state_set() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >>"$STATE_FILE"; }
-stacked_issues() { awk -F'\t' '$3 == "stacked" { print $1 }' "$STATE_FILE"; }
+# A plain --dry-run creates no state, so a missing state file reads as "nothing stacked".
+stacked_issues() {
+    [ -f "$STATE_FILE" ] || return 0
+    awk -F'\t' '$3 == "stacked" { print $1 }' "$STATE_FILE"
+}
 # Prints the branch the next ticket is stacked on: the last stacked ticket's branch
 # while its pull request is open. Once that pull request has merged, its branch is
 # gone and its commits are in the base branch, so nothing is printed and the next
 # ticket is rooted at the base branch.
 tip_branch() {
     local branch url state
+    [ -f "$STATE_FILE" ] || return 0
     read -r branch url < <(awk -F'\t' '$3 == "stacked" { b = $2; u = $4 } END { print b, u }' "$STATE_FILE")
     [ -n "$branch" ] || return 0
     state=$(gh pr view "${url##*/}" --repo "$REPO" --json state --jq .state) \
@@ -1701,6 +1717,23 @@ stack_queue() {
     done 3<<<"$queue"
 }
 
+# Sets MAIN_ROOT, STATE_DIR and STATE_FILE from the repository, and WORKTREE to its default
+# unless --worktree gave one. scripts/runner-lib.sh resolves the same paths from the same file.
+resolve_paths() {
+    runner_paths || exit 1
+    WORKTREE=${WORKTREE:-$DEFAULT_WORKTREE}
+}
+
+# Takes the run lock, or stops with the pid of the run that holds it. The lock is released by an
+# EXIT trap, which runs on a normal exit, after die, and on INT, TERM and HUP. Only SIGKILL skips it,
+# and then the next run finds a stale lock and takes it over. The trap is not inherited by the
+# background subshells and the watchdog, so they cannot release it early, and a later `trap - INT TERM`
+# (see uiux_review) leaves it alone. An exec keeps the pid, so scripts/runner-start.sh may exec into this.
+take_run_lock() { # the script's arguments
+    runner_lock_acquire "$0 $*" || die "another run holds the lock (pid ${LOCK_HOLDER:-unknown}, $(runner_lock_dir)). Check it with scripts/runner-status.sh; once that run ends, run this again."
+    trap runner_lock_release EXIT
+}
+
 main() {
     parse_args "$@"
     require_tools
@@ -1711,16 +1744,23 @@ main() {
     load_reviewers "$root"
     load_implement
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
-    STATE_DIR="$(cd "$root/.." && pwd)/$(basename "$root")-implement-stack"
-    STATE_FILE="$STATE_DIR/state.tsv"
-    mkdir -p "$STATE_DIR"
-    touch "$STATE_FILE"
-    WORKTREE=${WORKTREE:-"$(cd "$root/.." && pwd)/$(basename "$root")-stack"}
+    resolve_paths
 
+    # Leftovers of the old layout stop a real run and the replay, and only warn on a plain --dry-run.
+    if [ "$DRY_RUN" -eq 1 ]; then runner_legacy_guard warn "$REPO"; else runner_legacy_guard refuse "$REPO" || exit 1; fi
+
+    # A real run and the UI/UX replay share the build worktree and the Docker stack, so both take the
+    # lock. A plain --dry-run only reads and takes none.
+    if [ "$DRY_RUN" -eq 0 ]; then take_run_lock "$@"; fi
+
+    # Nothing before the dry-run exit writes runner state. The fetch updates refs inside .git,
+    # which is not state, and a plain --dry-run still needs current refs to plan from.
     git fetch --quiet --prune origin
 
     if [ -n "$UIUX_DRY_RUN" ]; then
         case "$UIUX_DRY_RUN" in '' | *[!0-9]*) die "--uiux-dry-run needs one issue number" ;; esac
+        # The replay writes its round folder and bootstrap.log in the state folder (the lock made it)
+        # but never changes the ticket's state: no row is added to state.tsv and the queue is untouched.
         create_worktree
         uiux_dry_run "$UIUX_DRY_RUN"
         exit 0
@@ -1745,6 +1785,8 @@ main() {
         exit 0
     fi
 
+    mkdir -p "$STATE_DIR"
+    touch "$STATE_FILE"
     ensure_worktree
     stack_queue "$queue" "$parent"
 
