@@ -18,10 +18,10 @@ use Illuminate\Database\Seeder;
  * Sixty Appointments spread over the business days of the current month, and
  * three Time Blocks, all for the testing login (the only Staff member).
  *
- * Appointments before the cutoff are Completed, moving through Confirmed in
- * StatusDeskService so the Services' Products are used up through the stock
- * ledger (ADR 0003). A few of them are Cancelled or No-show instead. From the
- * cutoff on they stay scheduled: about a third Pending, the rest Confirmed.
+ * Appointments before the cutoff are Completed through StatusDeskService so
+ * the Services' Products are used up through the stock ledger (ADR 0003). A few
+ * of them are Cancelled or No-show instead. From the cutoff on they stay
+ * scheduled: about a third Pending, the rest Confirmed.
  *
  * Each day is filled in order from the opening time, skipping over its Time
  * Block, so nothing overlaps. Needs the Clients, Services and Purchases seeders
@@ -76,8 +76,9 @@ class AppointmentsDemoSeeder extends Seeder
 
                 if ($calendar->isBeforeCutoff($day)) {
                     $this->settle($statusDesk, $appointment, $past++, $by);
-                } elseif ($ordinal % 3 !== 0) {
-                    $statusDesk->change($appointment, AppointmentStatus::Confirmed->value, $by);
+                } elseif ($ordinal % 3 === 0) {
+                    // The scheduled third is set to Pending; the rest stay Confirmed as booked.
+                    $statusDesk->change($appointment, AppointmentStatus::Pending->value, $by);
                 }
 
                 $cursor = $cursor->addMinutes($service->duration_minutes + self::GAP_MINUTES);
@@ -86,7 +87,7 @@ class AppointmentsDemoSeeder extends Seeder
         }
     }
 
-    /** Most past Appointments become Visits through Confirmed; a few are Cancelled or No-show. */
+    /** Most past Appointments become Visits; a few are Cancelled or No-show. */
     private function settle(StatusDeskService $desk, Appointment $appointment, int $past, User $by): void
     {
         $final = match (true) {
@@ -94,10 +95,6 @@ class AppointmentsDemoSeeder extends Seeder
             $past % 14 === 9 => AppointmentStatus::NoShow,
             default => AppointmentStatus::Completed,
         };
-
-        if ($final === AppointmentStatus::Completed) {
-            $desk->change($appointment, AppointmentStatus::Confirmed->value, $by);
-        }
 
         $desk->change($appointment, $final->value, $by);
     }
