@@ -188,6 +188,19 @@ kill_tree() { # pid
     kill "$1" 2>/dev/null || true
 }
 
+# The watchdog of a session. It runs in the background beside the session and, once the limit (in
+# seconds) has passed, creates the marker file and stops the session. When the session ends first,
+# its caller waits for it and then kills the watchdog: the watchdog's `sleep` first, the watchdog
+# itself a moment later. The watchdog can wake up in between and run on (under `set -e` too, which
+# is off inside run_claude because implement calls it on the left of `||`). It must not then mark a
+# session that already ended as timed out, so it acts only if the session is still running.
+watch_session() { # pid limit-seconds marker-file
+    sleep "$2"
+    kill -0 "$1" 2>/dev/null || return 0
+    : >"$3"
+    kill_tree "$1"
+}
+
 # Prints a reviewer's allowed tools, one per line.
 # A reviewer that changed directory can still post, so the post script is also allowed
 # by its absolute path in the worktree. That entry names the post script only.
@@ -427,7 +440,7 @@ run_claude() { # session-id session-name prompt-file log-file [limit-seconds]
     pid=$!
     if [ -n "${5:-}" ]; then
         # The watchdog's own stderr is dropped: stopping the session makes bash report its jobs as terminated.
-        (sleep "$5"; : >"$stopped"; kill_tree "$pid") 2>/dev/null &
+        (watch_session "$pid" "$5" "$stopped") 2>/dev/null &
         watchdog=$!
     fi
     wait "$pid" 2>/dev/null || status=$?
@@ -1084,7 +1097,7 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
         rm -f "$stopped"
         if [ -n "$limit" ]; then
             # The host has no `timeout` command, so a watchdog stops a session that runs too long.
-            (sleep "$limit"; : >"$stopped"; kill_tree "$pid") &
+            (watch_session "$pid" "$limit" "$stopped") &
             watchdog=$!
         fi
         wait "$pid" || true
