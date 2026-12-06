@@ -15,7 +15,7 @@ Run `php scripts/generate-quality.php` to rewrite this section. It runs the chec
 <!-- quality:layers:start -->
 | Layer    | Grade | Checks |
 | -------- | ----- | ------ |
-| Backend  | A     | static analysis pass, code style pass, line coverage 97.2% |
+| Backend  | A     | static analysis pass, code style pass, line coverage 97.4% |
 | Frontend | A     | lint pass, type check pass |
 <!-- quality:layers:end -->
 

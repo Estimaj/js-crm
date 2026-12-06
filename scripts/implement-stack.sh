@@ -69,6 +69,9 @@
 
 set -euo pipefail
 
+# shellcheck source=runner-paths.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/runner-paths.sh"
+
 BASE_BRANCH=main
 REPO=""
 WORKTREE=""
@@ -1701,6 +1704,13 @@ stack_queue() {
     done 3<<<"$queue"
 }
 
+# Sets MAIN_ROOT, STATE_DIR and STATE_FILE from the repository, and WORKTREE to its default
+# unless --worktree gave one. scripts/runner-lib.sh resolves the same paths from the same file.
+resolve_paths() {
+    runner_paths || exit 1
+    WORKTREE=${WORKTREE:-$DEFAULT_WORKTREE}
+}
+
 main() {
     parse_args "$@"
     require_tools
@@ -1711,11 +1721,9 @@ main() {
     load_reviewers "$root"
     load_implement
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
-    STATE_DIR="$(cd "$root/.." && pwd)/$(basename "$root")-implement-stack"
-    STATE_FILE="$STATE_DIR/state.tsv"
+    resolve_paths
     mkdir -p "$STATE_DIR"
     touch "$STATE_FILE"
-    WORKTREE=${WORKTREE:-"$(cd "$root/.." && pwd)/$(basename "$root")-stack"}
 
     git fetch --quiet --prune origin
 
