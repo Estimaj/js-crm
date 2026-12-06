@@ -9,4 +9,4 @@ disable-model-invocation: true
 
 Run `scripts/runner-status.sh $ARGUMENTS` and show its output. Then add one or two sentences: what is happening now, and what the user should do next.
 
-Do not start, stop or change anything. If the run is still going, say so and suggest checking again later. Do not poll.
+Do not start, stop or change anything. The report includes the run lock when one is held or stale. A stale lock is taken over by the next run, so do not remove it. If the run is still going, say so and suggest checking again later. Do not poll.

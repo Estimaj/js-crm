@@ -10,7 +10,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 ## Environments
 
-Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, or migrations. Worktrees and cloud sandboxes start without `.env`, `vendor/` or `node_modules/`: run `scripts/bootstrap.sh` first.
+Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, or migrations. Worktrees and cloud sandboxes start without `.env`, `vendor/` or `node_modules/`: run `scripts/bootstrap.sh` first. The stacked runner keeps its state in `.runner/` and builds in `.claude/worktrees/runner`, both inside the main checkout and gitignored (ADR 0009).
 
 ## Docs index
 
@@ -29,6 +29,7 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
     - [`docs/adr/0006-structure-enforced-by-phpstan.md`](docs/adr/0006-structure-enforced-by-phpstan.md): folder layout enforced by PHPStan rules.
     - [`docs/adr/0007-code-is-english-ui-is-portuguese.md`](docs/adr/0007-code-is-english-ui-is-portuguese.md): code and names in English, screens in Portuguese.
     - [`docs/adr/0008-linked-expense-mirrors-obligation.md`](docs/adr/0008-linked-expense-mirrors-obligation.md): a linked Expense mirrors its Obligation.
+    - [`docs/adr/0009-runner-state-lives-in-the-repo.md`](docs/adr/0009-runner-state-lives-in-the-repo.md): the runner's state and build worktree live inside the repo.
 - Agent docs:
     - [`docs/agents/domain.md`](docs/agents/domain.md): how skills read the domain docs.
     - [`docs/agents/environments.md`](docs/agents/environments.md): running Sail, worktrees and cloud sandboxes.

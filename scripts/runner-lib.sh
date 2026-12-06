@@ -19,7 +19,9 @@ runner_init() {
     runner_paths || exit 1
 }
 
-# Prints the pids of running scripts/implement-stack.sh processes, lowest first.
+# Prints the pids of running scripts/implement-stack.sh processes, lowest first. This is a quick
+# check that works across checkouts and can race a run that is just starting; the run lock in
+# scripts/runner-paths.sh is the authority on whether a run holds the repository.
 # The pattern anchors at the start of the command line, so the shell that launched
 # a run, or a shell that merely mentions the script, does not match.
 runner_pids() {

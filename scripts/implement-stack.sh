@@ -37,20 +37,27 @@
 # Every implement attempt and every code review runs as its own named Claude
 # Code session. Their IDs are listed in <state dir>/issue-<n>/sessions.tsv.
 #
-# The work happens in a separate git worktree (default: ../<repo>-stack), so
-# your main checkout is never touched. State and per-attempt logs live in
-# ../<repo>-implement-stack/, outside .git (the review cannot write into .git).
-# A failed issue stops the run. Fix it, then run the
-# script again: it resumes where it stopped.
+# The work happens in a separate git worktree (default:
+# <main checkout>/.claude/worktrees/runner), so your main checkout is never touched. State and
+# per-attempt logs live in <main checkout>/.runner/, outside .git (the review cannot write into
+# .git). Both are found from the repository, not from the checkout the script runs in, so every
+# checkout and worktree of the repository shares one record (docs/adr/0009-runner-state-lives-in-the-repo.md).
+# A failed issue stops the run. Fix it, then run the script again: it resumes where it stopped.
+#
+# One real run goes at a time. A run, and --uiux-dry-run, hold <state dir>/run.lock while they
+# work and refuse to start when another run holds it; a lock left by a killed run is taken over.
+# A plain --dry-run and --help take no lock and create nothing. A real run, --uiux-dry-run and
+# scripts/runner-start.sh also refuse to start while the earlier layout's sibling state folders
+# (with rows) or build worktree still exist; --dry-run only warns.
 #
 # Usage: scripts/implement-stack.sh [options]
-#   --dry-run           print the queue and the branch chain, change nothing
+#   --dry-run           print the queue and the branch chain, change nothing and create no state
 #   --base <branch>     root of the stack (default: main)
 #   --issues 8,9,10     use these issues in this order instead of the queue
 #   --max-rounds <n>    CI and review attempts per issue (default: 4)
 #   --ci-timeout <sec>  fail a ticket whose CI is still pending after this long (default: 600)
 #   --max-issues <n>    stop after n issues in this run (default: all)
-#   --worktree <path>   worktree to build in (default: ../<repo>-stack)
+#   --worktree <path>   worktree to build in (default: <main checkout>/.claude/worktrees/runner)
 #   --repo <owner/name> GitHub repository (default: this checkout's origin)
 #   --model <name>      model for the implement sessions (default: "implement" in scripts/reviewers.json)
 #   --effort <level>    effort for the implement sessions: low, medium, high, xhigh or max
@@ -58,7 +65,8 @@
 #   --uiux-dry-run <n>  replay the UI/UX round of ticket #n on its existing branch and
 #                       post nothing: the reviewer's comment and images are written to
 #                       issue-<n>/round-dry-<time>/dry-run/ in the state folder (see
-#                       docs/agents/environments.md). The ticket's state is not changed.
+#                       docs/agents/environments.md). The ticket's state is not changed. It
+#                       takes the run lock, because it shares the worktree and the Docker stack.
 #
 # Requires git, gh (logged in), jq, perl and the claude CLI, plus the host
 # prerequisites in docs/agents/environments.md. Headless Claude may run only the
