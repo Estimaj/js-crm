@@ -21,6 +21,9 @@ source "$here/runner-lib.sh"
 runner_init
 runner_legacy_guard refuse "$REPO" || exit 1
 [ -z "$(runner_pids)" ] || die "a run is already going. Check it with /runner-status."
+# The pgrep check above is advisory and can race a run that is just starting. The lock is the authority.
+lock=$(runner_lock_state)
+[ "${lock%% *}" != held ] || die "a run holds the lock (pid ${lock#held }). Check it with /runner-status."
 
 mkdir -p "$STATE_DIR"
 printf '\n=== runner started %s: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$STATE_DIR/run.log"

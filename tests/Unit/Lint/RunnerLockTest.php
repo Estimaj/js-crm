@@ -284,6 +284,18 @@ SH);
         $this->assertDirectoryDoesNotExist($this->main.'/.claude/worktrees/runner', 'the refusal came before the worktree was made');
     }
 
+    public function test_runner_start_refuses_while_the_lock_is_held_before_it_logs_anything(): void
+    {
+        $holder = $this->holder();
+
+        $p = $this->bash("bash {$this->repoRoot}/scripts/runner-start.sh --issues 5", $this->main);
+
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString("pid $holder", $p->getErrorOutput());
+        $this->assertFileDoesNotExist($this->state.'/run.log');
+        $this->assertSame("held $holder", $this->lockState());
+    }
+
     public function test_a_plain_dry_run_and_help_take_no_lock_and_do_not_mind_one(): void
     {
         $holder = $this->holder();
