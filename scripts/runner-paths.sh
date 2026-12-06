@@ -66,8 +66,12 @@ runner_paths() {
 runner_lock_dir() { printf '%s/run.lock' "$STATE_DIR"; }
 
 # The start time of a process as ps prints it, with the spaces squeezed. Nothing for a pid that is gone.
+# ps writes the time in the caller's locale and time zone, and the lock is written by one run and
+# read by another, perhaps from a Desktop task, cron or ssh with a different LC_ALL or TZ. So both
+# are fixed here, and this is the only place that asks ps for the time: the value stored in the lock
+# and the value it is compared with must come from the same call.
 runner_proc_start() { # pid
-    ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//; s/  */ /g' || true
+    LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//; s/  */ /g' || true
 }
 
 # kill -0 fails with EPERM for another user's process too, so ask ps before calling a pid gone.

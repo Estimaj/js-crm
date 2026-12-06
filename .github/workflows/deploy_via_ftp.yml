@@ -63,6 +63,7 @@ jobs:
             .gitattributes
             .gitignore
             .claude/**
+            .runner/**
             .github/**
             .husky/**
             docs/**

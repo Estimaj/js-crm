@@ -163,6 +163,55 @@ bash scripts/stack-down.sh sweep             # remove stacks whose worktree fold
 
 `sweep` lists the `js-crm-*` Compose projects on the host and removes each one whose recorded working directory no longer exists. Stacks whose worktree still exists are kept.
 
+## If the old-layout guard stops a run
+
+Before [ADR 0009](../adr/0009-runner-state-lives-in-the-repo.md) the runner kept its state in a folder next to the main checkout and built in a worktree next to it. A real run, `--uiux-dry-run` and `runner-start` refuse to start while leftovers of that layout remain, because the runner would otherwise ignore them without a word. The guard stops on:
+
+- a sibling folder of this repository whose name ends in `-implement-stack` and whose `state.tsv` has rows (another repository's folder is left alone), and
+- a build worktree whose name ends in `-stack` and that sits outside `.claude/worktrees/`.
+
+The message names each one and ends with the stop line:
+
+```text
+error: old runner state in <folder> (<n> rows), which the runner no longer reads. Its state is now in <main checkout>/.runner.
+error: old runner build worktree at <path>. The runner now builds in <main checkout>/.claude/worktrees/runner.
+The runner stops here until the old state is moved by hand. See docs/adr/0009-runner-state-lives-in-the-repo.md.
+```
+
+An old state folder with no rows only prints `warning: empty old runner state folder <folder>. It can be removed.` and does not stop the run. `runner-status`, `runner-resolve` and a plain `--dry-run` print the same lines as warnings and go on, so they list the leftovers without stopping.
+
+**The runner never migrates or deletes anything itself.** It does not copy, merge, move or remove an old folder or worktree. Do the steps below by hand, in this order:
+
+1. **Stop and tell the user.** Do not start the steps on your own. The old rows are the record of what was stacked, and moving them is the user's decision. Say which folders and worktrees the message names and how many rows each has.
+2. **Copy the old state into `.runner/`, never delete first.** From the main checkout, list the old `state.tsv` files, oldest first, and write down each one's line count and hash:
+
+    ```bash
+    ls -ltr <old folder>/state.tsv <other old folder>/state.tsv
+    wc -l <old folder>/state.tsv <other old folder>/state.tsv
+    shasum -a 256 <old folder>/state.tsv <other old folder>/state.tsv
+    ```
+
+    Join them with `cat`, oldest first, into `.runner/state.tsv.merged`. Do not sort, dedupe or edit: the runner takes the last row of an issue as its current status, so the order is the meaning. If `.runner/state.tsv` already has rows, it is one more file in that order: copy it aside with `cp -p` first. Copy the `issue-<n>/` folders too, keeping their times and never overwriting what is already in `.runner/` (`cp -Rpn <old folder>/issue-* .runner/`), and the logs: the `run.log` files joined the same way, and the newest `bootstrap.log`. Leave rows out only when the user says so (the first merge, in #345, left out a dry-run folder whose `failed` rows for closed issues would have printed a false "fix by hand").
+
+3. **Check the copy before anything else.** If a check fails, stop and tell the user. Nothing has been deleted, so nothing is lost.
+    - The line count of `.runner/state.tsv.merged` is the sum of the old files' counts. A file without a final newline would glue two rows together, and the count would come up short.
+    - `cat <the files you joined, same order> | shasum -a 256` prints the same hash as `shasum -a 256 .runner/state.tsv.merged`, so the join is byte for byte.
+    - Each old file still has the line count and hash from step 2, so nothing changed the sources.
+    - Each copied `issue-<n>/` folder is in `.runner/`: `diff -rq` of the two is empty, unless both layouts had a folder of that number. Merge those files by hand, for example the two `sessions.tsv` files, old one first.
+
+    When every check passes, put the merge in place with `mv .runner/state.tsv.merged .runner/state.tsv`.
+
+4. **Remove the old build worktrees.** `git worktree list` shows them. Run `git worktree remove <path>` on each, without `--force`: git refuses a worktree with uncommitted or untracked changes, and that one holds work. Stop and tell the user. They can keep it by moving it under `.claude/worktrees/` with `git worktree move <path> <main checkout>/.claude/worktrees/<name>`, where the guard no longer looks. `runner` is a reserved name there. A worktree's Docker stack is not touched by any of this: see "Stop a worktree's stack".
+5. **Move the old state folders to the Trash.** Do not use `rm`. On macOS, make a folder in the Trash and move them into it, so the old record stays recoverable until the user empties it:
+
+    ```bash
+    trash=~/.Trash/runner-old-layout-$(date +%Y%m%d-%H%M%S)
+    mkdir "$trash"
+    mv <old folder> <other old folder> "$trash"/
+    ```
+
+6. **Run again.** `scripts/runner-status.sh` runs the same scan as a warning, so it prints no legacy line once the old folders and worktrees are gone, and it lists the copied issues. Then start the run as usual.
+
 ## Git worktrees
 
 A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, `public/build/` and `database/database.sqlite` are gitignored and are not copied, so run the bootstrap in each worktree.
@@ -174,7 +223,7 @@ A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, 
 ### Checkout map
 
 - **Your main checkout** (`js-crm`): your working copy. Keep it on a branch that is up to date with `origin/main`.
-- **Feature worktrees** (`../js-crm-<topic>`): one per branch, created with `git worktree add`. Remove each one with `git worktree remove` when its PR merges.
+- **Feature worktrees** (`.claude/worktrees/<topic>`): one per branch, created with `git worktree add .claude/worktrees/<topic>`. They sit inside the main checkout and are gitignored, where Claude Desktop puts its session worktrees too (its "Inside the project" worktree setting), so nothing but `js-crm` sits beside the main checkout. Remove each one with `git worktree remove` when its PR merges. Its stack is the Compose project `js-crm-<topic>`, and `runner` is reserved for the build worktree below.
 - **`.claude/worktrees/runner`:** the build worktree of a stacked run. It sits inside the main checkout, is gitignored, and the script creates it from `origin/main`. `--worktree <path>` builds somewhere else instead. `runner` is a reserved name: see the Compose project name under "Start a worktree's own stack".
 - **`.runner/`:** the state and logs of a stacked run: `state.tsv`, `run.log`, `bootstrap.log`, `run.lock` and one `issue-<n>/` folder per ticket. It sits at the root of the main checkout and is gitignored. The review can't write into `.git`, so the state lives here instead. The runner finds it from the repository, not from the checkout it was started in, so any checkout or worktree of the repo resumes the same record. It is a working record and not a backup: `git clean -fdx` or deleting the checkout destroys it.
 
