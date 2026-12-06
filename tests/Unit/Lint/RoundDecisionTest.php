@@ -59,6 +59,8 @@ SH);
 #!/bin/bash
 prompt="$2"
 echo "claude $(pwd) :: $prompt" >> "$FAKE_DIR/claude-calls"
+# FAKE_HANG makes the session run until the runner stops it, as a stalled API does.
+[ -z "${FAKE_HANG:-}" ] || exec sleep 60
 case "$prompt" in
   /mattpocock-skills:implement*)
     # A real implement attempt commits its work. The script stops when there is no commit to open a PR for.
@@ -447,6 +449,42 @@ SH);
         $this->assertStringContainsString('Re-check only two things', $prompt);
         $this->assertStringContainsString('resources/views/', $prompt);
         $this->assertStringNotContainsString('reused from round', (string) file_get_contents($state.'/round-3/index.md'));
+    }
+
+    /**
+     * Runs run_claude with the fake claude and prints its exit code. It is called on the left of `||`,
+     * as implement calls it: `set -e` is off inside it then, in the watchdog too.
+     */
+    private function runClaude(string $setup, int $limit): Process
+    {
+        return $this->snippet(
+            $setup.' WORKTREE='.$this->dir.'/repo; MODEL=m; EFFORT=; printf x > "$STATE_DIR/prompt"; status=0; '
+            .'run_claude 00000000-0000-4000-8000-000000000001 name "$STATE_DIR/prompt" "$STATE_DIR/session.log" '.$limit.' || status=$?; '
+            .'echo "$status"'
+        );
+    }
+
+    public function test_a_session_that_ends_before_its_limit_is_never_reported_as_timed_out(): void
+    {
+        // When the session ends, run_claude kills the watchdog's sleep and then the watchdog. A busy machine can run
+        // the watchdog in between: this kill_tree makes it wait there, so the watchdog always does.
+        $slowKill = 'kill_tree() { local child; for child in $(pgrep -P "$1" 2>/dev/null || true); do kill_tree "$child"; done; sleep 0.5; kill "$1" 2>/dev/null || true; };';
+
+        $p = $this->runClaude($slowKill, 2700);
+
+        $this->assertSame("0\n", $p->getOutput(), $p->getErrorOutput());
+        $this->assertStringNotContainsString('wall-clock limit', (string) file_get_contents($this->dir.'/state/session.log'));
+    }
+
+    public function test_a_session_that_runs_past_its_limit_is_stopped_and_reported_as_timed_out(): void
+    {
+        $start = time();
+
+        $p = $this->runClaude('export FAKE_HANG=1;', 1);
+
+        $this->assertSame("124\n", $p->getOutput(), $p->getErrorOutput());
+        $this->assertLessThan(30, time() - $start, 'the hanging session was not stopped');
+        $this->assertStringContainsString('wall-clock limit', (string) file_get_contents($this->dir.'/state/session.log'));
     }
 
     private function promptOf(string $file): string
