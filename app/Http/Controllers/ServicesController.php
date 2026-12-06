@@ -13,22 +13,38 @@ use App\Services\Services\ServiceDeskService;
 use App\Services\Services\ServiceFiguresService;
 use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ServicesController extends Controller
 {
-    public function index(ServiceFiguresService $figures): Response
+    /**
+     * The `category` filter narrows the list to one Service category. The
+     * filter offers the active categories, plus archived ones that still hold
+     * a listed Service, so every listed Service can be filtered to.
+     */
+    public function index(Request $request, ServiceFiguresService $figures): Response
     {
         $hourlyRate = Setting::current()->hourly_rate;
+        $category = $request->integer('category') ?: null;
 
         $services = Service::query()
             ->with('serviceProducts.product')
+            ->when($category, fn ($query, int $id) => $query->where('service_category_id', $id))
             ->orderBy('name')
             ->get()
             ->map(fn (Service $service): array => $figures->row($service, $hourlyRate));
 
-        return Inertia::render('services/index', ['services' => $services]);
+        return Inertia::render('services/index', [
+            'services' => $services,
+            'categories' => ServiceCategory::query()
+                ->withTrashed()
+                ->where(fn ($query) => $query->whereNull('deleted_at')->orWhereHas('services'))
+                ->orderBy('name')
+                ->get(['id', 'name']),
+            'category' => $category,
+        ]);
     }
 
     public function create(): Response

@@ -113,6 +113,49 @@ class ServicesTest extends TestCase
                 ->where('services.0.price', "40,00\u{00A0}€"));
     }
 
+    public function test_the_list_filters_by_category_and_lists_all_without_one(): void
+    {
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
+        Service::factory()->create(['name' => 'Corte', 'service_category_id' => $hair->id]);
+        Service::factory()->create(['name' => 'Manicure', 'service_category_id' => $nails->id]);
+
+        $this->actingAs($this->user)
+            ->get('/services?category='.$hair->id)
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('services/index')
+                ->has('services', 1)
+                ->where('services.0.name', 'Corte')
+                ->where('category', $hair->id)
+                ->has('categories', 2));
+
+        $this->actingAs($this->user)
+            ->get('/services')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 2)
+                ->where('category', null));
+    }
+
+    public function test_the_category_filter_offers_archived_categories_that_still_hold_a_service(): void
+    {
+        $archived = ServiceCategory::factory()->create(['name' => 'Antiga']);
+        $service = Service::factory()->create(['name' => 'Escova', 'service_category_id' => $archived->id]);
+        $archived->delete();
+        ServiceCategory::factory()->create(['name' => 'Vazia'])->delete();
+
+        $this->actingAs($this->user)
+            ->get('/services')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('categories', 1)
+                ->where('categories.0.name', 'Antiga'));
+
+        $this->actingAs($this->user)
+            ->get('/services?category='.$archived->id)
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 1)
+                ->where('services.0.id', $service->id));
+    }
+
     public function test_a_service_costing_more_than_its_price_has_a_negative_margin(): void
     {
         Setting::current()->update(['hourly_rate' => 30_000]);
