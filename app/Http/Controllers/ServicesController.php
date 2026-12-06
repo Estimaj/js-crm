@@ -12,23 +12,34 @@ use App\Models\Setting;
 use App\Services\Services\ServiceDeskService;
 use App\Services\Services\ServiceFiguresService;
 use App\Support\Format;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ServicesController extends Controller
 {
-    public function index(ServiceFiguresService $figures): Response
+    /**
+     * The `category` filter narrows the list to one active Service category.
+     */
+    public function index(Request $request, ServiceFiguresService $figures): Response
     {
         $hourlyRate = Setting::current()->hourly_rate;
+        $category = $request->integer('category') ?: null;
 
         $services = Service::query()
             ->with('serviceProducts.product')
+            ->when($category, fn ($query, int $id) => $query->where('service_category_id', $id))
             ->orderBy('name')
             ->get()
             ->map(fn (Service $service): array => $figures->row($service, $hourlyRate));
 
-        return Inertia::render('services/index', ['services' => $services]);
+        return Inertia::render('services/index', [
+            'services' => $services,
+            'categories' => $this->activeCategories(),
+            'category' => $category,
+        ]);
     }
 
     public function create(): Response
@@ -85,6 +96,19 @@ class ServicesController extends Controller
     }
 
     /**
+     * The active Service categories by name, for the Service form's select and
+     * the list filter.
+     *
+     * @return Collection<int, ServiceCategory>
+     */
+    private function activeCategories(): Collection
+    {
+        return ServiceCategory::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /**
      * What the editor needs to work out cost and margin live: the Hourly rate
      * and each Product's cost per unit, both in thousandths of a euro. A
      * Service keeps its own archived Products selectable.
@@ -97,9 +121,7 @@ class ServicesController extends Controller
 
         return [
             'hourly_rate' => Setting::current()->hourly_rate,
-            'categories' => ServiceCategory::query()
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'categories' => $this->activeCategories(),
             'products' => Product::query()
                 ->selectable($productIds)
                 ->orderBy('name')

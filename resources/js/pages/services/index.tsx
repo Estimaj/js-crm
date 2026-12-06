@@ -20,10 +20,23 @@ interface ServiceRow {
     uses_colour_formula: boolean;
 }
 
+interface CategoryOption {
+    id: number;
+    name: string;
+}
+
 // v0's card tints, in turn.
 const tints = ['bg-mocha-soft text-mocha', 'bg-sage-soft text-sage', 'bg-amber-soft text-amber', 'bg-stone-soft text-stone'];
 
-export default function ServicesIndex({ services }: { services: ServiceRow[] }) {
+export default function ServicesIndex({
+    services,
+    categories,
+    category,
+}: {
+    services: ServiceRow[];
+    categories: CategoryOption[];
+    category: number | null;
+}) {
     const archive = (service: ServiceRow) => {
         if (window.confirm(`Arquivar "${service.name}"? Deixa de aparecer na lista e na marcação, mas o histórico é mantido.`)) {
             router.delete(`/services/${service.id}`, { preserveScroll: true });
@@ -43,9 +56,26 @@ export default function ServicesIndex({ services }: { services: ServiceRow[] }) 
                 </Button>
             </PageHeader>
 
+            {categories.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <Button asChild variant={category === null ? 'default' : 'outline'} size="sm">
+                        <Link href="/services" preserveScroll>
+                            Todas
+                        </Link>
+                    </Button>
+                    {categories.map((item) => (
+                        <Button key={item.id} asChild variant={category === item.id ? 'default' : 'outline'} size="sm">
+                            <Link href={`/services?category=${item.id}`} preserveScroll>
+                                {item.name}
+                            </Link>
+                        </Button>
+                    ))}
+                </div>
+            )}
+
             {services.length === 0 ? (
                 <div className="bg-card text-muted-foreground rounded-[10px] border border-[#ece7e1] px-4 py-10 text-center text-sm">
-                    Ainda não há serviços.
+                    {category === null ? 'Ainda não há serviços.' : 'Não há serviços nesta categoria.'}
                 </div>
             ) : (
                 <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
