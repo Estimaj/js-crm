@@ -54,6 +54,11 @@ A treatment the salon offers, such as a haircut or a colour. Each Appointment ha
 _Avoid_: Treatment, procedure
 _Portuguese_: Serviço
 
+**Service category**:
+A grouping of Services for reporting, such as cuts or colours. Each Service has exactly one. Each Appointment copies its Service's category when it is booked, and again when its Service changes. Categories are flat for now.
+_Avoid_: Type, group, family
+_Portuguese_: Categoria de serviço
+
 **Colour formula**:
 A special note on an Appointment, with the products and amounts used in a colouring. Some Services use it and are marked as such.
 _Avoid_: Recipe, mix
@@ -124,6 +129,11 @@ _Avoid_: Service price, material cost
 **Estimated margin**:
 A Service's price minus its Service cost.
 _Avoid_: Profit, markup
+
+**Visit cost**:
+What a Visit cost to deliver: its duration at the Hourly rate the Appointment kept, plus the cost of the stock its completion used (net of Reversals). Visit margin is its price minus its Visit cost.
+_Avoid_: Actual cost, visit expense
+_Portuguese_: Custo da visita
 
 **Visit margin**:
 What a Visit earned after its costs: its price, minus its duration at the Hourly rate the Appointment kept, minus the cost of the stock its completion used (net of Reversals). Unlike the Estimated margin, it uses the costs that applied to that Visit.
