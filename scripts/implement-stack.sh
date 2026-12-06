@@ -1716,6 +1716,16 @@ resolve_paths() {
     WORKTREE=${WORKTREE:-$DEFAULT_WORKTREE}
 }
 
+# Takes the run lock, or stops with the pid of the run that holds it. The lock is released by an
+# EXIT trap, which runs on a normal exit, after die, and on INT, TERM and HUP. Only SIGKILL skips it,
+# and then the next run finds a stale lock and takes it over. The trap is not inherited by the
+# background subshells and the watchdog, so they cannot release it early, and a later `trap - INT TERM`
+# (see uiux_review) leaves it alone. An exec keeps the pid, so scripts/runner-start.sh may exec into this.
+take_run_lock() { # the script's arguments
+    runner_lock_acquire "$0 $*" || die "another run holds the lock (pid ${LOCK_HOLDER:-unknown}, $(runner_lock_dir)). Check it with scripts/runner-status.sh; once that run ends, run this again."
+    trap runner_lock_release EXIT
+}
+
 main() {
     parse_args "$@"
     require_tools
@@ -1728,15 +1738,18 @@ main() {
     REPO=${REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
     resolve_paths
 
+    # A real run and the UI/UX replay share the build worktree and the Docker stack, so both take the
+    # lock. A plain --dry-run only reads and takes none.
+    if [ "$DRY_RUN" -eq 0 ]; then take_run_lock "$@"; fi
+
     # Nothing before the dry-run exit writes runner state. The fetch updates refs inside .git,
     # which is not state, and a plain --dry-run still needs current refs to plan from.
     git fetch --quiet --prune origin
 
     if [ -n "$UIUX_DRY_RUN" ]; then
         case "$UIUX_DRY_RUN" in '' | *[!0-9]*) die "--uiux-dry-run needs one issue number" ;; esac
-        # The replay writes its round folder and bootstrap.log here but never changes the ticket's
-        # state: no row is added to state.tsv and the queue is untouched.
-        mkdir -p "$STATE_DIR"
+        # The replay writes its round folder and bootstrap.log in the state folder (the lock made it)
+        # but never changes the ticket's state: no row is added to state.tsv and the queue is untouched.
         create_worktree
         uiux_dry_run "$UIUX_DRY_RUN"
         exit 0

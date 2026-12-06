@@ -1,0 +1,367 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Lint;
+
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+use Tests\Unit\Lint\Concerns\RunnerSandbox;
+
+/**
+ * The run lock: an atomic `mkdir <state>/run.lock` holding the holder's pid, its start time and its command.
+ * A real run and `--uiux-dry-run` take it, a plain `--dry-run` and `--help` do not, an EXIT trap releases it,
+ * and a lock whose pid is gone, or whose pid now belongs to another process, is stale and can be taken over.
+ */
+final class RunnerLockTest extends TestCase
+{
+    use RunnerSandbox;
+
+    private string $main;
+
+    private string $state;
+
+    /** @var list<Process> */
+    private array $started = [];
+
+    protected function setUp(): void
+    {
+        $this->sandboxUp('runner-lock');
+        $this->main = $this->tmp.'/js-crm';
+        $this->makeRepo($this->main);
+        mkdir($this->main.'/scripts');
+        copy($this->repoRoot.'/scripts/reviewers.json', $this->main.'/scripts/reviewers.json');
+        $this->state = $this->main.'/.runner';
+        $this->fakeBin('claude', "exit 0\n");
+        $this->fakeBin('gh', <<<'SH'
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "repo view") echo o/r ;;
+  "issue list") ;;
+  "issue view") echo "A ticket" ;;
+  "pr list") ;;
+esac
+SH);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->started as $p) {
+            $p->stop(0);
+        }
+        $this->sandboxDown();
+    }
+
+    /** Runs $code in bash with the runner's scripts sourced and STATE_DIR set. */
+    private function lib(string $code, string $script = 'runner-paths.sh'): Process
+    {
+        return $this->bash("source {$this->repoRoot}/scripts/$script; STATE_DIR={$this->state}; $code", $this->main);
+    }
+
+    /** Starts a process that takes the lock and keeps it until it is stopped. Returns its pid. */
+    private function holder(): int
+    {
+        $p = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; runner_lock_acquire holder || exit 3; echo ready; exec sleep 120"], $this->main, $this->cleanEnv());
+        $p->start();
+        $this->started[] = $p;
+        $this->waitUntil(fn () => str_contains($p->getOutput(), 'ready'));
+        $this->assertStringContainsString('ready', $p->getOutput(), $p->getErrorOutput());
+
+        return (int) $p->getPid();
+    }
+
+    /** Writes a lock folder by hand, the way a holder would have left it. */
+    private function writeLock(string $pid, string $started, string $command = 'scripts/implement-stack.sh --issues 1'): void
+    {
+        mkdir($this->state.'/run.lock', 0777, true);
+        file_put_contents($this->state.'/run.lock/started', $started."\n");
+        file_put_contents($this->state.'/run.lock/command', $command."\n");
+        file_put_contents($this->state.'/run.lock/pid', $pid."\n");
+    }
+
+    private function startTimeOf(int|string $pid): string
+    {
+        $p = new Process(['sh', '-c', "ps -o lstart= -p $pid | sed 's/^ *//; s/ *\$//; s/  */ /g'"]);
+        $p->mustRun();
+
+        return trim($p->getOutput());
+    }
+
+    /** The pid of a process that has already ended. */
+    private function deadPid(): int
+    {
+        $p = new Process(['sh', '-c', 'echo $$']);
+        $p->mustRun();
+
+        return (int) trim($p->getOutput());
+    }
+
+    private function lockState(): string
+    {
+        $p = $this->lib('runner_lock_state');
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+
+        return trim($p->getOutput());
+    }
+
+    public function test_without_a_lock_folder_the_state_is_free(): void
+    {
+        $this->assertSame('free', $this->lockState());
+    }
+
+    public function test_taking_the_lock_records_the_pid_the_start_time_and_the_command(): void
+    {
+        $p = $this->lib('runner_lock_acquire "scripts/implement-stack.sh --issues 7" && cat "$STATE_DIR/run.lock/pid"; echo "started=$(cat "$STATE_DIR/run.lock/started")"; echo "command=$(cat "$STATE_DIR/run.lock/command")"; echo "mine=$$"');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $lines = explode("\n", trim($p->getOutput()));
+        $this->assertSame($lines[3], 'mine='.$lines[0], 'the lock holds the pid of the process that took it');
+        $this->assertStringStartsWith('started=', $lines[1]);
+        $this->assertNotSame('started=', $lines[1]);
+        $this->assertSame('command=scripts/implement-stack.sh --issues 7', $lines[2]);
+    }
+
+    public function test_a_lock_held_by_a_live_process_is_refused_and_left_alone(): void
+    {
+        $holder = $this->holder();
+
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$? holder=$LOCK_HOLDER"');
+
+        $this->assertSame("rc=1 holder=$holder\n", $p->getOutput());
+        $this->assertSame((string) $holder, trim((string) file_get_contents($this->state.'/run.lock/pid')));
+        $this->assertSame("held $holder", $this->lockState());
+    }
+
+    public function test_a_lock_whose_process_is_gone_is_stale_and_is_taken_over(): void
+    {
+        $dead = $this->deadPid();
+        $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
+
+        $this->assertSame("stale $dead", $this->lockState());
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$?"; cat "$STATE_DIR/run.lock/pid"; echo "mine=$$"');
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        [$rc, $pid, $mine] = explode("\n", trim($p->getOutput()));
+        $this->assertSame('rc=0', $rc);
+        $this->assertSame('mine='.$pid, $mine);
+        $this->assertSame([], glob($this->state.'/run.lock.stale.*') ?: [], 'the taken-over folder is cleaned up');
+    }
+
+    public function test_a_lock_whose_pid_now_belongs_to_another_process_is_stale(): void
+    {
+        $holder = $this->holder();
+        // The same pid, but the lock remembers a different start time: the pid was reused.
+        file_put_contents($this->state.'/run.lock/started', "Mon Jan  1 00:00:00 2001\n");
+
+        $this->assertSame("stale $holder", $this->lockState());
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$?"');
+        $this->assertSame("rc=0\n", $p->getOutput());
+    }
+
+    public function test_a_process_the_user_may_not_signal_still_counts_as_alive(): void
+    {
+        // Pid 1 belongs to root, so kill -0 fails with EPERM for anyone else.
+        $this->writeLock('1', $this->startTimeOf(1));
+
+        $this->assertSame('held 1', $this->lockState());
+    }
+
+    public function test_a_lock_folder_without_a_pid_is_stale_once_it_stays_that_way(): void
+    {
+        mkdir($this->state.'/run.lock', 0777, true);
+
+        $this->assertSame('stale unknown', $this->lockState());
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$?"');
+        $this->assertSame("rc=0\n", $p->getOutput());
+    }
+
+    public function test_the_lock_is_released_when_the_process_exits_after_die_and_after_a_clean_exit(): void
+    {
+        foreach (['exit 0', 'die "boom"'] as $ending) {
+            $p = $this->lib("take_run_lock --issues 1; test -d \"\$STATE_DIR/run.lock\" && echo held; $ending", 'implement-stack.sh');
+
+            $this->assertStringContainsString('held', $p->getOutput(), $ending);
+            $this->assertDirectoryDoesNotExist($this->state.'/run.lock', "after: $ending");
+        }
+    }
+
+    public function test_the_lock_is_released_when_the_process_is_stopped_by_a_signal(): void
+    {
+        // INT is left out: sent to the shell alone, a foreground child makes bash wait for it, and a terminal
+        // sends INT to the whole process group. TERM and HUP reach the shell itself.
+        foreach (['TERM' => SIGTERM, 'HUP' => SIGHUP] as $name => $signal) {
+            $p = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/implement-stack.sh; STATE_DIR={$this->state}; take_run_lock --issues 1; echo ready; while :; do sleep 0.1; done"], $this->main, $this->cleanEnv());
+            $p->start();
+            $this->started[] = $p;
+            $this->waitUntil(fn () => str_contains($p->getOutput(), 'ready'));
+            $this->assertDirectoryExists($this->state.'/run.lock');
+
+            $p->signal($signal);
+            $this->waitUntil(fn () => ! is_dir($this->state.'/run.lock'));
+
+            $this->assertDirectoryDoesNotExist($this->state.'/run.lock', "after SIG$name");
+            $p->stop(0);
+        }
+    }
+
+    /** Polls $condition for up to ten seconds. PHP caches a successful is_dir, so the cache is cleared each time. */
+    private function waitUntil(callable $condition): void
+    {
+        $deadline = microtime(true) + 10;
+        while (microtime(true) < $deadline) {
+            clearstatcache();
+            if ($condition()) {
+                return;
+            }
+            usleep(20000);
+        }
+    }
+
+    public function test_a_process_killed_without_a_chance_to_clean_up_leaves_a_stale_lock_the_next_run_takes(): void
+    {
+        $holder = $this->holder();
+        $this->started[0]->stop(0, SIGKILL);
+
+        $this->assertSame("stale $holder", $this->lockState());
+        $this->assertSame("rc=0\n", $this->lib('runner_lock_acquire next; echo "rc=$?"')->getOutput());
+    }
+
+    public function test_releasing_never_removes_a_lock_another_process_holds(): void
+    {
+        $holder = $this->holder();
+
+        $this->lib('runner_lock_release');
+
+        $this->assertSame("held $holder", $this->lockState());
+    }
+
+    public function test_two_runs_racing_for_a_stale_lock_never_both_get_it(): void
+    {
+        $dead = $this->deadPid();
+        for ($round = 0; $round < 6; $round++) {
+            (new Process(['rm', '-rf', $this->state]))->run();
+            $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
+            $racers = [];
+            foreach ([1, 2] as $i) {
+                // Each racer keeps the lock for a moment when it wins, so the loser sees a live holder.
+                $r = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; while [ ! -e {$this->tmp}/go ]; do :; done; if runner_lock_acquire racer; then echo won; sleep 2; else echo lost; fi"], $this->main, $this->cleanEnv());
+                $r->start();
+                $racers[] = $r;
+            }
+            usleep(300000);
+            touch($this->tmp.'/go');
+            $results = [];
+            foreach ($racers as $r) {
+                $r->wait();
+                $results[] = trim($r->getOutput());
+            }
+            unlink($this->tmp.'/go');
+
+            sort($results);
+            $this->assertSame(['lost', 'won'], $results, "round $round");
+        }
+    }
+
+    public function test_a_real_run_refuses_to_start_while_another_run_holds_the_lock(): void
+    {
+        $holder = $this->holder();
+
+        $p = $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh --issues 5", $this->main);
+
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString("pid $holder", $p->getErrorOutput());
+        $this->assertSame("held $holder", $this->lockState());
+    }
+
+    public function test_a_uiux_dry_run_takes_the_lock_too_so_it_cannot_share_the_worktree_with_a_real_run(): void
+    {
+        $holder = $this->holder();
+
+        $p = $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh --uiux-dry-run 5", $this->main);
+
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString("pid $holder", $p->getErrorOutput());
+        $this->assertDirectoryDoesNotExist($this->main.'/.claude/worktrees/runner', 'the refusal came before the worktree was made');
+    }
+
+    public function test_a_plain_dry_run_and_help_take_no_lock_and_do_not_mind_one(): void
+    {
+        $holder = $this->holder();
+
+        foreach (['--dry-run', '--help'] as $flag) {
+            $p = $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh $flag", $this->main);
+            $this->assertSame(0, $p->getExitCode(), $flag.': '.$p->getErrorOutput());
+        }
+        $this->assertSame("held $holder", $this->lockState());
+        $this->assertSame([], glob($this->state.'/run.lock.*') ?: []);
+    }
+
+    public function test_a_plain_dry_run_leaves_no_lock_behind_when_none_was_there(): void
+    {
+        $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh --dry-run", $this->main);
+
+        $this->assertDirectoryDoesNotExist($this->state);
+    }
+
+    public function test_a_real_run_holds_the_lock_while_it_works_and_releases_it_when_it_ends(): void
+    {
+        // The queue is empty, so the run ends on its own: it must have made the state folder and gone again.
+        $p = $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh", $this->main);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringContainsString('nothing to stack', $p->getOutput());
+        $this->assertDirectoryExists($this->state);
+        $this->assertDirectoryDoesNotExist($this->state.'/run.lock');
+    }
+
+    public function test_a_real_run_that_fails_releases_the_lock(): void
+    {
+        // The branch of ticket 5 does not exist, so the replay dies after it took the lock.
+        $p = $this->bash("bash {$this->repoRoot}/scripts/implement-stack.sh --uiux-dry-run 5", $this->main);
+
+        $this->assertSame(1, $p->getExitCode());
+        $this->assertStringContainsString('does not exist', $p->getErrorOutput());
+        $this->assertDirectoryDoesNotExist($this->state.'/run.lock');
+    }
+
+    public function test_runner_status_only_reports_a_held_or_a_stale_lock_and_changes_nothing(): void
+    {
+        $holder = $this->holder();
+        $before = $this->listing();
+
+        $held = $this->bash("bash {$this->repoRoot}/scripts/runner-status.sh", $this->main);
+
+        $this->assertStringContainsString("Run lock: held by pid $holder", $held->getOutput());
+        $this->assertSame($before, $this->listing());
+
+        (new Process(['rm', '-rf', $this->state.'/run.lock']))->run();
+        $dead = $this->deadPid();
+        $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
+        $before = $this->listing();
+
+        $stale = $this->bash("bash {$this->repoRoot}/scripts/runner-status.sh", $this->main);
+
+        $this->assertStringContainsString("Run lock: stale, left by pid $dead", $stale->getOutput());
+        $this->assertSame($before, $this->listing(), 'a stale lock is reported and not removed');
+    }
+
+    public function test_runner_status_says_nothing_about_the_lock_when_there_is_none(): void
+    {
+        $p = $this->bash("bash {$this->repoRoot}/scripts/runner-status.sh", $this->main);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertStringNotContainsString('Run lock', $p->getOutput());
+        $this->assertDirectoryDoesNotExist($this->state);
+    }
+
+    /** @return list<string> */
+    private function listing(): array
+    {
+        $p = new Process(['find', $this->state, '-print'], null, null);
+        $p->run();
+        $lines = array_filter(explode("\n", $p->getOutput()));
+        sort($lines);
+
+        return array_values($lines);
+    }
+}
