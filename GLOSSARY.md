@@ -143,7 +143,7 @@ _Avoid_: Tax, deadline, reminder
 _Portuguese_: Obrigação
 
 **Linked expense**:
-The Expense recorded for an Obligation, at most one each. It follows the Obligation's description, amount, due date and status (to do means pending, done means paid), overwriting edits made to those fields on the Expense. Its VAT and kind are not followed.
+The Expense recorded for an Obligation, at most one each. It is created only when the user accepts the offer made when an Obligation with an amount and no Linked expense is saved or marked done, and is dated on the Obligation's due date. It follows the Obligation's description, amount, due date and status (to do means pending, done means paid), overwriting edits made to those fields on the Expense. Its VAT and kind are not followed. Deleting the Obligation keeps the Expense, unlinked, and clearing the Obligation's amount keeps it linked at its last amount; either way the user may choose to delete the Expense too.
 _Avoid_: Obligation expense, payment
 _Portuguese_: Despesa associada
 
