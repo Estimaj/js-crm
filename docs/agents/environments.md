@@ -174,7 +174,7 @@ A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, 
 ### Checkout map
 
 - **Your main checkout** (`js-crm`): your working copy. Keep it on a branch that is up to date with `origin/main`.
-- **Feature worktrees** (`../js-crm-<topic>`): one per branch, created with `git worktree add`. Remove each one with `git worktree remove` when its PR merges.
+- **Feature worktrees** (`.claude/worktrees/<topic>`): one per branch, created with `git worktree add .claude/worktrees/<topic>`. They sit inside the main checkout and are gitignored, where Claude Desktop puts its session worktrees too (its "Inside the project" worktree setting), so nothing but `js-crm` sits beside the main checkout. Remove each one with `git worktree remove` when its PR merges. Its stack is the Compose project `js-crm-<topic>`, and `runner` is reserved for the build worktree below.
 - **`.claude/worktrees/runner`:** the build worktree of a stacked run. It sits inside the main checkout, is gitignored, and the script creates it from `origin/main`. `--worktree <path>` builds somewhere else instead. `runner` is a reserved name: see the Compose project name under "Start a worktree's own stack".
 - **`.runner/`:** the state and logs of a stacked run: `state.tsv`, `run.log`, `bootstrap.log`, `run.lock` and one `issue-<n>/` folder per ticket. It sits at the root of the main checkout and is gitignored. The review can't write into `.git`, so the state lives here instead. The runner finds it from the repository, not from the checkout it was started in, so any checkout or worktree of the repo resumes the same record. It is a working record and not a backup: `git clean -fdx` or deleting the checkout destroys it.
 
