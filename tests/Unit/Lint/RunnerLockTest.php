@@ -320,10 +320,15 @@ SH);
         for ($round = 0; $round < 6; $round++) {
             (new Process(['rm', '-rf', $this->state]))->run();
             $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
+            @unlink($this->tmp.'/done');
+            // The winner keeps the lock until the loser has reported, so the loser always finds a live holder.
+            // The wait is bounded, so two winners fail the assertion below instead of hanging the test.
+            $code = "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; while [ ! -e {$this->tmp}/go ]; do :; done; "
+                ."if runner_lock_acquire racer; then echo won; waited=0; while [ ! -e {$this->tmp}/done ] && [ \$waited -lt 200 ]; do sleep 0.05; waited=\$((waited + 1)); done; "
+                ."else echo lost; touch {$this->tmp}/done; fi";
             $racers = [];
             foreach ([1, 2] as $i) {
-                // Each racer keeps the lock for a moment when it wins, so the loser sees a live holder.
-                $r = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; while [ ! -e {$this->tmp}/go ]; do :; done; if runner_lock_acquire racer; then echo won; sleep 2; else echo lost; fi"], $this->main, $this->cleanEnv());
+                $r = new Process(['bash', '-c', $code], $this->main, $this->cleanEnv());
                 $r->start();
                 $racers[] = $r;
             }
@@ -335,6 +340,7 @@ SH);
                 $results[] = trim($r->getOutput());
             }
             unlink($this->tmp.'/go');
+            @unlink($this->tmp.'/done');
 
             sort($results);
             $this->assertSame(['lost', 'won'], $results, "round $round");
