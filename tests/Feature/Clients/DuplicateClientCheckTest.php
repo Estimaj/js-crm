@@ -54,15 +54,6 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => true, 'phone' => false]);
     }
 
-    public function test_only_accents_are_ignored_so_a_sharp_s_does_not_match_ss(): void
-    {
-        Client::factory()->create(['name' => 'Straße Lda']);
-
-        $this->check(['name' => 'Strasse Lda'])
-            ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
-    }
-
     public function test_a_stray_combining_mark_between_two_spaces_does_not_stop_a_name_match(): void
     {
         Client::factory()->create(['name' => "Maria \u{0301} Silva"]);

@@ -30,6 +30,6 @@ Remove the entry in the PR that pays the debt.
 ### Matching rules are written twice
 
 - **Where**: `digitsOf` and `foldSearch` in `resources/js/lib/client-search.ts` (the Cliente picker), and `Phone::normalised` and `PersonName::folded` in `app/Support` (the duplicate check).
-- **Shortcut**: Each pair holds the same idea under a different rule. The server strips an explicit +351 or 00351 prefix from a phone and the picker does not. Both fold a name by removing its accents only, so they agree on names. Nothing ties the pairs together.
+- **Shortcut**: Each pair holds the same idea under a different rule. The server strips an explicit +351 or 00351 prefix from a phone and the picker does not. The server folds names with `Str::ascii`, which also spells out letters such as ß as ss, and the picker only strips accents. Nothing ties the pairs together.
 - **Why**: The picker needs a substring search and the duplicate check needs an equality test, so one function cannot serve both without changing one of them. Both keep only the digits of a phone, as issue #361's matching rules say, so a dot or a word does not stop a match.
-- **Fix**: Decide whether the picker should drop the prefix too. Then keep one shared rule for each concept, or record the difference as the intended behaviour here.
+- **Fix**: Decide whether the picker should drop the prefix, and whether ß should fold to ss, too. Then keep one shared rule for each concept, or record the differences as the intended behaviour here.
