@@ -3,18 +3,21 @@
 namespace App\Support;
 
 use Illuminate\Support\Str;
+use Normalizer;
 
 final class PersonName
 {
     /**
-     * The name trimmed, with runs of spaces collapsed to one, without accents and in lower case, so two names compare
-     * the same whatever their case, accents and spacing. Str::ascii removes the accents. It also spells out a few
-     * letters, such as ß as ss, which client names do not use.
+     * The name without accents, in lower case and with its spaces trimmed and collapsed to one, so two names compare
+     * the same whatever their case, accents and spacing. Only the accents go: the name is decomposed, and its combining
+     * marks removed, the same fold the Cliente picker applies in resources/js/lib/client-search.ts. The spacing is
+     * tidied last, so a mark removed from between two spaces does not leave a double space.
      */
     public static function folded(string $name): string
     {
-        $spaced = trim((string) preg_replace('/\s+/u', ' ', $name));
+        $withoutAccents = (string) preg_replace('/\p{Mn}/u', '', (string) Normalizer::normalize($name, Normalizer::FORM_D));
+        $spaced = trim((string) preg_replace('/\s+/u', ' ', $withoutAccents));
 
-        return Str::lower(Str::ascii($spaced));
+        return Str::lower($spaced);
     }
 }

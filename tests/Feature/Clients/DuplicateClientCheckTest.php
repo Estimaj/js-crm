@@ -54,6 +54,24 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => true, 'phone' => false]);
     }
 
+    public function test_only_accents_are_ignored_so_a_sharp_s_does_not_match_ss(): void
+    {
+        Client::factory()->create(['name' => 'Straße Lda']);
+
+        $this->check(['name' => 'Strasse Lda'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_a_stray_combining_mark_between_two_spaces_does_not_stop_a_name_match(): void
+    {
+        Client::factory()->create(['name' => "Maria \u{0301} Silva"]);
+
+        $this->check(['name' => 'Maria Silva'])
+            ->assertOk()
+            ->assertExactJson(['name' => true, 'phone' => false]);
+    }
+
     public function test_a_partial_name_does_not_match(): void
     {
         Client::factory()->create(['name' => 'Ana Maria']);
@@ -185,5 +203,31 @@ class DuplicateClientCheckTest extends TestCase
         $this->check(['phone' => ''])
             ->assertOk()
             ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_the_client_named_in_exclude_client_id_is_left_out_of_the_check(): void
+    {
+        $client = Client::factory()->create(['name' => 'Maria Silva', 'phone' => '912345678']);
+
+        $this->check(['name' => 'Maria Silva', 'phone' => '912345678', 'exclude_client_id' => $client->id])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_exclude_client_id_leaves_out_only_that_client(): void
+    {
+        $excluded = Client::factory()->create(['name' => 'Maria Silva', 'phone' => '912345678']);
+        Client::factory()->create(['name' => 'Maria Silva', 'phone' => '961234567']);
+
+        $this->check(['name' => 'Maria Silva', 'phone' => '912345678', 'exclude_client_id' => $excluded->id])
+            ->assertOk()
+            ->assertExactJson(['name' => true, 'phone' => false]);
+    }
+
+    public function test_exclude_client_id_must_be_a_whole_number(): void
+    {
+        $this->check(['name' => 'Maria Silva', 'exclude_client_id' => 'abc'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['exclude_client_id']);
     }
 }
