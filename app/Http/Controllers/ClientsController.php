@@ -54,7 +54,11 @@ class ClientsController extends Controller
     {
         $validated = $request->validated();
 
-        return response()->json($duplicates->check($validated['name'] ?? null, $validated['phone'] ?? null));
+        return response()->json($duplicates->check(
+            $validated['name'] ?? null,
+            $validated['phone'] ?? null,
+            isset($validated['exclude_client_id']) ? (int) $validated['exclude_client_id'] : null,
+        ));
     }
 
     public function store(ClientRequest $request): RedirectResponse

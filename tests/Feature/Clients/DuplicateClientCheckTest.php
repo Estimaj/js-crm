@@ -123,6 +123,10 @@ class DuplicateClientCheckTest extends TestCase
         $this->check(['phone' => '+351 912 345 678'])
             ->assertOk()
             ->assertExactJson(['name' => false, 'phone' => true]);
+
+        $this->check(['phone' => '+351.912345678'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => true]);
     }
 
     public function test_a_bare_351_is_kept_so_the_phone_does_not_match(): void
@@ -148,28 +152,28 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => false, 'phone' => false]);
     }
 
-    public function test_a_phone_keeps_every_character_other_than_the_listed_ones(): void
+    public function test_a_phone_keeps_only_its_digits_so_dots_slashes_and_words_do_not_stop_a_match(): void
     {
         Client::factory()->create(['phone' => '912345678']);
 
         $this->check(['phone' => '912.345.678'])
             ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
-
-        $this->check(['phone' => '912345678 (casa)'])
-            ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
+            ->assertExactJson(['name' => false, 'phone' => true]);
 
         $this->check(['phone' => '912/345/678'])
             ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
+            ->assertExactJson(['name' => false, 'phone' => true]);
+
+        $this->check(['phone' => '912345678 (casa)'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => true]);
     }
 
-    public function test_a_phone_with_kept_characters_matches_the_same_phone(): void
+    public function test_a_stored_phone_with_dots_matches_the_bare_typed_phone(): void
     {
         Client::factory()->create(['phone' => '912.345.678']);
 
-        $this->check(['phone' => '912.345.678'])
+        $this->check(['phone' => '912345678'])
             ->assertOk()
             ->assertExactJson(['name' => false, 'phone' => true]);
     }
@@ -181,5 +185,31 @@ class DuplicateClientCheckTest extends TestCase
         $this->check(['phone' => ''])
             ->assertOk()
             ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_the_client_named_in_exclude_client_id_is_left_out_of_the_check(): void
+    {
+        $client = Client::factory()->create(['name' => 'Maria Silva', 'phone' => '912345678']);
+
+        $this->check(['name' => 'Maria Silva', 'phone' => '912345678', 'exclude_client_id' => $client->id])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_exclude_client_id_leaves_out_only_that_client(): void
+    {
+        $excluded = Client::factory()->create(['name' => 'Maria Silva', 'phone' => '912345678']);
+        Client::factory()->create(['name' => 'Maria Silva', 'phone' => '961234567']);
+
+        $this->check(['name' => 'Maria Silva', 'phone' => '912345678', 'exclude_client_id' => $excluded->id])
+            ->assertOk()
+            ->assertExactJson(['name' => true, 'phone' => false]);
+    }
+
+    public function test_exclude_client_id_must_be_a_whole_number(): void
+    {
+        $this->check(['name' => 'Maria Silva', 'exclude_client_id' => 'abc'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['exclude_client_id']);
     }
 }
