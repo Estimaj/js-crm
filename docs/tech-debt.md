@@ -19,3 +19,10 @@ Remove the entry in the PR that pays the debt.
 - **Shortcut**: The picker is covered by two browser tests: one (a name part typed, then Enter; then a name with no match, where "+ Novo cliente" is the row Enter picks and opens the new-Client fields filled in; then a digits-only search picks it and fills Telefone), and one that runs only on an empty database, where "+ Novo cliente" opens chosen and a search fills Nome. The phone-digit rule, the word-order rule, the rule that a search mixing letters and digits never matches by phone, and the rule that the list opens on the chosen Client (and returns to it when the search is cleared) have no test. The rule that the list opens with no row highlighted when no Client is chosen has only the Enter guard in the browser test. So do the rules that a search of spaces alone fills nothing into "+ Novo cliente" and that it takes the search without its surrounding spaces as the name.
 - **Why**: Issue #323 rules out adding a JavaScript test runner, and the repo has no other test layer for the frontend.
 - **Fix**: Give `resources/js` a test layer, which needs its own decision about a runner, then move these rules under test. No issue tracks it yet.
+
+### eslint-plugin-react is forced onto ESLint 10
+
+- **Where**: `package.json` (the `overrides` block) and the ESLint 10 bump that needs it.
+- **Shortcut**: An npm override tells npm to resolve `eslint-plugin-react`'s `eslint` peer against the root `eslint` (10.x), which its declared range (`^9.7` at most) does not include. No `eslint-plugin-react` rule is active in `eslint.config.js` today, so nothing lints through it.
+- **Why**: `eslint-plugin-react` 7.37.5, its latest release, declares no ESLint 10 support, so `npm ci` fails with ERESOLVE without the override.
+- **Fix**: Delete the override once a release of `eslint-plugin-react` lists ESLint 10 in its peer range (`npm view eslint-plugin-react peerDependencies`), or drop the plugin if no rule needs it. No issue tracks it yet.
