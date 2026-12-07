@@ -18,7 +18,7 @@ Backend, under `app/`:
 
 | Layer       | Folder                 | Holds                                                                    |
 | ----------- | ---------------------- | ------------------------------------------------------------------------ |
-| Controllers | `app/Http/Controllers` | HTTP work only: read the request, call a service, return an Inertia page |
+| Controllers | `app/Http/Controllers` | HTTP work only: read the request, call a service, return a page, or JSON |
 | Requests    | `app/Http/Requests`    | Validation at the boundary                                               |
 | Middleware  | `app/Http/Middleware`  | Cross-cutting request handling                                           |
 | Services    | `app/Services/<Area>`  | Business rules, queries and writes, on plain values                      |

@@ -98,6 +98,24 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => false, 'phone' => true]);
     }
 
+    public function test_a_00351_prefix_on_the_stored_phone_matches_a_bare_typed_phone(): void
+    {
+        Client::factory()->create(['phone' => '00351 912345678']);
+
+        $this->check(['phone' => '912-345-678'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => true]);
+    }
+
+    public function test_a_plus_351_prefix_on_the_typed_phone_matches_a_bare_stored_phone(): void
+    {
+        Client::factory()->create(['phone' => '912345678']);
+
+        $this->check(['phone' => '+351 912 345 678'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => true]);
+    }
+
     public function test_a_bare_351_is_kept_so_the_phone_does_not_match(): void
     {
         Client::factory()->create(['phone' => '912345678']);
