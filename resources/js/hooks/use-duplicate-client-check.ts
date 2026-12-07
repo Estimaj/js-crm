@@ -4,11 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type DuplicateField = 'name' | 'phone';
 export type DuplicateFlags = Record<DuplicateField, boolean>;
 
-interface DuplicateReply {
-    name: boolean;
-    phone: boolean;
-}
-
 interface Options {
     /** Off where the warning does not apply: the check never runs and no warning shows. */
     enabled: boolean;
@@ -30,15 +25,15 @@ export function useDuplicateClientCheck({ enabled, values }: Options) {
     const changed = useRef<DuplicateFlags>({ name: false, phone: false });
 
     // The values the form holds now, for telling whether a reply is still current.
-    const latest = useRef(values);
+    const currentValues = useRef(values);
     const { name, phone } = values;
 
     useEffect(() => {
-        latest.current = { name, phone };
+        currentValues.current = { name, phone };
     }, [name, phone]);
 
     // The user typed in a field: its warning clears until the field is checked again.
-    const changedField = useCallback((field: DuplicateField) => {
+    const markChanged = useCallback((field: DuplicateField) => {
         changed.current[field] = true;
         setFlags((current) => (current[field] ? { ...current, [field]: false } : current));
     }, []);
@@ -56,9 +51,9 @@ export function useDuplicateClientCheck({ enabled, values }: Options) {
                 return;
             }
 
-            postJson<DuplicateReply>('/clients/duplicate-check', { [field]: value })
+            postJson<DuplicateFlags>('/clients/duplicate-check', { [field]: value })
                 .then((reply) => {
-                    if (latest.current[field] !== value) {
+                    if (currentValues.current[field] !== value) {
                         return;
                     }
 
@@ -71,5 +66,5 @@ export function useDuplicateClientCheck({ enabled, values }: Options) {
         [enabled],
     );
 
-    return { flags, changedField, leftField };
+    return { flags, markChanged, leftField };
 }

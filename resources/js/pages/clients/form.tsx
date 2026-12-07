@@ -62,7 +62,7 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
                             value={data.name}
                             onChange={(e) => {
                                 setData('name', e.target.value);
-                                duplicates.changedField('name');
+                                duplicates.markChanged('name');
                             }}
                             onBlur={(e) => duplicates.leftField('name', e.target.value)}
                             required
@@ -77,7 +77,7 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
                             value={data.phone}
                             onChange={(e) => {
                                 setData('phone', e.target.value);
-                                duplicates.changedField('phone');
+                                duplicates.markChanged('phone');
                             }}
                             onBlur={(e) => duplicates.leftField('phone', e.target.value)}
                         />
