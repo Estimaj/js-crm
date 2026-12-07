@@ -37,6 +37,8 @@ Route::middleware(['auth'])->group(function () {
     Route::put('appointments/time-blocks/{timeBlock}', [TimeBlocksController::class, 'update'])->name('appointments.time-blocks.update');
     Route::delete('appointments/time-blocks/{timeBlock}', [TimeBlocksController::class, 'destroy'])->name('appointments.time-blocks.destroy');
 
+    Route::post('clients/duplicate-check', [ClientsController::class, 'duplicateCheck'])->name('clients.duplicate-check');
+
     Route::resource('clients', ClientsController::class)
         ->except('show');
     // An archived Client's history page stays reachable: their history stays.

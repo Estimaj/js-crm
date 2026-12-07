@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Enums\AppointmentStatus;
 use App\Enums\ClientSort;
 use App\Http\Requests\ClientRequest;
+use App\Http\Requests\DuplicateClientRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Services\Appointments\AppointmentRowService;
 use App\Services\Clients\ClientFiguresService;
+use App\Services\Clients\DuplicateClientService;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -42,6 +45,20 @@ class ClientsController extends Controller
     public function create(): Response
     {
         return Inertia::render('clients/form', ['client' => null]);
+    }
+
+    /**
+     * Whether an active Client already has the name or the phone typed into a Client form. Only the two flags come back.
+     */
+    public function duplicateCheck(DuplicateClientRequest $request, DuplicateClientService $duplicates): JsonResponse
+    {
+        $validated = $request->validated();
+
+        return response()->json($duplicates->check(
+            $validated['name'] ?? null,
+            $validated['phone'] ?? null,
+            isset($validated['exclude_client_id']) ? (int) $validated['exclude_client_id'] : null,
+        ));
     }
 
     public function store(ClientRequest $request): RedirectResponse
