@@ -27,7 +27,7 @@ Backend, under `app/`:
 | Rules       | `app/Rules`            | Validation rules that check one value                                    |
 | Concerns    | `app/Concerns`         | Traits that share behaviour                                              |
 | Enums       | `app/Enums`            | Values and their labels                                                  |
-| Support     | `app/Support`          | Standalone helpers that import at most enums                             |
+| Support     | `app/Support`          | Standalone helpers that import no models, services, policies or HTTP     |
 | Contracts   | `app/Contracts`        | Interfaces that describe a shape only (created when first needed)        |
 | Providers   | `app/Providers`        | Service container and framework bootstrapping                            |
 | Console     | `app/Console/Review`   | The `review:` commands, registered only in local and testing             |

@@ -31,7 +31,7 @@ The same command rewrites this section. `scripts/quality-domains.json` maps path
 <!-- quality:domains:start -->
 | Domain     | Grade       | Matching |
 | ---------- | ----------- | -------- |
-| People     | A           | 35 files, 11 tests |
+| People     | A           | 38 files, 11 tests |
 | Appointments | A           | 22 files, 7 tests |
 | Services   | A           | 19 files, 2 tests |
 | Stock      | A           | 38 files, 5 tests |

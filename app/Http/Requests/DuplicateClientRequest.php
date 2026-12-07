@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class DuplicateClientRequest extends FormRequest
 {
     /**
-     * The value the staff member typed in one field, and the Client to leave out of the search.
+     * The value the staff member typed in one field, for the duplicate check.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -17,7 +17,6 @@ class DuplicateClientRequest extends FormRequest
         return [
             'name' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'exclude_client_id' => ['nullable', 'integer'],
         ];
     }
 }

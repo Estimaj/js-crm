@@ -72,13 +72,12 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => false, 'phone' => false]);
     }
 
-    public function test_the_client_named_in_exclude_client_id_is_left_out(): void
+    public function test_guests_cannot_run_the_check(): void
     {
-        $client = Client::factory()->create(['name' => 'Maria Silva']);
+        Client::factory()->create(['name' => 'Maria Silva']);
 
-        $this->check(['name' => 'Maria Silva', 'exclude_client_id' => $client->id])
-            ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
+        $this->postJson('/clients/duplicate-check', ['name' => 'Maria Silva'])
+            ->assertUnauthorized();
     }
 
     public function test_a_phone_matches_across_spaces_dashes_and_brackets(): void
