@@ -27,9 +27,9 @@ Remove the entry in the PR that pays the debt.
 - **Why**: Issue #323 rules out adding a JavaScript test runner, and the repo has no other test layer for the frontend. Issue #368's acceptance criteria ask for a hand check in the browser instead.
 - **Fix**: The same as the entry above: give `resources/js` a test layer, then move these rules under test. No issue tracks it yet.
 
-### Phone digit rule is written twice
+### Matching rules are written twice
 
-- **Where**: `digitsOf` in `resources/js/lib/client-search.ts` (the Cliente picker's phone search) and `Phone::normalised` in `app/Support/Phone.php` (the duplicate check).
-- **Shortcut**: Both keep only the digits, but only the server strips an explicit +351 or 00351 prefix. The picker looks for the digits inside a stored phone, while the server compares whole numbers, so the two rules differ on prefixes. Nothing ties the two together.
-- **Why**: The picker needs a substring search and the duplicate check needs an equality test, so one function cannot serve both without changing one of them. The server rule was added for issue #368 and the picker's was not changed.
-- **Fix**: Decide whether the picker should also drop the prefix. Then keep one shared digit rule in step with the server, or record the difference as the intended behaviour here.
+- **Where**: `digitsOf` and `foldSearch` in `resources/js/lib/client-search.ts` (the Cliente picker), and `Phone::normalised` and `PersonName::folded` in `app/Support` (the duplicate check).
+- **Shortcut**: Each pair holds the same idea under a different rule. The server strips an explicit +351 or 00351 prefix from a phone and the picker does not. The server folds names with `Str::ascii`, which also spells out letters such as ß as ss, and the picker only strips accents. Nothing ties the pairs together.
+- **Why**: The picker needs a substring search and the duplicate check needs an equality test, so one function cannot serve both without changing one of them. Issue #361 asks only for accents to be ignored, so the spelling out of ß was not intended.
+- **Fix**: Decide whether the picker should drop the prefix and spell out ß as well. Then keep one shared rule for each concept, or record the differences as the intended behaviour here.
