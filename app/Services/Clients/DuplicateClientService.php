@@ -18,14 +18,12 @@ final class DuplicateClientService
     /**
      * @return array{name: bool, phone: bool}
      */
-    public function check(?string $name, ?string $phone, ?int $excludeClientId = null): array
+    public function check(?string $name, ?string $phone): array
     {
         $typedName = $name === null ? '' : PersonName::folded($name);
         $typedPhone = $phone === null ? '' : Phone::normalised($phone);
 
-        $clients = Client::query()
-            ->when($excludeClientId !== null, fn ($query) => $query->whereKeyNot($excludeClientId))
-            ->get(['name', 'phone']);
+        $clients = Client::query()->get(['name', 'phone']);
 
         return [
             'name' => $typedName !== '' && $clients->contains(fn (Client $client) => PersonName::folded($client->name) === $typedName),
