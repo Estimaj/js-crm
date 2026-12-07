@@ -45,6 +45,52 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => true, 'phone' => false]);
     }
 
+    public function test_letters_that_are_not_accents_are_not_folded_into_plain_letters(): void
+    {
+        Client::factory()->create(['name' => 'Straße']);
+        Client::factory()->create(['name' => 'Søren']);
+        Client::factory()->create(['name' => 'Łukasz']);
+
+        $this->check(['name' => 'Strasse'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+
+        $this->check(['name' => 'Soren'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+
+        $this->check(['name' => 'Lukasz'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_letters_that_are_not_accents_still_match_in_upper_and_lower_case(): void
+    {
+        Client::factory()->create(['name' => 'Straße']);
+
+        $this->check(['name' => 'STRAßE'])
+            ->assertOk()
+            ->assertExactJson(['name' => true, 'phone' => false]);
+    }
+
+    public function test_a_letter_from_the_latin_extended_additional_block_matches_its_plain_letter(): void
+    {
+        Client::factory()->create(['name' => 'Ḥamid']);
+
+        $this->check(['name' => 'Hamid'])
+            ->assertOk()
+            ->assertExactJson(['name' => true, 'phone' => false]);
+    }
+
+    public function test_a_name_stored_with_its_accents_split_from_their_letters_matches_the_plain_name(): void
+    {
+        Client::factory()->create(['name' => "Joa\u{0303}o Silva"]);
+
+        $this->check(['name' => 'Joao Silva'])
+            ->assertOk()
+            ->assertExactJson(['name' => true, 'phone' => false]);
+    }
+
     public function test_a_partial_name_does_not_match(): void
     {
         Client::factory()->create(['name' => 'Ana Maria']);
@@ -137,6 +183,32 @@ class DuplicateClientCheckTest extends TestCase
         $this->check(['phone' => '+351 91234'])
             ->assertOk()
             ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_a_phone_keeps_every_character_other_than_the_listed_ones(): void
+    {
+        Client::factory()->create(['phone' => '912345678']);
+
+        $this->check(['phone' => '912.345.678'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+
+        $this->check(['phone' => '912345678 (casa)'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+
+        $this->check(['phone' => '912/345/678'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+    }
+
+    public function test_a_phone_with_kept_characters_matches_the_same_phone(): void
+    {
+        Client::factory()->create(['phone' => '912.345.678']);
+
+        $this->check(['phone' => '912.345.678'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => true]);
     }
 
     public function test_an_empty_phone_is_not_flagged_even_when_a_client_has_none(): void

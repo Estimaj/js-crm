@@ -5,18 +5,21 @@ namespace App\Support;
 final class Phone
 {
     /**
-     * The digits of a phone, without spaces, dashes, brackets or an explicit +351 or 00351 prefix. A bare 351 is kept.
+     * The phone without its spaces, dashes and brackets, and without an explicit +351 or 00351 prefix. A bare 351 is
+     * kept. Every other character is kept too, so a dot or a letter stops a phone matching the same digits without it.
      */
-    public static function digitsWithoutPrefix(string $phone): string
+    public static function normalised(string $phone): string
     {
-        $signedDigits = (string) preg_replace('/[^\d+]/', '', $phone);
+        $withoutSeparators = (string) preg_replace('/[\s\p{Zs}\p{Pd}\p{Ps}\p{Pe}]/u', '', $phone);
 
-        if (str_starts_with($signedDigits, '+351')) {
-            $signedDigits = substr($signedDigits, 4);
-        } elseif (str_starts_with($signedDigits, '00351')) {
-            $signedDigits = substr($signedDigits, 5);
+        if (str_starts_with($withoutSeparators, '+351')) {
+            return substr($withoutSeparators, 4);
         }
 
-        return (string) preg_replace('/\D/', '', $signedDigits);
+        if (str_starts_with($withoutSeparators, '00351')) {
+            return substr($withoutSeparators, 5);
+        }
+
+        return $withoutSeparators;
     }
 }

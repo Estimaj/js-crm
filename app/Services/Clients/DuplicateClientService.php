@@ -21,14 +21,19 @@ final class DuplicateClientService
     public function check(?string $name, ?string $phone): array
     {
         $typedName = $name === null ? '' : PersonName::folded($name);
-        $typedPhone = $phone === null ? '' : Phone::digitsWithoutPrefix($phone);
+        $typedPhone = $phone === null ? '' : Phone::normalised($phone);
 
         $clients = Client::query()->get(['name', 'phone']);
 
         return [
             'name' => $typedName !== '' && $clients->contains(fn (Client $client) => PersonName::folded($client->name) === $typedName),
-            'phone' => strlen($typedPhone) >= self::MIN_PHONE_DIGITS
-                && $clients->contains(fn (Client $client) => $client->phone !== null && Phone::digitsWithoutPrefix($client->phone) === $typedPhone),
+            'phone' => $this->hasEnoughDigits($typedPhone)
+                && $clients->contains(fn (Client $client) => $client->phone !== null && Phone::normalised($client->phone) === $typedPhone),
         ];
+    }
+
+    private function hasEnoughDigits(string $phone): bool
+    {
+        return strlen((string) preg_replace('/\D/', '', $phone)) >= self::MIN_PHONE_DIGITS;
     }
 }
