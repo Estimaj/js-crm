@@ -22,7 +22,7 @@ Remove the entry in the PR that pays the debt.
 
 ### eslint-plugin-react is forced onto ESLint 10
 
-- **Where**: `package.json` (the `overrides` block) and the ESLint 10 bump that needs it.
-- **Shortcut**: An npm override tells npm to resolve `eslint-plugin-react`'s `eslint` peer against the root `eslint` (10.x), which its declared range (`^9.7` at most) does not include. No `eslint-plugin-react` rule is active in `eslint.config.js` today, so nothing lints through it.
-- **Why**: `eslint-plugin-react` 7.37.5, its latest release, declares no ESLint 10 support, so `npm ci` fails with ERESOLVE without the override.
-- **Fix**: Delete the override once a release of `eslint-plugin-react` lists ESLint 10 in its peer range (`npm view eslint-plugin-react peerDependencies`), or drop the plugin if no rule needs it. No issue tracks it yet.
+- **Where**: `package.json` (the `overrides` block), and `eslint.config.js`, which spreads `react.configs.flat.recommended` and `react.configs.flat['jsx-runtime']`. The plugin's rules run on every lint.
+- **Shortcut**: An npm override tells npm to resolve `eslint-plugin-react`'s `eslint` peer against the root `eslint` (10.x). The plugin's declared peer range stops at `^9.7`, so the override is a peer-range workaround, not a declared compatibility. Lint passes with the plugin's rules active.
+- **Why**: `eslint-plugin-react` 7.37.5, its latest release, declares no ESLint 10 peer, so `npm ci` fails with ERESOLVE without the override.
+- **Fix**: Delete the override once a release of `eslint-plugin-react` lists ESLint 10 in its peer range (`npm view eslint-plugin-react peerDependencies`), or drop the plugin if the React rules are no longer needed. No issue tracks it yet.
