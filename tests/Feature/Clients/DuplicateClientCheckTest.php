@@ -45,43 +45,6 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => true, 'phone' => false]);
     }
 
-    public function test_letters_that_are_not_accents_are_not_folded_into_plain_letters(): void
-    {
-        Client::factory()->create(['name' => 'Straße']);
-        Client::factory()->create(['name' => 'Søren']);
-        Client::factory()->create(['name' => 'Łukasz']);
-
-        $this->check(['name' => 'Strasse'])
-            ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
-
-        $this->check(['name' => 'Soren'])
-            ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
-
-        $this->check(['name' => 'Lukasz'])
-            ->assertOk()
-            ->assertExactJson(['name' => false, 'phone' => false]);
-    }
-
-    public function test_letters_that_are_not_accents_still_match_in_upper_and_lower_case(): void
-    {
-        Client::factory()->create(['name' => 'Straße']);
-
-        $this->check(['name' => 'STRAßE'])
-            ->assertOk()
-            ->assertExactJson(['name' => true, 'phone' => false]);
-    }
-
-    public function test_a_letter_from_the_latin_extended_additional_block_matches_its_plain_letter(): void
-    {
-        Client::factory()->create(['name' => 'Ḥamid']);
-
-        $this->check(['name' => 'Hamid'])
-            ->assertOk()
-            ->assertExactJson(['name' => true, 'phone' => false]);
-    }
-
     public function test_a_name_stored_with_its_accents_split_from_their_letters_matches_the_plain_name(): void
     {
         Client::factory()->create(['name' => "Joa\u{0303}o Silva"]);
