@@ -22,10 +22,11 @@ interface Check {
  * The "Cliente já existente" warning for Nome and Telefone on a Client form, new or being edited, and on the new-Client
  * fields of the appointment dialog.
  *
- * A field is checked when it is left with a value that differs from its latest check. Never on focus, while typing,
- * when the form opens, or when a value is filled in by the form itself (see resetTo). Each reply sets only the warning
- * of the field it checked, and a failed check shows nothing and blocks nothing. Every check sends excludeClientId, so
- * the Client being edited never warns about its own name or phone.
+ * A field is checked when staff change it and leave it, with a value that differs from its latest check. A value that
+ * matches a check which came back shows that reply again. Never on focus, while typing, when the form opens, or for a
+ * value the form itself set (see resetTo) that staff left unchanged. Each reply sets only the warning of the field it
+ * checked, and a failed check shows nothing and blocks nothing. Every check sends excludeClientId, so the Client being
+ * edited never warns about its own name or phone.
  */
 export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     const [flags, setFlags] = useState<DuplicateFlags>({ name: false, phone: false });
@@ -35,6 +36,10 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
         name: { value: values.name, reply: null },
         phone: { value: values.phone, reply: null },
     });
+
+    // Whether staff changed a field since its latest check, or since the form set its value (see resetTo). A field left with the value
+    // it was last checked with is sent again only when it was changed, for example one cleared and retyped.
+    const changed = useRef<Record<DuplicateField, boolean>>({ name: false, phone: false });
 
     // The values the form holds now, for telling whether a reply is still current.
     const currentValues = useRef(values);
@@ -46,6 +51,7 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
 
     // A staff member typed in a field: its warning clears until the field is left again.
     const markChanged = useCallback((field: DuplicateField) => {
+        changed.current[field] = true;
         setFlags((current) => (current[field] ? { ...current, [field]: false } : current));
     }, []);
 
@@ -57,6 +63,7 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
             name: { value: next.name, reply: null },
             phone: { value: next.phone, reply: null },
         };
+        changed.current = { name: false, phone: false };
         setFlags({ name: false, phone: false });
     }, []);
 
@@ -73,11 +80,16 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
             if (previous.value === value) {
                 if (previous.reply !== null) {
                     setFlags((current) => ({ ...current, [field]: previous.reply === true }));
+                    return;
                 }
 
-                return;
+                // No reply to show yet: the value is the one the form set, or a check still on its way. Only a field staff changed is sent.
+                if (!changed.current[field]) {
+                    return;
+                }
             }
 
+            changed.current[field] = false;
             const check: Check = { value, reply: null };
             latest.current[field] = check;
 

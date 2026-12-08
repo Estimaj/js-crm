@@ -393,8 +393,15 @@ export default function AppointmentDialog({
                         duplicates={duplicates}
                         onPickClient={pickClient}
                         onPickNewClient={pickNewClient}
-                        onNewClientName={(value) => setData('new_client_name', value)}
-                        onNewClientPhone={(value) => setData('new_client_phone', value)}
+                        onNewClientName={(value) => {
+                            setData('new_client_name', value);
+                            // Typing resolves the error an earlier save left, so the warning can show again once the field is left.
+                            clearErrors('new_client_name');
+                        }}
+                        onNewClientPhone={(value) => {
+                            setData('new_client_phone', value);
+                            clearErrors('new_client_phone');
+                        }}
                     />
                 )}
 
