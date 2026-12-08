@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Reports where the stacked implementation runner is: whether it is running, what
-# it is on now, which tickets are stacked, failed or stopped, and the next step.
+# step it is on now, which tickets are failed or stopped, and the next step. Stacked
+# tickets are finished and left out; `spec N` lists a spec's tickets, stacked ones too.
 # It reads the state folder and the process list and changes nothing.
 #
 # Usage: scripts/runner-status.sh             report on the runner
@@ -50,7 +51,7 @@ case "$lock" in
     stale*) echo "Run lock: stale, left by pid ${lock#stale }. The next run takes it over." ;;
 esac
 
-# What the run is doing now: the newest log file under the issue it is on.
+# What the run is doing now: the step of the newest log file under the issue it is on.
 if [ -n "$pids" ] && [ -n "$active" ]; then
     last=$(find "$STATE_DIR/issue-$active" -name '*.log' -type f -exec stat -f '%m %N' {} + 2>/dev/null \
         | sort -rn | head -n 1 || true)
@@ -58,21 +59,24 @@ if [ -n "$pids" ] && [ -n "$active" ]; then
     if [ -n "$last" ]; then
         mtime=${last%% *}
         file=${last#* }
-        echo "Now: #$active, $(basename "$(dirname "$file")")/$(basename "$file"), $(( ($(date +%s) - mtime) / 60 )) min ago"
-        echo "     $(tail -n 1 "$file" | cut -c1-160)"
+        rel=${file#"$STATE_DIR/issue-$active/"}
+        # implement-1.log is implement attempt 1; round-1/security.log is the security reviewer of round 1.
+        step=$(sed -E \
+            -e 's#^implement-([0-9]+)[^/]*\.log$#implement, attempt \1#' \
+            -e 's#^review-([0-9]+)[^/]*\.log$#review, attempt \1#' \
+            -e 's#^round-([0-9]+)/(.*)\.log$#round \1, \2#' <<<"$rel")
+        echo "Now: #$active, $step, $(( ($(date +%s) - mtime) / 60 )) min ago"
     else
         echo "Now: #$active (no log yet)"
     fi
 fi
 
-echo
-echo "Stack:"
-if [ -z "$latest" ]; then
-    echo "  nothing stacked or started yet"
-else
+# Only the tickets that need attention: running, stopped or failed. Stacked tickets are left out.
+rows=""
+if [ -n "$latest" ]; then
     while IFS=$'\t' read -r n st _ url; do
         case "$st" in
-            stacked) label=stacked ;;
+            stacked) continue ;;
             failed) label=failed ;;
             in_progress)
                 if [ -n "$pids" ] && [ "$n" = "$active" ]; then label=running; else label=stopped; fi
@@ -80,8 +84,16 @@ else
             *) label=$st ;;
         esac
         title=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .title' <<<"$issues" | tr '\t' ' ')
-        printf '  #%-5s %-9s %s %s\n' "$n" "$label" "$title" "$url"
+        rows+=$(printf '  #%-5s %-9s %s %s' "$n" "$label" "$title" "$url")$'\n'
     done <<<"$latest"
+fi
+
+echo
+if [ -z "$latest" ]; then
+    echo "Stack: nothing stacked or started yet"
+elif [ -n "$rows" ]; then
+    echo "Attention:"
+    printf '%s' "$rows"
 fi
 
 failed=$(awk -F'\t' '$2 == "failed" { print $1 }' <<<"$latest")
