@@ -201,6 +201,25 @@ SH);
         $this->assertStringContainsString('Verdict: changes', (string) file_get_contents($this->dir.'/state/issue-5/round-1/reviewer-comments.md'));
     }
 
+    public function test_the_implement_prompt_leaves_the_full_suite_and_the_nested_review_to_ci_and_the_runner(): void
+    {
+        $this->runStack('pass', 1);
+
+        $prompt = (string) file_get_contents($this->dir.'/state/issue-5/implement-1.prompt.md');
+        $this->assertStringContainsString('Do not run the full test suite', $prompt);
+        $this->assertStringContainsString('Do not call the code-review skill', $prompt);
+    }
+
+    public function test_the_uiux_check_runs_even_when_ci_is_red(): void
+    {
+        $p = $this->runStack('fail', 1, ['FAKE_UI_ATTEMPTS' => '1']);
+
+        $this->assertNotSame(0, $p->getExitCode());
+        $round = $this->dir.'/state/issue-5/round-1';
+        $this->assertFileExists($round.'/uiux-comment.md');
+        $this->assertStringNotContainsString('skipped, CI is', (string) file_get_contents($round.'/browser-check'));
+    }
+
     public function test_red_ci_sends_its_log_to_the_next_attempt(): void
     {
         $this->runStack('fail', 2);

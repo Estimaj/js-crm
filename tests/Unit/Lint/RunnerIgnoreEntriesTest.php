@@ -60,15 +60,6 @@ final class RunnerIgnoreEntriesTest extends TestCase
         $this->assertMatchesRegularExpression('/ignores:\s*\[[^\]]*\'\.claude\/worktrees\/\*\*\'[^\]]*\'\.runner\/\*\*\'/', $this->read('eslint.config.js'));
     }
 
-    public function test_the_quality_generator_does_not_walk_the_state_folder_or_the_claude_folder(): void
-    {
-        preg_match('/const SKIPPED_DIRS = \[(.*?)\];/', $this->read('scripts/generate-quality.php'), $m);
-
-        $this->assertNotEmpty($m, 'SKIPPED_DIRS was not found');
-        $this->assertContains('.claude', array_map(fn ($d) => trim($d, " '"), explode(',', $m[1])));
-        $this->assertContains('.runner', array_map(fn ($d) => trim($d, " '"), explode(',', $m[1])));
-    }
-
     public function test_the_vite_dev_server_does_not_watch_them(): void
     {
         $this->assertMatchesRegularExpression('/ignored:\s*\[[^\]]*\'\*\*\/\.claude\/worktrees\/\*\*\'[^\]]*\'\*\*\/\.runner\/\*\*\'/', $this->read('vite.config.js'));

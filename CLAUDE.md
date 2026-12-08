@@ -17,7 +17,6 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
 - [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary. Use these terms in issues, specs and code.
 - [`docs/architecture.md`](docs/architecture.md): how the app is laid out.
 - [`docs/golden-principles.md`](docs/golden-principles.md): the rules every change follows.
-- [`docs/quality.md`](docs/quality.md): quality grades for the layers and domains.
 - [`docs/tech-debt.md`](docs/tech-debt.md): known shortcuts and how to record them.
 - [`docs/deployment.md`](docs/deployment.md): deploying to the shared host over FTP, with `vendor.zip`.
 - Decision records:

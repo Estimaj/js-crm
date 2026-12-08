@@ -147,9 +147,9 @@ SH);
         return array_values(array_filter(explode("\n", $this->file('events'))));
     }
 
-    public function test_with_green_ci_both_states_run_the_stack_is_up_for_the_review_and_stops_after_it(): void
+    public function test_both_states_run_the_stack_is_up_for_the_review_and_stops_after_it(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""');
+        $p = $this->snippet('uiux_review 5 7 1 main ""');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // A stop first clears any stack left by an earlier run, so the first start is empty.
@@ -163,7 +163,7 @@ SH);
 
     public function test_the_review_is_told_what_ran_where_the_screenshots_are_and_that_it_runs_no_browser_test(): void
     {
-        $this->snippet('uiux_review 5 7 1 main pass ""');
+        $this->snippet('uiux_review 5 7 1 main ""');
         $prompt = $this->file('prompt-review');
 
         $this->assertStringContainsString('Browser check: ran: empty and demo states', $prompt);
@@ -175,7 +175,7 @@ SH);
 
     public function test_with_a_plan_the_review_is_pointed_at_the_planning_report_for_the_pages_left_out(): void
     {
-        $this->snippet('uiux_review 5 7 1 main pass ""');
+        $this->snippet('uiux_review 5 7 1 main ""');
         $prompt = $this->file('prompt-review');
 
         $this->assertStringContainsString('The page plan is in '.$this->dir.'/state/issue-5/round-1/plan.json', $prompt);
@@ -185,7 +185,7 @@ SH);
 
     public function test_each_pass_gets_its_own_state_and_artifacts_folder(): void
     {
-        $this->snippet('uiux_review 5 7 1 main pass ""');
+        $this->snippet('uiux_review 5 7 1 main ""');
 
         $this->assertSame($this->dir.'/state/issue-5/round-1', trim($this->file('dusk-dir')));
         $this->assertFileExists($this->dir.'/state/issue-5/round-1/dusk-empty.log');
@@ -204,7 +204,7 @@ SH);
 
     public function test_the_app_is_stopped_even_when_the_review_fails(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_REVIEWER_FAILS' => '1']);
+        $p = $this->snippet('uiux_review 5 7 1 main ""', ['FAKE_REVIEWER_FAILS' => '1']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // The stack is up for the review and stopped after it, so a failing review cannot leave it up.
@@ -213,23 +213,9 @@ SH);
         $this->assertFileDoesNotExist($this->dir.'/stack-is-up');
     }
 
-    public function test_with_ci_not_green_there_is_no_app_and_the_review_says_why(): void
-    {
-        $p = $this->snippet('uiux_review 5 7 1 main fail ""');
-        $prompt = $this->file('prompt-review');
-
-        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame(['review', 'review'], $this->events());
-        $this->assertSame("down\n", $this->file('stack-at-review'));
-        $this->assertStringContainsString('The app is not running', $prompt);
-        $this->assertStringContainsString('why there are no screenshots: CI is fail', $prompt);
-        $this->assertStringNotContainsString('php artisan dusk', $prompt);
-        $this->assertSame("skipped, CI is fail\n", $this->round('browser-check'));
-    }
-
     public function test_a_failed_preflight_skips_the_app_and_the_review_says_why(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass "Docker is not running."');
+        $p = $this->snippet('uiux_review 5 7 1 main "Docker is not running."');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertSame(['review', 'review'], $this->events());
@@ -240,7 +226,7 @@ SH);
     public function test_a_stack_whose_assets_return_404_fails_the_preflight_and_the_review_runs_read_only(): void
     {
         $msg = 'The login page needs http://localhost:8123/build/assets/app.js, which returned 404.';
-        $p = $this->snippet('post_start_comment 5 7 1 review pending "resources/js/app.tsx" "waits for CI"; uiux_review 5 7 1 main pass ""', ['FAKE_VERIFY_ERROR' => $msg]);
+        $p = $this->snippet('post_start_comment 5 7 1 review pending "resources/js/app.tsx" "waits for the page plan"; uiux_review 5 7 1 main ""', ['FAKE_VERIFY_ERROR' => $msg]);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // The start comment is edited to state the missing asset.
@@ -257,7 +243,7 @@ SH);
     public function test_a_selenium_container_that_does_not_answer_skips_the_baseline_passes_as_an_environment_fault(): void
     {
         $msg = 'Environment fault: the Selenium container does not answer at http://localhost:4444. Start selenium/standalone-chrome on that port; the browser passes are skipped.';
-        $p = $this->snippet('pre=$(browser_preflight) || true; uiux_review 5 7 1 main pass "$pre"', ['FAKE_PREFLIGHT_ERROR' => $msg]);
+        $p = $this->snippet('pre=$(browser_preflight) || true; uiux_review 5 7 1 main "$pre"', ['FAKE_PREFLIGHT_ERROR' => $msg]);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         // No stack start and no Dusk pass: only the preflight and the reviewers run.
@@ -274,7 +260,7 @@ SH);
 
     public function test_a_stack_that_fails_to_start_is_stopped_and_the_review_runs_without_screenshots(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_UP_FAILS' => '1']);
+        $p = $this->snippet('uiux_review 5 7 1 main ""', ['FAKE_UP_FAILS' => '1']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertSame(['down stop', 'up ', 'down stop', 'review', 'review'], $this->events());
@@ -284,7 +270,7 @@ SH);
 
     public function test_a_stack_that_will_not_stop_is_reported(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_DOWN_FAILS' => '1']);
+        $p = $this->snippet('uiux_review 5 7 1 main ""', ['FAKE_DOWN_FAILS' => '1']);
 
         $this->assertSame(0, $p->getExitCode());
         $this->assertStringContainsString('could not stop the stack', $p->getErrorOutput());
@@ -293,7 +279,7 @@ SH);
 
     public function test_a_failed_empty_pass_is_reported_and_the_populated_pass_still_runs(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_DUSK_FAIL' => 'empty']);
+        $p = $this->snippet('uiux_review 5 7 1 main ""', ['FAKE_DUSK_FAIL' => 'empty']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertContains('dusk demo', $this->events());
@@ -307,7 +293,7 @@ SH);
 
     public function test_a_demo_data_that_does_not_load_skips_the_populated_pass(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_DEMO_FAILS' => '1']);
+        $p = $this->snippet('uiux_review 5 7 1 main ""', ['FAKE_DEMO_FAILS' => '1']);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertSame(['down stop', 'up ', 'up verify-login', 'dusk empty', 'up demo-data', 'down stop', 'review', 'review'], $this->events());
@@ -318,7 +304,7 @@ SH);
     {
         $head = trim((new Process(['git', '-C', $this->dir.'/repo', 'rev-parse', 'HEAD'], null, $this->gitEnv()))->mustRun()->getOutput());
 
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""', ['FAKE_REVIEWER_COMMITS' => '1', 'FAKE_REVIEWER_DIRTIES' => '1']);
+        $p = $this->snippet('uiux_review 5 7 1 main ""', ['FAKE_REVIEWER_COMMITS' => '1', 'FAKE_REVIEWER_DIRTIES' => '1']);
 
         $after = trim((new Process(['git', '-C', $this->dir.'/repo', 'rev-parse', 'HEAD'], null, $this->gitEnv()))->mustRun()->getOutput());
         $status = (new Process(['git', '-C', $this->dir.'/repo', 'status', '--porcelain'], null, $this->gitEnv()))->mustRun()->getOutput();
@@ -330,14 +316,14 @@ SH);
 
     public function test_a_clean_run_leaves_the_branch_alone_without_a_warning(): void
     {
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""');
+        $p = $this->snippet('uiux_review 5 7 1 main ""');
 
         $this->assertStringNotContainsString('changed the branch', $p->getErrorOutput());
     }
 
     public function test_the_comment_is_headed_with_the_round_and_the_name_and_needs_the_understanding_and_left_out_sections(): void
     {
-        $this->snippet('uiux_review 5 7 1 main pass ""');
+        $this->snippet('uiux_review 5 7 1 main ""');
         $prompt = $this->file('prompt-review');
 
         $this->assertSame("## Round 1: UI/UX\n", $this->file('heading'));
@@ -379,7 +365,7 @@ SH);
 rm -f "$(round_dir 5 1)/plan.json"
 (sleep 1; printf '{"pages":[{"page":"obligations","path":"/obligations","reason":"changed"}]}' > "$(round_dir 5 1)/plan.json") &
 UIUX_PLAN_PID=$!
-uiux_review 5 7 1 main pass ""
+uiux_review 5 7 1 main ""
 SH);
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
@@ -391,7 +377,7 @@ SH);
     {
         unlink($this->dir.'/state/issue-5/round-1/plan.json');
 
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""');
+        $p = $this->snippet('uiux_review 5 7 1 main ""');
         $prompt = $this->file('prompt-review');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
@@ -415,7 +401,7 @@ printf '## Round 1: UI/UX\\n\\nVerdict: unverified the dialog\\n' > $round/uiux-
 echo https://github.com/o/r/pull/7#issuecomment-1 > $round/uiux-comment-url
 SH);
 
-        $p = $this->snippet('uiux_review 5 7 1 main pass ""; collect_reviewers 5 1 1; tail -n 1 "$(round_dir 5 1)/reviewers.tsv"');
+        $p = $this->snippet('uiux_review 5 7 1 main ""; collect_reviewers 5 1 1; tail -n 1 "$(round_dir 5 1)/reviewers.tsv"');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertSame("UI/UX\tunverified the dialog\thttps://github.com/o/r/pull/7#issuecomment-1\n", $p->getOutput());
