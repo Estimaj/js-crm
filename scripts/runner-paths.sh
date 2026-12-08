@@ -52,16 +52,17 @@ runner_paths() {
 # ---------------------------------------------------------------- run lock
 #
 # One run at a time per repository, because every run builds in the same worktree and the
-# same Docker stack. The lock is the folder <state>/run.lock, made with an atomic mkdir. It
-# holds three files: pid (written last, so a folder with a pid is complete), started (the
-# start time `ps` reports for that pid) and command. A real run and --uiux-dry-run take it,
-# a plain --dry-run and --help do not. It is authoritative. The pgrep probe in
-# runner_pids (scripts/runner-lib.sh) only tells, cheaply and across checkouts, that a run
-# is going: checking it and then starting is a race that only the lock closes.
+# same Docker stack. The lock is the folder <state>/run.lock. It holds three files: pid (written
+# last), started (the start time `ps` reports for that pid) and command. The folder is built whole
+# in <state>/run.lock.new.<pid> and then renamed into place, so it never exists half written: a
+# run that finds a lock sees all three files or none. A real run and --uiux-dry-run take it, a
+# plain --dry-run and --help do not. It is authoritative. The pgrep probe in runner_pids
+# (scripts/runner-lib.sh) only tells, cheaply and across checkouts, that a run is going: checking
+# it and then starting is a race that only the lock closes.
 #
-# A lock is stale when its pid is gone, or is alive with a different start time (the pid was
-# reused, for example after a reboot). A process the user may not signal still counts as alive.
-# Only calls that exist on both macOS and GNU systems are used: mkdir, mv, kill -0 and ps.
+# A lock is stale when its pid is gone, or is alive with a different start time (the pid was reused,
+# for example after a reboot). A process the user may not signal still counts as alive.
+# Only calls that exist on both macOS and GNU systems are used: mkdir, mv, kill -0, ps and find.
 
 runner_lock_dir() { printf '%s/run.lock' "$STATE_DIR"; }
 
@@ -90,8 +91,9 @@ runner_lock_pid() { # lock-dir
 }
 
 # Prints "free", "held <pid>" or "stale <pid>" (the pid is "unknown" for a folder with no usable pid).
-# It reads only. A folder without a pid may be one that is being written at this moment, so wait
-# a second before calling it stale.
+# It reads only. A lock is renamed into place whole, so a folder without a pid is not one being written:
+# it is a leftover from an earlier version of this script or a bare mkdir. Wait a second before calling
+# it stale anyway, in case such an older run is still writing it.
 runner_lock_state() {
     local dir pid started
     dir=$(runner_lock_dir)
@@ -111,44 +113,88 @@ runner_lock_state() {
     echo "held $pid"
 }
 
+# Builds a complete lock folder at $1 for this process ($$), with the command line $2. The pid goes last.
+runner_lock_build() { # dir command-line
+    rm -rf "$1"
+    mkdir "$1" 2>/dev/null || return 1
+    printf '%s\n' "$2" >"$1/command" || return 1
+    runner_proc_start "$$" >"$1/started" || return 1
+    printf '%s\n' "$$" >"$1/pid" || return 1
+}
+
+# Renames the folder built at $1 to $2, the lock. Returns 0 only when $2 is now this process's lock. mv
+# cannot refuse an existing folder: it moves $1 inside it, so that is looked for afterwards and undone.
+# The pid in $2 settles it, because a nested copy that a reaper moved away with its folder leaves no
+# trace of $1 anywhere.
+runner_lock_publish() { # built-dir lock-dir
+    local name
+    name=$(basename "$1")
+    [ -e "$2" ] || mv "$1" "$2" 2>/dev/null || true
+    if [ ! -e "$1" ] && [ ! -e "$2/$name" ] && [ "$(runner_lock_pid "$2")" = "$$" ]; then
+        return 0
+    fi
+    rm -rf "$2/$name" "$1"
+    return 1
+}
+
+# Removes a stale lock. Only one run does it at a time, holding the folder run.lock.reaping, and it looks
+# at the lock again once it holds that: a stale folder cannot change or go away except by this, so what
+# it renames aside is the folder it judged. Renaming first and checking afterwards cannot work, because
+# between the first look and the rename another run may have taken the lock and written its own folder,
+# and that one would be moved. A run that finds the guard taken waits a moment and looks again. A guard
+# older than a minute belongs to a run that died inside this function, and is removed.
+runner_lock_reap() {
+    local dir guard aside
+    dir=$(runner_lock_dir)
+    guard="$dir.reaping"
+    aside="$dir.stale.$$"
+    if ! mkdir "$guard" 2>/dev/null; then
+        find "$guard" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null || true
+        sleep 0.1
+        return 0
+    fi
+    case "$(runner_lock_state)" in
+        stale*)
+            rm -rf "$aside"
+            if mv "$dir" "$aside" 2>/dev/null; then
+                rm -rf "$aside"
+            fi
+            ;;
+    esac
+    rmdir "$guard" 2>/dev/null || true
+}
+
 # Takes the lock for this process ($$) and records the command line given. Returns 0 when it holds
 # the lock. Returns 1 when a live run holds it, and sets LOCK_HOLDER to that run's pid. A stale lock
-# is renamed to run.lock.stale.<pid>.<n>, which has one winner when runs race for it, and then
-# removed: the only deletion this script does besides releasing its own lock.
+# is renamed to run.lock.stale.<pid> by runner_lock_reap, which has one winner, and then removed: the
+# only deletion this script does besides releasing its own lock and clearing its own scratch folders.
+# When runs race for a stale lock, the rename of a built folder into place is what picks the winner.
 runner_lock_acquire() { # command-line
-    local dir state pid aside attempt=0
+    local dir tmp state attempt=0
     dir=$(runner_lock_dir)
+    tmp="$dir.new.$$"
     mkdir -p "$STATE_DIR"
     while [ "$attempt" -lt 20 ]; do
         attempt=$((attempt + 1))
-        if mkdir "$dir" 2>/dev/null; then
-            printf '%s\n' "$1" >"$dir/command"
-            runner_proc_start "$$" >"$dir/started"
-            printf '%s\n' "$$" >"$dir/pid"
+        if [ ! -d "$tmp" ] && ! runner_lock_build "$tmp" "$1"; then
+            rm -rf "$tmp"
+            break
+        fi
+        if runner_lock_publish "$tmp" "$dir"; then
             return 0
         fi
         state=$(runner_lock_state)
         case "$state" in
             free) continue ;;
             held*)
+                rm -rf "$tmp"
                 LOCK_HOLDER=${state#held }
                 return 1
                 ;;
         esac
-        pid=${state#stale }
-        aside="$dir.stale.$$.$attempt"
-        mv "$dir" "$aside" 2>/dev/null || continue
-        if [ "$(runner_lock_pid "$aside")" != "$pid" ]; then
-            # The lock changed hands between the check and the rename, so what was moved is a live
-            # run's lock. Put it back. If the name was taken meanwhile, leave it where it is.
-            if mkdir "$dir" 2>/dev/null; then
-                mv "$aside"/* "$dir"/ 2>/dev/null || true
-                rmdir "$aside" 2>/dev/null || true
-            fi
-            continue
-        fi
-        rm -rf "$aside"
+        runner_lock_reap
     done
+    rm -rf "$tmp"
     LOCK_HOLDER=unknown
     return 1
 }
