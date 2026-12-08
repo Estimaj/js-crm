@@ -42,12 +42,12 @@ export function useDuplicateClientCheck({ enabled, values }: Options) {
         currentValues.current = { name, phone };
     }, [name, phone]);
 
-    // The user typed in a field: its warning clears until the field is left again.
+    // A staff member typed in a field: its warning clears until the field is left again.
     const markChanged = useCallback((field: DuplicateField) => {
         setFlags((current) => (current[field] ? { ...current, [field]: false } : current));
     }, []);
 
-    // The user left a field. A value that differs from the latest check is sent. A value that matches it shows that
+    // A staff member left a field. A value that differs from the latest check is sent. A value that matches it shows that
     // check's reply again, so a warning comes back when the field is left with the value it still has.
     const leftField = useCallback(
         (field: DuplicateField, value: string) => {

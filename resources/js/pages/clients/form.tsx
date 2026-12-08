@@ -20,7 +20,7 @@ interface ClientValues {
 }
 
 export default function ClientsForm({ client }: { client: ClientValues | null }) {
-    const { data, setData, post, put, errors, processing } = useForm({
+    const { data, setData, post, put, errors, clearErrors, processing } = useForm({
         name: client?.name ?? '',
         phone: client?.phone ?? '',
         email: client?.email ?? '',
@@ -62,6 +62,7 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
                             value={data.name}
                             onChange={(e) => {
                                 setData('name', e.target.value);
+                                clearErrors('name');
                                 duplicates.markChanged('name');
                             }}
                             onBlur={(e) => duplicates.leftField('name', e.target.value)}
@@ -77,6 +78,7 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
                             value={data.phone}
                             onChange={(e) => {
                                 setData('phone', e.target.value);
+                                clearErrors('phone');
                                 duplicates.markChanged('phone');
                             }}
                             onBlur={(e) => duplicates.leftField('phone', e.target.value)}
