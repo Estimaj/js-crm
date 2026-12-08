@@ -22,11 +22,12 @@ interface Check {
  * The "Cliente já existente" warning for Nome and Telefone on a Client form, new or being edited, and on the new-Client
  * fields of the appointment dialog.
  *
- * A field is checked when staff change it and leave it, with a value that differs from its latest check. A value that
- * matches a check which came back shows that reply again. Never on focus, while typing, when the form opens, or for a
- * value the form itself set (see resetTo) that staff left unchanged. Each reply sets only the warning of the field it
- * checked, and a failed check shows nothing and blocks nothing. Every check sends excludeClientId, so the Client being
- * edited never warns about its own name or phone.
+ * A field is checked when staff change it and leave it. A blank value is never checked. A value that differs from its
+ * latest check is sent. A value that matches it shows that check's reply again once the reply has come back, and is sent
+ * again only when that check still has no reply and staff changed the field. Never on focus, while typing, when the form
+ * opens, or for a value the form itself set (see resetTo) that staff left unchanged. Each reply sets only the warning of
+ * the field it checked, and a failed check shows nothing and blocks nothing. Every check sends excludeClientId, so the
+ * Client being edited never warns about its own name or phone.
  */
 export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     const [flags, setFlags] = useState<DuplicateFlags>({ name: false, phone: false });
@@ -37,8 +38,9 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
         phone: { value: values.phone, reply: null },
     });
 
-    // Whether staff changed a field since its latest check, or since the form set its value (see resetTo). A field left with the value
-    // it was last checked with is sent again only when it was changed, for example one cleared and retyped.
+    // Whether staff typed in a field since its latest check was sent, or since the form set its value (see resetTo). It
+    // matters only for a latest check with no reply yet: that value is sent again when this is set, for example after it was
+    // cleared and retyped.
     const changed = useRef<Record<DuplicateField, boolean>>({ name: false, phone: false });
 
     // The values the form holds now, for telling whether a reply is still current.
@@ -56,8 +58,8 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     }, []);
 
     // The form itself set these values, for example a search filling the new-Client fields or a picked Client clearing them.
-    // They become the baseline: a field left with them is not checked, every warning clears, and a reply still on its way
-    // for an earlier value is dropped.
+    // They become the baseline: a field left unchanged with them is not checked, every warning clears, and a reply still on
+    // its way for an earlier value is dropped.
     const resetTo = useCallback((next: Record<DuplicateField, string>) => {
         latest.current = {
             name: { value: next.name, reply: null },
@@ -68,7 +70,8 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     }, []);
 
     // A staff member left a field. A value that differs from the latest check is sent. A value that matches it shows that
-    // check's reply again, so a warning comes back when the field is left with the value it still has.
+    // check's reply again once it has come back. A value that matches a check with no reply yet is sent only when staff
+    // changed the field: a failed check retyped, a prefill cleared and retyped, or a value typed and reverted within one focus.
     const leftField = useCallback(
         (field: DuplicateField, value: string) => {
             if (value.trim() === '') {
