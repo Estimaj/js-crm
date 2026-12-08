@@ -23,7 +23,7 @@ Remove the entry in the PR that pays the debt.
 ### Duplicate warning has no unit tests
 
 - **Where**: `resources/js/hooks/use-duplicate-client-check.ts` (when a field is checked and which reply is kept), `resources/js/components/duplicate-client-warning.tsx` and the Nome and Telefone hints in `resources/js/pages/clients/form.tsx`.
-- **Shortcut**: The hook's rules have no test. A field is checked only when it is left after a change, a reply for a value the field no longer holds is dropped, a failed check shows nothing, and no check runs when the form opens. Nothing tests that a hint gives way to a required error, or that Editar cliente shows no hint. `tests/Feature/Clients/DuplicateClientCheckTest.php` covers the endpoint only.
+- **Shortcut**: The hook's rules have no test. A field is checked only when it is left after a change, a reply for a value the field no longer holds is dropped, a failed check shows nothing, and no check runs when the form opens. Nothing tests that a hint gives way to a required error, or that Editar cliente sends its own id with each check so its own values never warn. `tests/Feature/Clients/DuplicateClientCheckTest.php` covers the endpoint only.
 - **Why**: Issue #323 rules out adding a JavaScript test runner, and the repo has no other test layer for the frontend. Issue #368's acceptance criteria ask for a hand check in the browser instead.
 - **Fix**: The same as the entry above: give `resources/js` a test layer, then move these rules under test. No issue tracks it yet.
 
