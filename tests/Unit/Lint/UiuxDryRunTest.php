@@ -376,7 +376,7 @@ SH);
     {
         $this->commitFile('resources/js/pages/obligations.tsx');
 
-        $p = $this->dryRun('UIUX_DRY_RUN=""; uiux_review 5 7 1 main pass ""');
+        $p = $this->dryRun('UIUX_DRY_RUN=""; uiux_review 5 7 1 main ""');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertFileDoesNotExist($this->dir.'/state/issue-5/round-1/dry-run');
@@ -389,7 +389,7 @@ SH);
         $this->commitFile('resources/js/pages/obligations.tsx');
         $load = $config === '' ? '' : "load_reviewers $config; ";
 
-        return $this->dryRun('UIUX_DRY_RUN=""; '.$load.'uiux_review 5 7 1 main pass ""; collect_reviewers 5 1 1; tail -n 1 "$(round_dir 5 1)/reviewers.tsv"', $env);
+        return $this->dryRun('UIUX_DRY_RUN=""; '.$load.'uiux_review 5 7 1 main ""; collect_reviewers 5 1 1; tail -n 1 "$(round_dir 5 1)/reviewers.tsv"', $env);
     }
 
     /** @return list<string> */

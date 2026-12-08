@@ -7,7 +7,9 @@
 #   2. Run /mattpocock-skills:implement on the issue, in headless Claude Code.
 #   3. Push the branch and open a PR whose base is the previous branch.
 #   4. Run /mattpocock-skills:code-review against the parent branch, with its
-#      findings written to JSON. GitHub runs CI on the PR meanwhile.
+#      findings written to JSON. GitHub runs CI on the PR meanwhile, and the
+#      UI/UX check (on tickets with UI files) starts at once beside them: it
+#      waits for neither CI nor the code review.
 #   5. Wait for CI. If it is red, or the review has "important" findings, feed
 #      the failing job logs and the findings back into
 #      /mattpocock-skills:implement and go back to step 3. Stop after
@@ -102,6 +104,8 @@ STATE_FILE=""
 IMPLEMENT_UNCHANGED=0
 # Pid of the UI/UX planning session of the current round, when the ticket has UI files.
 UIUX_PLAN_PID=""
+# Pid of the background job that runs the UI/UX check of the current round (see stack_issue).
+UIUX_JOB_PID=""
 # The label a stacked pull request gets when its UI/UX check was unverified.
 NEEDS_CHECK_LABEL=needs-human-check
 
@@ -469,6 +473,8 @@ implement() { # issue title branch parent attempt feedback
         echo "This worktree is on branch $branch, stacked on $parent. Work on this issue only."
         echo "Commit your work to this branch and leave nothing uncommitted. End every commit message with: $(co_author)"
         echo "Do not push, and do not open, edit, close or merge pull requests: the driver script does that."
+        echo "Do not run the full test suite: it takes about five minutes and CI runs it on the pull request. Run only the test files for the code you change. The commit hook checks the staged files, and CI also runs PHPStan, tsc and the format checks. Running tsc or PHPStan yourself is fine, they take seconds."
+        echo "Do not call the code-review skill: the driver script reviews the branch after you finish."
         echo "Change GLOSSARY.md or files in docs/adr/ only when this issue's acceptance criteria ask for it, and then only as they describe. Otherwise leave them alone; if the issue seems to need another glossary or ADR change, say so in your final message instead."
         if [ -n "$feedback" ]; then
             echo
@@ -1201,7 +1207,7 @@ collect_reviewers() { # issue round [with-uiux: 1 when the ticket has UI files]
 # ---------------------------------------------------------------- browser check
 
 # The UI/UX check runs only on tickets with UI files. The planning session writes the
-# page plan early. After CI has finished, with green CI and a working preflight, the
+# page plan early. As soon as the plan is there, with a working preflight, the
 # runner runs the browser test on every planned page twice: on a fresh database
 # (empty), then after the demo data is loaded (demo). Then the review session looks at
 # the screenshots and posts the comment. Otherwise the review runs without screenshots
@@ -1285,12 +1291,13 @@ run_browser_passes() { # round-dir
     echo "$status"
 }
 
-# Runs the UI/UX check of a round, once CI has finished. The planning session wrote the
-# page plan while the other reviewers ran. With a plan, green CI and a working preflight,
+# Runs the UI/UX check of a round. It does not wait for CI or for the code review: the loop
+# starts it beside them, and CI only decides the round later. The planning session wrote the
+# page plan while the other reviewers ran. With a plan and a working preflight,
 # the browser passes run first, then the review session reads the screenshots and posts
 # the comment. Otherwise (no plan included) the review runs without screenshots and says why. Writes the browser-check status to the round's browser-check file.
-uiux_review() { # issue pr round parent ci preflight-failure
-    local n=$1 pr=$2 round=$3 parent=$4 ci=$5 pre=$6 dir before mode=none detail status
+uiux_review() { # issue pr round parent preflight-failure
+    local n=$1 pr=$2 round=$3 parent=$4 pre=$5 dir before mode=none detail status
     dir=$(round_dir "$n" "$round")
     # A marker from an earlier run of this round must not make this one stop a stack it did not start.
     rm -f "$dir/stack-running"
@@ -1306,9 +1313,6 @@ uiux_review() { # issue pr round parent ci preflight-failure
     elif [ -n "$pre" ]; then
         status="skipped, preflight failed: $pre"
         detail="the preflight checks failed, so the app was not started: $pre"
-    elif [ "$ci" != pass ]; then
-        status="skipped, CI is $ci"
-        detail="CI is $ci, so the app was not started"
     else
         # An interrupt must not leave the stack running.
         trap 'stop_stack_for "$dir" || true; exit 130' INT TERM
@@ -1321,7 +1325,7 @@ uiux_review() { # issue pr round parent ci preflight-failure
                 *"preflight failed"*)
                     detail="the preflight checks failed, so the app was not used: ${status#skipped, preflight failed: }"
                     # The asset check needs the running stack, so the start comment
-                    # first said "waits for CI". State the reason there too.
+                    # first said "waits for the page plan". State the reason there too.
                     if [ -s "$dir/start-comment-id" ]; then
                         sed "s|^- Browser check: .*|- Browser check: $(printf '%s' "$status" | sed 's/[|&\\]/\\&/g')|" "$dir/start-comment.md" >"$dir/start-comment.new" \
                             && mv "$dir/start-comment.new" "$dir/start-comment.md"
@@ -1391,7 +1395,7 @@ uiux_dry_run() { # issue
     pre=$(browser_preflight) || pre=${pre:-the preflight checks failed}
     # The plan runs first and alone, as nothing else needs the worktree meanwhile.
     run_uiux_plan "$n" "$pr" "$round" "$parent"
-    uiux_review "$n" "$pr" "$round" "$parent" pass "$pre"
+    uiux_review "$n" "$pr" "$round" "$parent" "$pre"
     if [ -s "$dir/dry-run/comment.md" ]; then
         echo "The comment is $dir/dry-run/comment.md; its images are in $dir/dry-run/attachments/"
     else
@@ -1637,24 +1641,31 @@ stack_issue() { # issue title branch parent
             echo "#$n round $attempt: no UI path changed since round $reuse, so the UI/UX reviewer does not run"
         elif [ -n "$ui" ]; then
             pre=$(browser_preflight) || pre=${pre:-the preflight checks failed}
-            if [ -n "$pre" ]; then bstate="skipped, preflight failed: $pre"; else bstate="waits for CI"; fi
+            if [ -n "$pre" ]; then bstate="skipped, preflight failed: $pre"; else bstate="waits for the page plan"; fi
             printf '%s\n' "$bstate" >"$rdir/browser-check"
         fi
         post_start_comment "$n" "$pr" "$attempt" review pending "$ui" "$bstate"
 
         # Standards, Spec and Security start without waiting for CI, which runs alongside them.
         start_reviewers "$n" "$pr" "$attempt" "$parent"
-        # The UI/UX planning session needs no CI either: its page plan drives the browser check.
+        # The UI/UX check (page plan, browser passes, review) needs neither CI nor the code review, so
+        # it starts now and runs beside them. It is one background job because the review waits for the
+        # plan with `wait`, which only works on the job's own child. CI still decides the round below.
+        UIUX_JOB_PID=""
         if [ -n "$ui" ] && [ -z "$reuse" ]; then
-            run_uiux_plan "$n" "$pr" "$attempt" "$parent" &
-            UIUX_PLAN_PID=$!
+            (
+                run_uiux_plan "$n" "$pr" "$attempt" "$parent" &
+                UIUX_PLAN_PID=$!
+                uiux_review "$n" "$pr" "$attempt" "$parent" "$pre"
+            ) &
+            UIUX_JOB_PID=$!
         fi
         review "$n" "$parent" "$attempt"
         imp=$(important_count "$dir/review-$attempt.json")
         ci=$(wait_for_ci "$pr" "$rdir/ci-pending.txt")
-        # The UI/UX check runs once CI has finished, on tickets with UI files only.
-        [ -z "$ui" ] || [ -n "$reuse" ] || uiux_review "$n" "$pr" "$attempt" "$parent" "$ci" "$pre"
         wait_for_reviewers
+        [ -z "$UIUX_JOB_PID" ] || wait "$UIUX_JOB_PID" || true
+        UIUX_JOB_PID=""
         collect_reviewers "$n" "$attempt" "$([ -n "$ui" ] && echo 1 || echo 0)"
         # The index is written after the last reviewer has posted.
         finish_round "$n" "$attempt" "$ci" "$rdir/reviewers.tsv"
@@ -1738,14 +1749,25 @@ resolve_paths() {
     WORKTREE=${WORKTREE:-$DEFAULT_WORKTREE}
 }
 
+# Stops the UI/UX job of a round that ended early (die in the code review), so it does not outlive
+# the run. Its INT/TERM trap stops the Docker stack; the wait lets that finish before the lock is released.
+stop_uiux_job() {
+    if [ -n "$UIUX_JOB_PID" ] && kill -0 "$UIUX_JOB_PID" 2>/dev/null; then
+        kill_tree "$UIUX_JOB_PID"
+        wait "$UIUX_JOB_PID" 2>/dev/null || true
+    fi
+    return 0
+}
+
 # Takes the run lock, or stops with the pid of the run that holds it. The lock is released by an
 # EXIT trap, which runs on a normal exit, after die, and on INT, TERM and HUP. Only SIGKILL skips it,
 # and then the next run finds a stale lock and takes it over. The trap is not inherited by the
 # background subshells and the watchdog, so they cannot release it early, and a later `trap - INT TERM`
 # (see uiux_review) leaves it alone. An exec keeps the pid, so scripts/runner-start.sh may exec into this.
+# The trap also stops a UI/UX job that is still running (see stop_uiux_job).
 take_run_lock() { # the script's arguments
     runner_lock_acquire "$0 $*" || die "another run holds the lock (pid ${LOCK_HOLDER:-unknown}, $(runner_lock_dir)). Check it with scripts/runner-status.sh; once that run ends, run this again."
-    trap runner_lock_release EXIT
+    trap 'stop_uiux_job; runner_lock_release' EXIT
 }
 
 main() {
