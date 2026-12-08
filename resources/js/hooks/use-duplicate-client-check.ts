@@ -19,12 +19,13 @@ interface Check {
 }
 
 /**
- * The "Cliente já existente" warning for Nome and Telefone on a Client form, new or being edited.
+ * The "Cliente já existente" warning for Nome and Telefone on a Client form, new or being edited, and on the new-Client
+ * fields of the appointment dialog.
  *
  * A field is checked when it is left with a value that differs from its latest check. Never on focus, while typing,
- * when the form opens, or when a value is filled in by the form itself. Each reply sets only the warning of the field
- * it checked, and a failed check shows nothing and blocks nothing. Every check sends excludeClientId, so the Client
- * being edited never warns about its own name or phone.
+ * when the form opens, or when a value is filled in by the form itself (see resetTo). Each reply sets only the warning
+ * of the field it checked, and a failed check shows nothing and blocks nothing. Every check sends excludeClientId, so
+ * the Client being edited never warns about its own name or phone.
  */
 export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     const [flags, setFlags] = useState<DuplicateFlags>({ name: false, phone: false });
@@ -46,6 +47,17 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     // A staff member typed in a field: its warning clears until the field is left again.
     const markChanged = useCallback((field: DuplicateField) => {
         setFlags((current) => (current[field] ? { ...current, [field]: false } : current));
+    }, []);
+
+    // The form itself set these values, for example a search filling the new-Client fields or a picked Client clearing them.
+    // They become the baseline: a field left with them is not checked, every warning clears, and a reply still on its way
+    // for an earlier value is dropped.
+    const resetTo = useCallback((next: Record<DuplicateField, string>) => {
+        latest.current = {
+            name: { value: next.name, reply: null },
+            phone: { value: next.phone, reply: null },
+        };
+        setFlags({ name: false, phone: false });
     }, []);
 
     // A staff member left a field. A value that differs from the latest check is sent. A value that matches it shows that
@@ -85,5 +97,7 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
         [excludeClientId],
     );
 
-    return { flags, markChanged, leftField };
+    return { flags, markChanged, leftField, resetTo };
 }
+
+export type DuplicateCheck = ReturnType<typeof useDuplicateClientCheck>;

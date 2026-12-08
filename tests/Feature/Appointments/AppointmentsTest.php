@@ -273,6 +273,47 @@ class AppointmentsTest extends TestCase
         $this->assertSame($client->id, Appointment::query()->sole()->client_id);
     }
 
+    public function test_a_new_client_whose_name_matches_an_existing_one_is_created_again(): void
+    {
+        $existing = Client::factory()->create(['name' => 'Ana Nova', 'phone' => '911222333']);
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)
+            ->post('/appointments', [
+                'new_client_name' => 'Ana Nova',
+                'new_client_phone' => '966000111',
+                'service_id' => $service->id,
+                'date' => '2026-11-23',
+                'start_time' => '10:00',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $created = Client::query()->whereKeyNot($existing->id)->sole();
+        $this->assertSame('Ana Nova', $created->name);
+        $this->assertSame('966000111', $created->phone);
+        $this->assertSame($created->id, Appointment::query()->sole()->client_id);
+    }
+
+    public function test_a_new_client_whose_phone_matches_an_existing_one_is_created_again(): void
+    {
+        $existing = Client::factory()->create(['name' => 'Bia Antiga', 'phone' => '911 222 333']);
+        $service = Service::factory()->create();
+
+        $this->actingAs($this->user)
+            ->post('/appointments', [
+                'new_client_name' => 'Carla Nova',
+                'new_client_phone' => '911222333',
+                'service_id' => $service->id,
+                'date' => '2026-11-23',
+                'start_time' => '10:00',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $created = Client::query()->whereKeyNot($existing->id)->sole();
+        $this->assertSame('Carla Nova', $created->name);
+        $this->assertSame($created->id, Appointment::query()->sole()->client_id);
+    }
+
     public function test_a_booking_needs_a_client(): void
     {
         $service = Service::factory()->create();
