@@ -9,7 +9,8 @@ use Symfony\Component\Process\Process;
 use Tests\Unit\Lint\Concerns\RunnerSandbox;
 
 /**
- * The run lock: an atomic `mkdir <state>/run.lock` holding the holder's pid, its start time and its command.
+ * The run lock: a folder `<state>/run.lock` holding the holder's pid, its start time and its command, built whole and
+ * renamed into place.
  * A real run and `--uiux-dry-run` take it, a plain `--dry-run` and `--help` do not, an EXIT trap releases it,
  * and a lock whose pid is gone, or whose pid now belongs to another process, is stale and can be taken over.
  */
@@ -339,6 +340,66 @@ SH);
             sort($results);
             $this->assertSame(['lost', 'won'], $results, "round $round");
         }
+    }
+
+    public function test_the_lock_appears_with_all_three_files_in_it(): void
+    {
+        // mv is wrapped to look at the folder at the moment it is renamed into place. A lock made with mkdir and
+        // filled afterwards would show a folder without a pid to a run that looks in between, and that run
+        // would take the lock as stale.
+        $log = $this->tmp.'/publish.log';
+        $p = $this->lib('mv() { if [ "$2" = "$STATE_DIR/run.lock" ]; then for f in command started pid; do [ -s "$1/$f" ] || echo "missing $f" >>'.$log.'; done; echo published >>'.$log.'; fi; command mv "$@"; }; runner_lock_acquire first; echo "rc=$?"');
+
+        $this->assertSame("rc=0\n", $p->getOutput(), $p->getErrorOutput());
+        $this->assertSame("published\n", file_get_contents($log));
+        $this->assertSame([], glob($this->state.'/run.lock.new.*') ?: [], 'the folder it was built in is gone');
+    }
+
+    public function test_a_run_that_judged_the_lock_stale_looks_again_before_it_removes_anything(): void
+    {
+        // Another run took the lock after this one read it as stale. The first verdict is forged as "stale", the
+        // way it read before the other run came; every later look is real. The holder's lock must stay as it is.
+        $holder = $this->holder();
+        $dead = $this->deadPid();
+        $p = $this->lib(<<<SH
+eval "\$(declare -f runner_lock_state | sed '1s/runner_lock_state/real_lock_state/')"
+runner_lock_state() { if [ ! -e "\$STATE_DIR/looked" ]; then touch "\$STATE_DIR/looked"; echo "stale $dead"; else real_lock_state; fi; }
+runner_lock_acquire second; echo "rc=\$? holder=\$LOCK_HOLDER"
+SH);
+
+        $this->assertSame("rc=1 holder=$holder\n", $p->getOutput(), $p->getErrorOutput());
+        $this->assertSame("held $holder", $this->lockState());
+        $this->assertSame('holder', trim((string) file_get_contents($this->state.'/run.lock/command')));
+        $inside = array_map('basename', glob($this->state.'/run.lock/*') ?: []);
+        sort($inside);
+        $this->assertSame(['command', 'pid', 'started'], $inside, 'nothing was put inside the live lock');
+        $this->assertSame([], glob($this->state.'/run.lock.*') ?: [], 'no folder or guard was left behind');
+    }
+
+    public function test_a_reaping_guard_left_by_a_run_that_died_is_cleared_after_a_minute(): void
+    {
+        $dead = $this->deadPid();
+        $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
+        mkdir($this->state.'/run.lock.reaping');
+        touch($this->state.'/run.lock.reaping', time() - 120);
+
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$?"');
+
+        $this->assertSame("rc=0\n", $p->getOutput(), $p->getErrorOutput());
+        $this->assertDirectoryDoesNotExist($this->state.'/run.lock.reaping');
+    }
+
+    public function test_a_run_gives_up_on_a_stale_lock_while_another_run_is_still_reaping_it(): void
+    {
+        $dead = $this->deadPid();
+        $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
+        mkdir($this->state.'/run.lock.reaping');
+
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$? holder=$LOCK_HOLDER"');
+
+        $this->assertSame("rc=1 holder=unknown\n", $p->getOutput(), $p->getErrorOutput());
+        $this->assertSame("stale $dead", $this->lockState(), 'the stale lock is untouched');
+        $this->assertSame([], glob($this->state.'/run.lock.new.*') ?: [], 'it cleaned up after itself');
     }
 
     public function test_a_real_run_refuses_to_start_while_another_run_holds_the_lock(): void
