@@ -5,6 +5,7 @@ namespace Tests\Browser;
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\User;
@@ -35,6 +36,9 @@ trait CreatesAppointments
 
     /** @var list<Client> */
     private array $createdClients = [];
+
+    /** @var list<Product> */
+    private array $createdProducts = [];
 
     /** The Staff member the browser signs in as: the seeded testing login. */
     protected function signedInStaff(): User
@@ -72,6 +76,12 @@ trait CreatesAppointments
     protected function serviceCategoryCreated(array $attributes = []): ServiceCategory
     {
         return $this->createdCategories[] = ServiceCategory::factory()->create($attributes);
+    }
+
+    /** A Product the test needs, removed after the test. */
+    protected function productCreated(array $attributes = []): Product
+    {
+        return $this->createdProducts[] = Product::factory()->create($attributes);
     }
 
     /** A Client the test needs, removed after the test. */
@@ -119,6 +129,10 @@ trait CreatesAppointments
             $category->forceDelete();
         }
 
+        foreach ($this->createdProducts as $product) {
+            $product->forceDelete();
+        }
+
         foreach ($this->createdStaff as $staff) {
             $staff->delete();
         }
@@ -126,6 +140,7 @@ trait CreatesAppointments
         $this->createdAppointments = [];
         $this->createdCategories = [];
         $this->createdClients = [];
+        $this->createdProducts = [];
         $this->createdServices = [];
         $this->createdStaff = [];
     }
