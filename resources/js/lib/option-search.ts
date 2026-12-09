@@ -1,4 +1,4 @@
-// One choice of a searchable select: the value it stores, the text shown, and optional extra text that is searched but not shown as the choice's name.
+// One choice of a searchable select: the value it stores, the text shown, and optional extra text that is used only for matching.
 export interface SelectOption {
     value: string;
     label: string;
@@ -18,7 +18,7 @@ function foldSearch(text: string): string {
         .toLowerCase();
 }
 
-// Whether an option matches what was typed in a searchable select. Every word typed must appear in the text shown, in any order, ignoring case and accents, so "silva maria" finds "Maria Silva". A search with no letters is a digits search: it also matches the digits of the option's extra text, so spaces and punctuation do not count on either side (a Client's phone). An empty search matches every option.
+// Whether an option matches what was typed in a searchable select. Every word typed must appear in the text shown, in any order, ignoring case and accents, so "silva maria" finds "Maria Silva". A search with no letters is a digits search: it also matches the digits of the option's extra text, so spaces and punctuation do not count on either side. An empty search matches every option.
 export function matchesOption(option: SelectOption, query: string): boolean {
     const words = foldSearch(query)
         .split(/\s+/)
@@ -42,7 +42,7 @@ export function matchesOption(option: SelectOption, query: string): boolean {
     return option.extra !== undefined && digitsOf(option.extra).includes(digitsOf(query));
 }
 
-// Whether a search is a digits (phone) search: it has digits and no letters, the same test matchesOption makes. Picking "+ Novo cliente" from a phone search fills Telefone, not Nome.
+// Whether a search is a digits (phone) search: it has digits and no letters, the same test matchesOption makes. What a digits search means is up to the caller.
 export function isPhoneSearch(query: string): boolean {
     return !/\p{L}/u.test(query) && digitsOf(query) !== '';
 }

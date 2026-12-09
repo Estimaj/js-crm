@@ -9,15 +9,15 @@ import type { ClientOption } from '@/types';
 
 const NEW_CLIENT_LABEL = '+ Novo cliente';
 
-// A Client as the Cliente field lists it: the name, then the phone when there is one. The phone is the option's extra text, which the search
-// matches by its digits.
+// A Client as the Cliente field lists it. The phone is the option's extra text, used only for matching by its digits; ClientLabel shows it
+// from the Client itself.
 const clientOption = (client: ClientOption): SelectOption => ({ value: String(client.id), label: client.name, extra: client.phone ?? undefined });
 
-function ClientLabel({ option }: { option: SelectOption }) {
+function ClientLabel({ option, phone }: { option: SelectOption; phone: string | null | undefined }) {
     return (
         <>
             {option.label}
-            {option.extra && <span className="text-muted-foreground"> · {option.extra}</span>}
+            {phone && <span className="text-muted-foreground"> · {phone}</span>}
         </>
     );
 }
@@ -48,6 +48,7 @@ export default function ClientField({
     onNewClientName: (value: string) => void;
     onNewClientPhone: (value: string) => void;
 }) {
+    const phoneOf = new Map(clients.map((client) => [String(client.id), client.phone]));
     const newClientFilled = newClientName !== '' || newClientPhone !== '';
 
     // "+ Novo cliente" already chosen: picking it again changes nothing, because the dialog would refill the price, duration and colour formula
@@ -71,7 +72,7 @@ export default function ClientField({
                     placeholder="Pesquisar cliente…"
                     emptyText="Nenhum cliente encontrado."
                     label="Cliente"
-                    renderOption={(option) => <ClientLabel option={option} />}
+                    renderOption={(option) => <ClientLabel option={option} phone={phoneOf.get(option.value)} />}
                     action={{ label: NEW_CLIENT_LABEL, chosen: newClient, onSelect: pickNewClient }}
                 />
             </FormField>
