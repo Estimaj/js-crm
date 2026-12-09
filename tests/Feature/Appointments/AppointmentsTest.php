@@ -9,6 +9,7 @@ use App\Models\ServiceCategory;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -467,6 +468,58 @@ class AppointmentsTest extends TestCase
         $this->assertSame('Fórmula nova', $appointment->colour_formula);
         $this->assertSame('Trazer toalha', $appointment->notes);
         $this->assertSame('pending', $appointment->status);
+    }
+
+    public function test_the_service_list_carries_each_services_category_name_and_leaves_out_archived_services(): void
+    {
+        $cuts = ServiceCategory::factory()->create(['name' => 'Cortes']);
+        $colours = ServiceCategory::factory()->create(['name' => 'Cores']);
+        $trim = Service::factory()->create(['name' => 'Aparar', 'service_category_id' => $cuts->id]);
+        $dye = Service::factory()->create(['name' => 'Coloração', 'service_category_id' => $colours->id]);
+        Service::factory()->create(['name' => 'Antigo', 'service_category_id' => $cuts->id])->delete();
+        // A Service in an archived category stays bookable, with its category name.
+        $old = ServiceCategory::factory()->create(['name' => 'Velhos']);
+        $kept = Service::factory()->create(['name' => 'Brushing', 'service_category_id' => $old->id]);
+        $old->delete();
+
+        $this->actingAs($this->user)
+            ->get('/appointments?date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 3)
+                ->where('services.0.id', $trim->id)
+                ->where('services.0.category_name', 'Cortes')
+                ->where('services.1.id', $kept->id)
+                ->where('services.1.category_name', 'Velhos')
+                ->where('services.2.id', $dye->id)
+                ->where('services.2.category_name', 'Cores'));
+    }
+
+    public function test_the_service_list_loads_the_category_names_without_a_query_per_service(): void
+    {
+        Service::factory()->count(5)->create();
+
+        DB::enableQueryLog();
+        $this->actingAs($this->user)->get('/appointments?date=2026-11-23')->assertOk();
+        $queries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'from "service_categories"'));
+        DB::disableQueryLog();
+
+        $this->assertCount(1, $queries);
+    }
+
+    public function test_an_appointment_row_carries_the_category_it_was_booked_with(): void
+    {
+        $booked = ServiceCategory::factory()->create(['name' => 'Cortes']);
+        $service = Service::factory()->create(['service_category_id' => $booked->id]);
+        $appointment = Appointment::factory()->create(['user_id' => $this->user->id, 'service_id' => $service->id]);
+        // The Service moves to another category and is archived; the Appointment keeps what it was booked with.
+        $service->update(['service_category_id' => ServiceCategory::factory()->create(['name' => 'Cores'])->id]);
+        $service->delete();
+
+        $this->actingAs($this->user)
+            ->get('/appointments?date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('appointments.0.id', $appointment->id)
+                ->where('appointments.0.service_category_name', 'Cortes'));
     }
 
     public function test_editing_validates_and_cannot_change_the_client(): void

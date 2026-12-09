@@ -2,10 +2,11 @@ import ClientField from '@/components/appointments/client-field';
 import DialogShell from '@/components/appointments/dialog-shell';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
+import SearchableSelect from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
-import { isPhoneSearch } from '@/lib/option-search';
+import { isPhoneSearch, type SelectOption } from '@/lib/option-search';
 import { selectClass } from '@/lib/select-class';
 import type { ClientOption } from '@/types';
 import { Link, router, useForm } from '@inertiajs/react';
@@ -14,6 +15,7 @@ import { FormEventHandler, useState } from 'react';
 export interface ServiceOption {
     id: number;
     name: string;
+    category_name: string;
     duration_minutes: number;
     price: string;
     uses_colour_formula: boolean;
@@ -31,6 +33,8 @@ export interface AppointmentItem {
     client_name: string;
     service_id: number;
     service_name: string;
+    // The category the Appointment was booked with, which may differ from its Service's category now.
+    service_category_name: string;
     time: string;
     price: string;
     price_label: string;
@@ -234,6 +238,14 @@ export default function AppointmentDialog({
     const service = services.find((s) => s.id === data.service_id);
     // An Appointment keeps its Service even after it is archived.
     const archivedService = appointment && !services.some((s) => s.id === appointment.service_id);
+    // The Serviço options, in the order the page sends them (by Service name). Each reads "Category · Service", which is also what the search
+    // matches. An archived Service stays as the Appointment's own option, first, marked and labelled with the category it was booked with.
+    const serviceOptions: SelectOption[] = [
+        ...(appointment && archivedService
+            ? [{ value: String(appointment.service_id), label: `${appointment.service_category_name} · ${appointment.service_name} (arquivado)` }]
+            : []),
+        ...services.map((s) => ({ value: String(s.id), label: `${s.category_name} · ${s.name}` })),
+    ];
     // A stored formula stays visible and editable even if the Service does not use one, so saving never drops it unseen.
     const usesColourFormula = (service?.uses_colour_formula ?? appointment?.uses_colour_formula ?? false) || data.colour_formula !== '';
 
@@ -406,18 +418,17 @@ export default function AppointmentDialog({
                 )}
 
                 <FormField label="Serviço" htmlFor="service" className="sm:col-span-2">
-                    <select id="service" className={selectClass} value={data.service_id} onChange={(e) => pickService(e.target.value)} required>
-                        <option value="" disabled>
-                            Escolher serviço
-                        </option>
-                        {archivedService && <option value={appointment.service_id}>{appointment.service_name} (arquivado)</option>}
-                        {services.map((s) => (
-                            <option key={s.id} value={s.id}>
-                                {s.name}
-                            </option>
-                        ))}
-                    </select>
-                    <InputError message={errors.service_id} />
+                    <SearchableSelect
+                        id="service"
+                        options={serviceOptions}
+                        value={data.service_id === '' ? '' : String(data.service_id)}
+                        onChange={pickService}
+                        required
+                        error={errors.service_id}
+                        placeholder="Pesquisar serviço…"
+                        emptyText="Nenhum serviço encontrado."
+                        label="Serviço"
+                    />
                 </FormField>
 
                 <FormField label="Data" htmlFor="date">
