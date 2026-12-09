@@ -1,9 +1,11 @@
+import DuplicateClientWarning from '@/components/duplicate-client-warning';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import type { DuplicateCheck } from '@/hooks/use-duplicate-client-check';
 import { matchesClient } from '@/lib/client-search';
 import { cn } from '@/lib/utils';
 import type { ClientOption } from '@/types';
@@ -31,7 +33,7 @@ function ClientLabel({ client }: { client: ClientOption }) {
     );
 }
 
-// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen. Picking "+ Novo cliente" fills them from the search text: the text is the name, or the phone when it is only digits. Staff type part of a name or phone to narrow the list.
+// The Cliente field of the Appointment dialog: the Client to book for, and the name and phone of a new Client when "+ Novo cliente" is chosen. Picking "+ Novo cliente" fills them from the search text: the text is the name, or the phone when it is only digits. Staff type part of a name or phone to narrow the list. The new-Client fields warn when they match an active Client (duplicates).
 export default function ClientField({
     clients,
     clientId,
@@ -39,6 +41,7 @@ export default function ClientField({
     newClientName,
     newClientPhone,
     errors,
+    duplicates,
     onPickClient,
     onPickNewClient,
     onNewClientName,
@@ -50,6 +53,7 @@ export default function ClientField({
     newClientName: string;
     newClientPhone: string;
     errors: { client_id?: string; new_client_name?: string; new_client_phone?: string };
+    duplicates: DuplicateCheck;
     onPickClient: (value: string) => void;
     onPickNewClient: (typed: string) => void;
     onNewClientName: (value: string) => void;
@@ -226,12 +230,36 @@ export default function ClientField({
                     {/* content-start keeps the rows of each field at the top of its cell. Without it, the Nome field's error row
                         stretches the Telefone field's rows and moves its input down. */}
                     <FormField label="Nome do novo cliente" htmlFor="new_client_name" className="content-start">
-                        <Input id="new_client_name" value={newClientName} onChange={(e) => onNewClientName(e.target.value)} />
-                        <InputError message={errors.new_client_name} />
+                        <Input
+                            id="new_client_name"
+                            value={newClientName}
+                            onChange={(e) => {
+                                onNewClientName(e.target.value);
+                                duplicates.markChanged('name');
+                            }}
+                            onBlur={(e) => duplicates.leftField('name', e.target.value)}
+                        />
+                        {errors.new_client_name ? (
+                            <InputError message={errors.new_client_name} />
+                        ) : (
+                            <DuplicateClientWarning show={duplicates.flags.name} />
+                        )}
                     </FormField>
                     <FormField label="Telefone" htmlFor="new_client_phone" className="content-start">
-                        <Input id="new_client_phone" value={newClientPhone} onChange={(e) => onNewClientPhone(e.target.value)} />
-                        <InputError message={errors.new_client_phone} />
+                        <Input
+                            id="new_client_phone"
+                            value={newClientPhone}
+                            onChange={(e) => {
+                                onNewClientPhone(e.target.value);
+                                duplicates.markChanged('phone');
+                            }}
+                            onBlur={(e) => duplicates.leftField('phone', e.target.value)}
+                        />
+                        {errors.new_client_phone ? (
+                            <InputError message={errors.new_client_phone} />
+                        ) : (
+                            <DuplicateClientWarning show={duplicates.flags.phone} />
+                        )}
                     </FormField>
                 </>
             )}

@@ -4,6 +4,7 @@ import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
 import { isPhoneSearch } from '@/lib/client-search';
 import { selectClass } from '@/lib/select-class';
 import type { ClientOption } from '@/types';
@@ -225,6 +226,11 @@ export default function AppointmentDialog({
     });
 
     const [newClient, setNewClient] = useState(clients.length === 0);
+    // The new-Client fields warn when they match an active Client. Only ClientField renders them, and only while "+ Novo cliente" is chosen.
+    const duplicates = useDuplicateClientCheck({
+        values: { name: data.new_client_name, phone: data.new_client_phone },
+        excludeClientId: null,
+    });
     const service = services.find((s) => s.id === data.service_id);
     // An Appointment keeps its Service even after it is archived.
     const archivedService = appointment && !services.some((s) => s.id === appointment.service_id);
@@ -272,6 +278,8 @@ export default function AppointmentDialog({
             new_client_phone: '',
             ...startFor(current.service_id, clientId),
         }));
+        // Choosing an existing Client shows no warning and runs no check.
+        duplicates.resetTo({ name: '', phone: '' });
     };
 
     // Picks "+ Novo cliente" with the Cliente search text: a name search fills Nome with the text searched for, and a phone search fills Telefone
@@ -281,13 +289,17 @@ export default function AppointmentDialog({
     const pickNewClient = (typed: string) => {
         clearErrors('client_id', 'new_client_name', 'new_client_phone');
         setNewClient(true);
+        // A phone search fills Telefone and leaves Nome as it is; any other search fills Nome.
+        const filled = isPhoneSearch(typed) ? { name: data.new_client_name, phone: typed } : { name: typed, phone: data.new_client_phone };
         setData((current) => ({
             ...current,
             client_id: '',
-            // A phone search fills Telefone and leaves Nome as it is; any other search fills Nome.
-            ...(isPhoneSearch(typed) ? { new_client_phone: typed } : { new_client_name: typed }),
+            new_client_name: filled.name,
+            new_client_phone: filled.phone,
             ...(newClient ? {} : startFor(current.service_id, '')),
         }));
+        // What the search filled in is not a change Staff made, so it is checked only once Staff change a field and leave it.
+        duplicates.resetTo(filled);
     };
 
     const submit =
@@ -314,6 +326,7 @@ export default function AppointmentDialog({
                     reset();
                     clearErrors();
                     setNewClient(false);
+                    duplicates.resetTo({ name: '', phone: '' });
                     setData((current) => ({ ...current, client_id: booked.client_id, date: booked.date, start_time: booked.start_time }));
                 },
             });
@@ -377,10 +390,18 @@ export default function AppointmentDialog({
                         newClientName={data.new_client_name}
                         newClientPhone={data.new_client_phone}
                         errors={errors}
+                        duplicates={duplicates}
                         onPickClient={pickClient}
                         onPickNewClient={pickNewClient}
-                        onNewClientName={(value) => setData('new_client_name', value)}
-                        onNewClientPhone={(value) => setData('new_client_phone', value)}
+                        onNewClientName={(value) => {
+                            setData('new_client_name', value);
+                            // Typing resolves the error an earlier save left, so the warning can show again once the field is left.
+                            clearErrors('new_client_name');
+                        }}
+                        onNewClientPhone={(value) => {
+                            setData('new_client_phone', value);
+                            clearErrors('new_client_phone');
+                        }}
                     />
                 )}
 
