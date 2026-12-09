@@ -13,9 +13,11 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
- * Lets a browser test create the Appointments it needs, with the existing
+ * Lets a browser test create the records it needs (Appointments, Services,
+ * Service categories, Products, Suppliers and Clients), with the existing
  * factories, instead of relying on seeded data. Everything created here is
- * removed after the test, so the seeded database is left as it was found.
+ * removed after the test, so the seeded database is left as it was found. It
+ * also holds the script that checks an open select list is as wide as its field.
  *
  * Appointments belong to the signed-in Staff member (the seeded testing
  * login) unless a Staff member is passed. Each one gets its own Client and

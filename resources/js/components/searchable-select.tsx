@@ -50,7 +50,7 @@ export default function SearchableSelect({
     error?: string;
     // Shown on the closed field while nothing is chosen, and in the search box.
     placeholder: string;
-    // Shown when the search matches no option.
+    // Shown when the search matches no option, and when the list has no option at all.
     emptyText: string;
     // The accessible label of the field.
     label: string;
@@ -217,7 +217,9 @@ export default function SearchableSelect({
                                     </CommandItem>
                                 ))}
                             </CommandList>
-                            {search !== '' && matches.length === 0 && <p className="text-muted-foreground py-6 text-center text-sm">{emptyText}</p>}
+                            {matches.length === 0 && (search !== '' || !action) && (
+                                <p className="text-muted-foreground py-6 text-center text-sm">{emptyText}</p>
+                            )}
                         </Command>
                     </PopoverContent>
                 </Popover>

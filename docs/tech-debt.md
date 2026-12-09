@@ -22,7 +22,7 @@ Remove the entry in the PR that pays the debt.
 
 ### Browser tests repeat the sign-in steps
 
-- **Where**: `openNewPurchaseForm` in `tests/Browser/PurchaseFormSearchTest.php`, `openNewServiceForm` in `tests/Browser/ServiceFormSearchTest.php`, and the same login steps in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentClientSearchTest.php` and `tests/Browser/SignInScreenshotsTest.php`.
+- **Where**: `openNewPurchaseForm` in `tests/Browser/PurchaseFormSearchTest.php`, `openNewServiceForm` in `tests/Browser/ServiceFormSearchTest.php`, and the same login steps in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentClientSearchTest.php`, `tests/Browser/AppointmentServiceSearchTest.php` and `tests/Browser/PageScreenshotsTest.php`.
 - **Shortcut**: Each test types the testing login into the sign-in screen itself, then visits its own page.
 - **Why**: Each test was written on its own and copied the steps of the one before.
 - **Fix**: Add one sign-in helper to the `CreatesAppointments` trait and have the browser tests call it. No issue tracks it yet.
