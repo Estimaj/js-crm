@@ -62,7 +62,7 @@ class AppointmentServiceSearchTest extends DuskTestCase
         });
     }
 
-    public function test_an_empty_servico_blocks_the_save(): void
+    public function test_an_empty_service_blocks_the_save(): void
     {
         $client = $this->clientCreated(['name' => 'Cliente Dusk '.Str::random(6)]);
 
@@ -80,7 +80,6 @@ class AppointmentServiceSearchTest extends DuskTestCase
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->press('Guardar')
-                ->pause(500)
                 // The dialog is still open and the browser flags the Serviço field, which is the one invalid input.
                 ->assertPresent('#service')
                 ->assertScript("document.querySelectorAll('#appointment-form input:invalid').length", 1)

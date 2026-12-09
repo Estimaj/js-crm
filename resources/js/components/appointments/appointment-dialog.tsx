@@ -238,14 +238,17 @@ export default function AppointmentDialog({
     const service = services.find((s) => s.id === data.service_id);
     // An Appointment keeps its Service even after it is archived.
     const archivedService = appointment && !services.some((s) => s.id === appointment.service_id);
-    // The Serviço options, in the order the page sends them (by Service name). Each reads "Category · Service", which is also what the search
-    // matches. An archived Service stays as the Appointment's own option, first, marked and labelled with the category it was booked with.
-    const serviceOptions: SelectOption[] = [
-        ...(appointment && archivedService
-            ? [{ value: String(appointment.service_id), label: `${appointment.service_category_name} · ${appointment.service_name} (arquivado)` }]
-            : []),
-        ...services.map((s) => ({ value: String(s.id), label: `${s.category_name} · ${s.name}` })),
-    ];
+    // The Serviço options, in Service name order with no grouping. Each reads "Category · Service", which is also what the search matches.
+    // An archived Service stays as the Appointment's own option, marked and labelled with the category it was booked with, at its place by name.
+    const serviceOptions: SelectOption[] = services.map((s) => ({ value: String(s.id), label: `${s.category_name} · ${s.name}` }));
+    if (appointment && archivedService) {
+        const archivedOption = {
+            value: String(appointment.service_id),
+            label: `${appointment.service_category_name} · ${appointment.service_name} (arquivado)`,
+        };
+        const after = services.findIndex((s) => s.name.localeCompare(appointment.service_name, 'pt', { sensitivity: 'base' }) > 0);
+        serviceOptions.splice(after === -1 ? serviceOptions.length : after, 0, archivedOption);
+    }
     // A stored formula stays visible and editable even if the Service does not use one, so saving never drops it unseen.
     const usesColourFormula = (service?.uses_colour_formula ?? appointment?.uses_colour_formula ?? false) || data.colour_formula !== '';
 
