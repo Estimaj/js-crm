@@ -27,7 +27,7 @@ class ServiceFormSearchTest extends DuskTestCase
 
         $this->browse(function (Browser $browser) use ($token, $hair) {
             $this->openNewServiceForm($browser)
-                // The Categoria search finds a category by its name, whatever the case and accents.
+                // The Categoria search finds a category by its name, whatever the case.
                 ->click('#service_category_id')
                 ->waitFor('input[cmdk-input]')
                 ->type('input[cmdk-input]', $token)
@@ -58,6 +58,11 @@ class ServiceFormSearchTest extends DuskTestCase
                 ->type('input[cmdk-input]', 'tinta')
                 ->waitUntil("document.querySelectorAll('[cmdk-item]').length === 1")
                 ->assertSeeIn('[cmdk-list]', 'Tinta '.$token)
+                // The Produto search ignores accents: "champo" finds "Champô".
+                ->clear('input[cmdk-input]')
+                ->type('input[cmdk-input]', 'champo '.$token)
+                ->waitUntil("document.querySelectorAll('[cmdk-item]').length === 1")
+                ->assertSeeIn('[cmdk-list]', 'Champô '.$token)
                 ->clear('input[cmdk-input]')
                 ->type('input[cmdk-input]', 'zzz'.$token)
                 ->waitForText('Nenhum produto encontrado.')
@@ -72,11 +77,18 @@ class ServiceFormSearchTest extends DuskTestCase
                 ->click('#service_category_id')
                 ->waitFor('input[cmdk-input]')
                 ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
-                ->assertScript("Math.abs(document.querySelector('[cmdk-root]').closest('[data-radix-popper-content-wrapper]').getBoundingClientRect().width - document.querySelector('#service_category_id').getBoundingClientRect().width) < 2", true);
+                ->assertScript($this->listAsWideAsField('#service_category_id'), true)
+                ->keys('input[cmdk-input]', '{escape}')
+                ->waitUntilMissing('input[cmdk-input]')
+                // The Produto list, opened at phone width, is as wide as its field too.
+                ->click('#product-0')
+                ->waitFor('input[cmdk-input]')
+                ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
+                ->assertScript($this->listAsWideAsField('#product-0'), true);
         });
     }
 
-    public function test_an_empty_categoria_or_produto_blocks_the_save(): void
+    public function test_an_empty_category_or_product_blocks_the_save(): void
     {
         $category = $this->serviceCategoryCreated(['name' => 'Categoria Dusk '.Str::random(6)]);
         $this->productCreated(['name' => 'Produto Dusk '.Str::random(6)]);
@@ -121,14 +133,22 @@ class ServiceFormSearchTest extends DuskTestCase
     /**
      * With no category at all, the Categoria field shows only its placeholder: no "create a category"
      * link in the field or its list, and the form cannot be saved. The Categorias link in the Serviços
-     * header is still there. The test needs an empty database, which a fresh stack from scripts/stack-up.sh gives.
+     * header is still there. The categories already in the database are archived for the test and restored after it.
      */
-    public function test_with_no_categories_the_categoria_field_shows_only_its_placeholder(): void
+    public function test_with_no_categories_the_category_field_shows_only_its_placeholder(): void
     {
-        if (ServiceCategory::query()->exists()) {
-            $this->markTestSkipped('Needs a database with no categories: a fresh stack from scripts/stack-up.sh holds none.');
-        }
+        $setAside = ServiceCategory::query()->pluck('id')->all();
+        ServiceCategory::query()->whereKey($setAside)->delete();
 
+        try {
+            $this->assertCategoryFieldShowsOnlyItsPlaceholder();
+        } finally {
+            ServiceCategory::onlyTrashed()->whereKey($setAside)->restore();
+        }
+    }
+
+    private function assertCategoryFieldShowsOnlyItsPlaceholder(): void
+    {
         $services = Service::query()->count();
 
         $this->browse(function (Browser $browser) {
@@ -156,6 +176,12 @@ class ServiceFormSearchTest extends DuskTestCase
         });
 
         $this->assertSame($services, Service::query()->count());
+    }
+
+    /** A script that is true when the open list is as wide as the field it belongs to. */
+    private function listAsWideAsField(string $field): string
+    {
+        return "Math.abs(document.querySelector('[cmdk-root]').closest('[data-radix-popper-content-wrapper]').getBoundingClientRect().width - document.querySelector('{$field}').getBoundingClientRect().width) < 2";
     }
 
     /** Signs in and opens the new Service form, waiting until the Categoria field is there. */
