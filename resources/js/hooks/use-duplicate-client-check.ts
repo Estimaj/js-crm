@@ -12,12 +12,11 @@ interface Options {
 }
 
 // The latest check of one field: the value it was for, and its reply once one came back. The first check of a field
-// is the value the form opened with. Nothing was sent for it, so its reply stays null. fromReset marks a value the form
-// set itself with resetTo, which nothing has been sent for either.
+// is the value the form opened with, and a value the form set itself with resetTo is a check too. Nothing was sent for
+// either, so its reply stays null.
 interface Check {
     value: string;
     reply: boolean | null;
-    fromReset: boolean;
 }
 
 /**
@@ -25,25 +24,25 @@ interface Check {
  * fields of the appointment dialog.
  *
  * A field is checked when staff change it and leave it. A blank value is never checked. A value that differs from its
- * latest check is sent. A value that matches it shows that check's reply once the reply has come back, and is not sent
- * again. The one exception is a value the form set itself (see resetTo): when staff changed that field and left it with
- * the same value, as a prefill typed and deleted back, it is sent. Never on focus, while typing, when the form opens, or
- * for a value the form set that staff left unchanged. Each reply sets only the warning of the field it checked, and a
- * failed check shows nothing and blocks nothing, so retyping it does not send it again. Every check sends
- * excludeClientId, so the Client being edited never warns about its own name or phone.
+ * latest check is sent. A value that matches a check whose reply has come back shows that reply, and is not sent again.
+ * A value that matches a check with no reply (it failed, or is still in flight) is sent again once staff have changed the
+ * field since. Never on focus, while typing, or when the form opens, and not for a value staff left unchanged, such as a
+ * value the form set itself (see resetTo). Each reply sets only the warning of the field it checked, and a failed check
+ * shows nothing and blocks nothing. Every check sends excludeClientId, so the Client being edited never warns about its
+ * own name or phone.
  */
 export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     const [flags, setFlags] = useState<DuplicateFlags>({ name: false, phone: false });
 
     // The latest check of each field, so a field left with the value it was last checked with is not sent again.
     const latest = useRef<Record<DuplicateField, Check>>({
-        name: { value: values.name, reply: null, fromReset: false },
-        phone: { value: values.phone, reply: null, fromReset: false },
+        name: { value: values.name, reply: null },
+        phone: { value: values.phone, reply: null },
     });
 
     // Whether staff typed in a field since its latest check was sent, or since the form set its value (see resetTo). It
-    // matters only for a value the form set (fromReset): that value is sent again when this is set, for example after a
-    // prefill was cleared and retyped.
+    // matters only for a latest check with no reply yet: that value is sent again when this is set, for example after a
+    // failed check was retyped, or a prefill was cleared and retyped.
     const changed = useRef<Record<DuplicateField, boolean>>({ name: false, phone: false });
 
     // The values the form holds now, for telling whether a reply is still current.
@@ -65,16 +64,16 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     // its way for an earlier value is dropped.
     const resetTo = useCallback((next: Record<DuplicateField, string>) => {
         latest.current = {
-            name: { value: next.name, reply: null, fromReset: true },
-            phone: { value: next.phone, reply: null, fromReset: true },
+            name: { value: next.name, reply: null },
+            phone: { value: next.phone, reply: null },
         };
         changed.current = { name: false, phone: false };
         setFlags({ name: false, phone: false });
     }, []);
 
     // A staff member left a field. A value that differs from the latest check is sent. A value that matches it shows that
-    // check's reply again once it has come back. A value that matches a check still on its way, or one that failed, is not
-    // sent again. The exception is a value the form set (fromReset), sent once staff changed the field and left it with it.
+    // check's reply again once it has come back. A value that matches a check with no reply yet, one still on its way or
+    // one that failed, is sent only when staff changed the field since that check.
     const leftField = useCallback(
         (field: DuplicateField, value: string) => {
             if (value.trim() === '') {
@@ -89,13 +88,13 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
                     return;
                 }
 
-                if (!previous.fromReset || !changed.current[field]) {
+                if (!changed.current[field]) {
                     return;
                 }
             }
 
             changed.current[field] = false;
-            const check: Check = { value, reply: null, fromReset: false };
+            const check: Check = { value, reply: null };
             latest.current[field] = check;
 
             postJson<DuplicateFlags>('/clients/duplicate-check', { [field]: value, exclude_client_id: excludeClientId })
