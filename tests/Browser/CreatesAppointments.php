@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -39,6 +40,9 @@ trait CreatesAppointments
 
     /** @var list<Product> */
     private array $createdProducts = [];
+
+    /** @var list<Supplier> */
+    private array $createdSuppliers = [];
 
     /** The Staff member the browser signs in as: the seeded testing login. */
     protected function signedInStaff(): User
@@ -82,6 +86,12 @@ trait CreatesAppointments
     protected function productCreated(array $attributes = []): Product
     {
         return $this->createdProducts[] = Product::factory()->create($attributes);
+    }
+
+    /** A Supplier the test needs, removed after the test. */
+    protected function supplierCreated(array $attributes = []): Supplier
+    {
+        return $this->createdSuppliers[] = Supplier::factory()->create($attributes);
     }
 
     /** A Client the test needs, removed after the test. */
@@ -133,6 +143,10 @@ trait CreatesAppointments
             $product->forceDelete();
         }
 
+        foreach ($this->createdSuppliers as $supplier) {
+            $supplier->forceDelete();
+        }
+
         foreach ($this->createdStaff as $staff) {
             $staff->delete();
         }
@@ -143,6 +157,7 @@ trait CreatesAppointments
         $this->createdProducts = [];
         $this->createdServices = [];
         $this->createdStaff = [];
+        $this->createdSuppliers = [];
     }
 
     /** How many of this test's Appointments the Staff member already has on that day. */
