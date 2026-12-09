@@ -74,7 +74,7 @@ SH);
         $p = $this->snippet("load_reviewers {$this->root}; load_implement; echo \"\$MODEL \$EFFORT\"");
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame('claude-haiku-5-5 xhigh', trim($p->getOutput()));
+        $this->assertSame('claude-sonnet-5-5 high', trim($p->getOutput()));
     }
 
     public function test_the_model_and_effort_flags_win_over_the_implement_entry(): void

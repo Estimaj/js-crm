@@ -51,10 +51,10 @@ final class ReviewersConfigTest extends TestCase
         $this->assertSame('claude-haiku-5-5', $this->config['models'][$this->config['reviewers']['uiux']['model']]['model']);
     }
 
-    public function test_the_implement_sessions_run_on_haiku_at_xhigh_from_their_own_entry(): void
+    public function test_the_implement_sessions_run_on_sonnet_at_high_from_their_own_entry(): void
     {
-        $this->assertSame('claude-haiku-5-5', $this->config['implement']['model']);
-        $this->assertSame('xhigh', $this->config['implement']['effort']);
+        $this->assertSame('claude-sonnet-5-5', $this->config['implement']['model']);
+        $this->assertSame('high', $this->config['implement']['effort']);
     }
 
     public function test_the_implement_sessions_have_a_wall_clock_limit_in_the_configuration(): void
