@@ -29,8 +29,11 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
         notes: client?.notes ?? '',
     });
 
-    // Only new Clients are checked for now: Editar cliente is not wired to the check yet.
-    const duplicates = useDuplicateClientCheck({ enabled: client === null, values: { name: data.name, phone: data.phone } });
+    // Editar cliente leaves its own Client out of the check, so its own name or phone never warns about itself.
+    const duplicates = useDuplicateClientCheck({
+        values: { name: data.name, phone: data.phone },
+        excludeClientId: client?.id ?? null,
+    });
 
     const title = client ? 'Editar cliente' : 'Novo cliente';
     const breadcrumbs: BreadcrumbItem[] = [
