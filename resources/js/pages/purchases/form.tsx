@@ -93,8 +93,8 @@ export default function PurchasesForm({
 
             <FormCard className="max-w-3xl">
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="grid min-w-0 gap-2">
                             <Label className={labelClass} htmlFor="supplier_id">
                                 Fornecedor
                             </Label>
@@ -147,8 +147,12 @@ export default function PurchasesForm({
                         <InputError message={errors.lines} />
 
                         {data.lines.map((line, index) => (
-                            <div key={index} className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
-                                <div className="grid gap-2">
+                            <div
+                                key={index}
+                                className="grid grid-cols-1 items-end gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                            >
+                                {/* min-w-0 lets a long Produto label truncate inside its cell instead of widening the line. */}
+                                <div className="grid min-w-0 gap-2">
                                     <Label className={labelClass} htmlFor={`product-${index}`}>
                                         Produto
                                     </Label>

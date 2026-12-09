@@ -21,9 +21,12 @@ class PurchaseFormSearchTest extends DuskTestCase
         $acme = $this->supplierCreated(['name' => 'Acme '.$token]);
         $this->supplierCreated(['name' => 'Beta '.$token]);
         $this->productCreated(['name' => 'Champô '.$token, 'unit' => 'g', 'content_quantity' => 987_000]);
-        $this->productCreated(['name' => 'Tinta '.$token, 'unit' => 'g', 'content_quantity' => 654_000]);
+        // A long name, like the seeded "Coloração 8.1 Louro Claro Acinzentado", to check the line still fits at phone width.
+        $tinta = 'Tinta Louro Claro Acinzentado '.$token;
+        $tintaLabel = $tinta.' (embalagem de 654 g)';
+        $this->productCreated(['name' => $tinta, 'unit' => 'g', 'content_quantity' => 654_000]);
 
-        $this->browse(function (Browser $browser) use ($token, $acme) {
+        $this->browse(function (Browser $browser) use ($token, $acme, $tintaLabel) {
             $this->openNewPurchaseForm($browser)
                 // The Fornecedor search finds a Supplier by its name, whatever the case.
                 ->click('#supplier_id')
@@ -60,10 +63,10 @@ class PurchaseFormSearchTest extends DuskTestCase
                 ->clear('input[cmdk-input]')
                 ->type('input[cmdk-input]', 'embalagem de 654')
                 ->waitUntil("document.querySelectorAll('[cmdk-item]').length === 1")
-                ->assertSeeIn('[cmdk-list]', 'Tinta '.$token.' (embalagem de 654 g)')
+                ->assertSeeIn('[cmdk-list]', $tintaLabel)
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
-                ->assertSeeIn('#product-0', 'Tinta '.$token.' (embalagem de 654 g)')
+                ->assertSeeIn('#product-0', $tintaLabel)
                 // A line added after a search is searchable straight away.
                 ->clickAtXPath('//button[contains(., "Adicionar linha")]')
                 ->waitFor('#product-1')
@@ -78,8 +81,13 @@ class PurchaseFormSearchTest extends DuskTestCase
                 ->assertSeeIn('#product-1', 'Champô '.$token.' (embalagem de 987 g)')
                 // The IVA field stays a plain dropdown.
                 ->assertScript("document.querySelector('#vat_rate').tagName", 'SELECT')
-                // At phone width the page does not scroll sideways and each list is as wide as its field.
+                // At phone width, with the long Produto label chosen, the page does not scroll sideways and every field of
+                // the line stays inside the card; each open list is as wide as its field.
                 ->resize(390, 844)
+                ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
+                ->assertScript($this->insideCard('#product-0'), true)
+                ->assertScript($this->insideCard('#packages-0'), true)
+                ->assertScript($this->insideCard('#total-0'), true)
                 ->click('#supplier_id')
                 ->waitFor('input[cmdk-input]')
                 ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
@@ -129,6 +137,12 @@ class PurchaseFormSearchTest extends DuskTestCase
         });
 
         $this->assertSame($purchases, Purchase::query()->count());
+    }
+
+    /** A script that is true when the field's right edge is within the right edge of the line's bordered box. */
+    private function insideCard(string $field): string
+    {
+        return "document.querySelector('{$field}').getBoundingClientRect().right <= document.querySelector('{$field}').closest('.rounded-md.border').getBoundingClientRect().right + 1";
     }
 
     /** A script that is true when the open list is as wide as the field it belongs to. */
