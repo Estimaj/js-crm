@@ -145,12 +145,6 @@ class PurchaseFormSearchTest extends DuskTestCase
         return "document.querySelector('{$field}').getBoundingClientRect().right <= document.querySelector('{$field}').closest('.rounded-md.border').getBoundingClientRect().right + 1";
     }
 
-    /** A script that is true when the open list is as wide as the field it belongs to. */
-    private function listAsWideAsField(string $field): string
-    {
-        return "Math.abs(document.querySelector('[cmdk-root]').closest('[data-radix-popper-content-wrapper]').getBoundingClientRect().width - document.querySelector('{$field}').getBoundingClientRect().width) < 2";
-    }
-
     /** Signs in and opens the new Purchase form, waiting until the Fornecedor field is there. */
     private function openNewPurchaseForm(Browser $browser): Browser
     {

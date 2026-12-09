@@ -94,7 +94,9 @@ export default function PurchasesForm({
             <FormCard className="max-w-3xl">
                 <form onSubmit={submit} className="space-y-6">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="grid min-w-0 gap-2">
+                        {/* The single track is minmax(0, 1fr), not auto: an auto track grows to the full name, so a long Fornecedor
+                            would run past its cell instead of truncating. */}
+                        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
                             <Label className={labelClass} htmlFor="supplier_id">
                                 Fornecedor
                             </Label>
@@ -151,8 +153,9 @@ export default function PurchasesForm({
                                 key={index}
                                 className="grid grid-cols-1 items-end gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
                             >
-                                {/* min-w-0 lets a long Produto label truncate inside its cell instead of widening the line. */}
-                                <div className="grid min-w-0 gap-2">
+                                {/* The single track is minmax(0, 1fr), not auto: an auto track grows to the full label, so a long Produto
+                                    would run past its cell instead of truncating. */}
+                                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
                                     <Label className={labelClass} htmlFor={`product-${index}`}>
                                         Produto
                                     </Label>

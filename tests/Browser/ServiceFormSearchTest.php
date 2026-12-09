@@ -178,12 +178,6 @@ class ServiceFormSearchTest extends DuskTestCase
         $this->assertSame($services, Service::query()->count());
     }
 
-    /** A script that is true when the open list is as wide as the field it belongs to. */
-    private function listAsWideAsField(string $field): string
-    {
-        return "Math.abs(document.querySelector('[cmdk-root]').closest('[data-radix-popper-content-wrapper]').getBoundingClientRect().width - document.querySelector('{$field}').getBoundingClientRect().width) < 2";
-    }
-
     /** Signs in and opens the new Service form, waiting until the Categoria field is there. */
     private function openNewServiceForm(Browser $browser): Browser
     {

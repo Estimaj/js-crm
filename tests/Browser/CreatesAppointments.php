@@ -100,6 +100,12 @@ trait CreatesAppointments
         return $this->createdClients[] = Client::factory()->create($attributes);
     }
 
+    /** A script that is true when the open searchable-select list is as wide as the field it belongs to. */
+    protected function listAsWideAsField(string $field): string
+    {
+        return "Math.abs(document.querySelector('[cmdk-root]').closest('[data-radix-popper-content-wrapper]').getBoundingClientRect().width - document.querySelector('{$field}').getBoundingClientRect().width) < 2";
+    }
+
     /** One Appointment on the given day, for the signed-in Staff member unless one is passed, on the Service given or a new one. */
     protected function appointmentOn(Carbon $day, AppointmentStatus $status = AppointmentStatus::Pending, ?User $staff = null, ?Service $service = null): Appointment
     {
