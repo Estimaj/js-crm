@@ -141,6 +141,23 @@ class ClientsTest extends TestCase
         $this->assertSame(2, Client::query()->count());
     }
 
+    public function test_saving_a_client_whose_name_or_phone_already_exists_still_creates_a_second_client(): void
+    {
+        Client::factory()->create(['name' => 'Maria Silva', 'phone' => '912345678']);
+
+        $this->actingAs($this->user)
+            ->post('/clients', $this->validInput(['phone' => '210000000']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/clients');
+
+        $this->actingAs($this->user)
+            ->post('/clients', $this->validInput(['name' => 'Joana Lopes']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/clients');
+
+        $this->assertSame(3, Client::query()->count());
+    }
+
     public function test_validation_rejects_bad_input(): void
     {
         $this->actingAs($this->user)

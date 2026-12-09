@@ -1,7 +1,9 @@
+import DuplicateClientWarning from '@/components/duplicate-client-warning';
 import { FormActions, FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import { Input } from '@/components/ui/input';
+import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, useForm } from '@inertiajs/react';
@@ -18,7 +20,7 @@ interface ClientValues {
 }
 
 export default function ClientsForm({ client }: { client: ClientValues | null }) {
-    const { data, setData, post, put, errors, processing } = useForm({
+    const { data, setData, post, put, errors, clearErrors, processing } = useForm({
         name: client?.name ?? '',
         phone: client?.phone ?? '',
         email: client?.email ?? '',
@@ -26,6 +28,9 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
         birth_date: client?.birth_date ?? '',
         notes: client?.notes ?? '',
     });
+
+    // Only new Clients are checked for now: Editar cliente is not wired to the check yet.
+    const duplicates = useDuplicateClientCheck({ enabled: client === null, values: { name: data.name, phone: data.phone } });
 
     const title = client ? 'Editar cliente' : 'Novo cliente';
     const breadcrumbs: BreadcrumbItem[] = [
@@ -52,13 +57,33 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
             <FormCard className="max-w-xl">
                 <form onSubmit={submit} className="space-y-5">
                     <FormField label="Nome" htmlFor="name">
-                        <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
-                        <InputError message={errors.name} />
+                        <Input
+                            id="name"
+                            value={data.name}
+                            onChange={(e) => {
+                                setData('name', e.target.value);
+                                clearErrors('name');
+                                duplicates.markChanged('name');
+                            }}
+                            onBlur={(e) => duplicates.leftField('name', e.target.value)}
+                            required
+                        />
+                        {errors.name ? <InputError message={errors.name} /> : <DuplicateClientWarning show={duplicates.flags.name} />}
                     </FormField>
 
                     <FormField label="Telefone" htmlFor="phone">
-                        <Input id="phone" type="tel" value={data.phone} onChange={(e) => setData('phone', e.target.value)} />
-                        <InputError message={errors.phone} />
+                        <Input
+                            id="phone"
+                            type="tel"
+                            value={data.phone}
+                            onChange={(e) => {
+                                setData('phone', e.target.value);
+                                clearErrors('phone');
+                                duplicates.markChanged('phone');
+                            }}
+                            onBlur={(e) => duplicates.leftField('phone', e.target.value)}
+                        />
+                        {errors.phone ? <InputError message={errors.phone} /> : <DuplicateClientWarning show={duplicates.flags.phone} />}
                     </FormField>
 
                     <FormField label="Email" htmlFor="email">

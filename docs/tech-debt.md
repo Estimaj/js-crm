@@ -20,6 +20,20 @@ Remove the entry in the PR that pays the debt.
 - **Why**: Issue #323 rules out adding a JavaScript test runner, and the repo has no other test layer for the frontend.
 - **Fix**: Give `resources/js` a test layer, which needs its own decision about a runner, then move these rules under test. No issue tracks it yet.
 
+### Duplicate warning has no unit tests
+
+- **Where**: `resources/js/hooks/use-duplicate-client-check.ts` (when a field is checked and which reply is kept), `resources/js/components/duplicate-client-warning.tsx` and the Nome and Telefone hints in `resources/js/pages/clients/form.tsx`.
+- **Shortcut**: The hook's rules have no test. A field is checked only when it is left after a change, a reply for a value the field no longer holds is dropped, a failed check shows nothing, and no check runs when the form opens. Nothing tests that a hint gives way to a required error, or that Editar cliente shows no hint. `tests/Feature/Clients/DuplicateClientCheckTest.php` covers the endpoint only.
+- **Why**: Issue #323 rules out adding a JavaScript test runner, and the repo has no other test layer for the frontend. Issue #368's acceptance criteria ask for a hand check in the browser instead.
+- **Fix**: The same as the entry above: give `resources/js` a test layer, then move these rules under test. No issue tracks it yet.
+
+### Matching rules are written twice
+
+- **Where**: `digitsOf` and `foldSearch` in `resources/js/lib/client-search.ts` (the Cliente picker), and `Phone::normalised` and `PersonName::folded` in `app/Support` (the duplicate check).
+- **Shortcut**: Each pair holds the same idea under a different rule. The server strips an explicit +351 or 00351 prefix from a phone and the picker does not. The server folds names with `Str::ascii`, which also spells out letters such as ß as ss, and the picker only strips accents. Nothing ties the pairs together.
+- **Why**: The picker needs a substring search and the duplicate check needs an equality test, so one function cannot serve both without changing one of them. Both keep only the digits of a phone, as issue #361's matching rules say, so a dot or a word does not stop a match.
+- **Fix**: Decide whether the picker should drop the prefix, and whether ß should fold to ss, too. Then keep one shared rule for each concept, or record the differences as the intended behaviour here.
+
 ### The Lint unit suite of runner shell tests is slow
 
 - **Where**: `tests/Unit/Lint/`, the tests that source `scripts/implement-stack.sh` and run its functions in throwaway git repos (`BrowserCheckTest`, `RoundDecisionTest`, `UiuxDryRunTest` and their neighbours).

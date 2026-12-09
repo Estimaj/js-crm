@@ -1,0 +1,88 @@
+import { postJson } from '@/lib/post-json';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export type DuplicateField = 'name' | 'phone';
+export type DuplicateFlags = Record<DuplicateField, boolean>;
+
+interface Options {
+    /** Off where the warning does not apply: the check never runs and no warning shows. */
+    enabled: boolean;
+    /** The values the form holds now. A reply for a value its field no longer holds is not shown. */
+    values: Record<DuplicateField, string>;
+}
+
+// The latest check of one field: the value it was for, and its reply once one came back. The first check of a field
+// is the value the form opened with. Nothing was sent for it, so its reply stays null.
+interface Check {
+    value: string;
+    reply: boolean | null;
+}
+
+/**
+ * The "Cliente já existente" warning for Nome and Telefone on a new Client.
+ *
+ * A field is checked when it is left with a value that differs from its latest check. Never on focus, while typing,
+ * when the form opens, or when a value is filled in by the form itself. Each reply sets only the warning of the field
+ * it checked, and a failed check shows nothing and blocks nothing.
+ */
+export function useDuplicateClientCheck({ enabled, values }: Options) {
+    const [flags, setFlags] = useState<DuplicateFlags>({ name: false, phone: false });
+
+    // The latest check of each field, so a field left with the value it was last checked with is not sent again.
+    const latest = useRef<Record<DuplicateField, Check>>({
+        name: { value: values.name, reply: null },
+        phone: { value: values.phone, reply: null },
+    });
+
+    // The values the form holds now, for telling whether a reply is still current.
+    const currentValues = useRef(values);
+    const { name, phone } = values;
+
+    useEffect(() => {
+        currentValues.current = { name, phone };
+    }, [name, phone]);
+
+    // A staff member typed in a field: its warning clears until the field is left again.
+    const markChanged = useCallback((field: DuplicateField) => {
+        setFlags((current) => (current[field] ? { ...current, [field]: false } : current));
+    }, []);
+
+    // A staff member left a field. A value that differs from the latest check is sent. A value that matches it shows that
+    // check's reply again, so a warning comes back when the field is left with the value it still has.
+    const leftField = useCallback(
+        (field: DuplicateField, value: string) => {
+            if (!enabled || value.trim() === '') {
+                return;
+            }
+
+            const previous = latest.current[field];
+
+            if (previous.value === value) {
+                if (previous.reply !== null) {
+                    setFlags((current) => ({ ...current, [field]: previous.reply === true }));
+                }
+
+                return;
+            }
+
+            const check: Check = { value, reply: null };
+            latest.current[field] = check;
+
+            postJson<DuplicateFlags>('/clients/duplicate-check', { [field]: value })
+                .then((reply) => {
+                    check.reply = reply[field] === true;
+
+                    // Only the latest check may show, and only while the field still holds the value it checked.
+                    if (latest.current[field] === check && currentValues.current[field] === value) {
+                        setFlags((current) => ({ ...current, [field]: check.reply === true }));
+                    }
+                })
+                .catch(() => {
+                    // A failed check shows nothing and blocks nothing.
+                });
+        },
+        [enabled],
+    );
+
+    return { flags, markChanged, leftField };
+}
