@@ -1,7 +1,7 @@
 .DS_Store
 .env
-.env.backup
-.env.production
+.env.*
+!.env.example
 .phpactor.json
 .phpunit.result.cache
 /.claude/worktrees/
@@ -21,6 +21,9 @@
 /storage/pail
 /vendor
 auth.json
+.npmrc
+vendor.zip
+/.claude/settings.local.json
 Homestead.json
 Homestead.yaml
 npm-debug.log
