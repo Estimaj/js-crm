@@ -1,10 +1,12 @@
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
+import SearchableSelect from '@/components/searchable-select';
 import { TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
+import { type SelectOption } from '@/lib/option-search';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -74,6 +76,7 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
 function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; targets: CategoryRow[]; onDone: () => void }) {
     const { data, setData, post, errors, processing, clearErrors } = useForm({ target_id: '' });
     const selectId = useId();
+    const targetOptions: SelectOption[] = targets.map((target) => ({ value: String(target.id), label: target.name }));
 
     // A chosen target that is archived or deleted while the form is open drops out of the list: forget it.
     useEffect(() => {
@@ -102,22 +105,18 @@ function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; tar
     return (
         <form onSubmit={submit} className="flex flex-wrap items-start gap-2">
             <FormField label={`Mover os serviços de ${category.name} para:`} htmlFor={selectId} className="min-w-0 flex-1 basis-full sm:basis-48">
-                <select
+                <SearchableSelect
                     id={selectId}
+                    options={targetOptions}
                     value={data.target_id}
-                    onChange={(e) => {
-                        setData('target_id', e.target.value);
+                    onChange={(value) => {
+                        setData('target_id', value);
                         clearErrors('target_id');
                     }}
-                    className="border-input bg-background h-9 w-full max-w-full min-w-0 rounded-md border px-3 text-sm"
-                >
-                    <option value="">Escolha uma categoria…</option>
-                    {targets.map((target) => (
-                        <option key={target.id} value={target.id}>
-                            {target.name}
-                        </option>
-                    ))}
-                </select>
+                    placeholder="Escolha uma categoria…"
+                    emptyText="Nenhuma categoria encontrada."
+                    label={`Mover os serviços de ${category.name} para:`}
+                />
                 {/* With no active target left, the "choose another" error would contradict the line below it. */}
                 <InputError message={targets.length === 0 ? undefined : errors.target_id} />
                 {targets.length === 0 && (
