@@ -28,6 +28,7 @@ vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 npm run format:check
 npm run lint
 npm run typecheck
+npm run test
 ```
 
 Coverage is collected with `./vendor/bin/phpunit --coverage-text`. CI runs that on every pull request and prints the report in the test job log.

@@ -103,3 +103,6 @@ jobs:
 
       - name: Typecheck (tsc)
         run: npm run typecheck
+
+      - name: Run tests (Vitest)
+        run: npm run test
