@@ -320,22 +320,26 @@ SH);
         $dead = $this->deadPid();
         for ($round = 0; $round < 6; $round++) {
             (new Process(['rm', '-rf', $this->state]))->run();
+            $signals = $this->tmp.'/race-'.$round;
+            mkdir($signals);
             $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
             $racers = [];
             foreach ([1, 2] as $i) {
-                // Each racer keeps the lock for a moment when it wins, so the loser sees a live holder.
-                $r = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; while [ ! -e {$this->tmp}/go ]; do :; done; if runner_lock_acquire racer; then echo won; sleep 2; else echo lost; fi"], $this->main, $this->cleanEnv());
+                $other = 3 - $i;
+                // Each racer says it is ready, waits for the go, then tries the lock. The winner keeps the lock until
+                // the other racer has tried too, so the loser always sees a live holder. The files are the signals.
+                $r = new Process(['bash', '-c', "source {$this->repoRoot}/scripts/runner-paths.sh; STATE_DIR={$this->state}; touch $signals/ready.$i; while [ ! -e $signals/go ]; do :; done; if runner_lock_acquire racer; then echo won; touch $signals/tried.$i; while [ ! -e $signals/tried.$other ]; do sleep 0.01; done; else echo lost; touch $signals/tried.$i; fi"], $this->main, $this->cleanEnv());
+                $r->setTimeout(10);
                 $r->start();
                 $racers[] = $r;
             }
-            usleep(300000);
-            touch($this->tmp.'/go');
+            $this->waitUntil(fn () => is_file("$signals/ready.1") && is_file("$signals/ready.2"));
+            touch("$signals/go");
             $results = [];
             foreach ($racers as $r) {
                 $r->wait();
                 $results[] = trim($r->getOutput());
             }
-            unlink($this->tmp.'/go');
 
             sort($results);
             $this->assertSame(['lost', 'won'], $results, "round $round");

@@ -18,8 +18,8 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function Password() {
-    const passwordInput = useRef<HTMLInputElement>(null);
-    const currentPasswordInput = useRef<HTMLInputElement>(null);
+    const passwordInputRef = useRef<HTMLInputElement>(null);
+    const currentPasswordInputRef = useRef<HTMLInputElement>(null);
 
     const { data, setData, errors, put, reset, processing, recentlySuccessful } = useForm({
         current_password: '',
@@ -36,12 +36,12 @@ export default function Password() {
             onError: (errors) => {
                 if (errors.password) {
                     reset('password', 'password_confirmation');
-                    passwordInput.current?.focus();
+                    passwordInputRef.current?.focus();
                 }
 
                 if (errors.current_password) {
                     reset('current_password');
-                    currentPasswordInput.current?.focus();
+                    currentPasswordInputRef.current?.focus();
                 }
             },
         });
@@ -62,7 +62,7 @@ export default function Password() {
                         <FormField label="Palavra-passe atual" htmlFor="current_password">
                             <Input
                                 id="current_password"
-                                ref={currentPasswordInput}
+                                ref={currentPasswordInputRef}
                                 value={data.current_password}
                                 onChange={(e) => setData('current_password', e.target.value)}
                                 type="password"
@@ -75,7 +75,7 @@ export default function Password() {
                         <FormField label="Nova palavra-passe" htmlFor="password">
                             <Input
                                 id="password"
-                                ref={passwordInput}
+                                ref={passwordInputRef}
                                 value={data.password}
                                 onChange={(e) => setData('password', e.target.value)}
                                 type="password"
