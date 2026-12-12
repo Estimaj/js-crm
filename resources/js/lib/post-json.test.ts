@@ -5,6 +5,8 @@ function reply(status: number, body: unknown = {}): Response {
     return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response;
 }
 
+// Not covered on purpose: a malformed percent sequence in the XSRF-TOKEN cookie (for example `%E0%A4%A`).
+// `decodeURIComponent` throws on it, so `postJson` rejects before it calls `fetch`. The tests do not pin that.
 describe('postJson', () => {
     let fetchMock: Mock<typeof fetch>;
 
@@ -31,10 +33,10 @@ describe('postJson', () => {
     });
 
     it('sends a POST with a JSON body and the JSON headers', async () => {
-        await postJson('/clients/check', { name: 'Maria' });
+        await postJson('/clients/duplicate-check', { name: 'Maria' });
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(fetchMock.mock.calls[0][0]).toBe('/clients/check');
+        expect(fetchMock.mock.calls[0][0]).toBe('/clients/duplicate-check');
         expect(sentInit().method).toBe('POST');
         expect(sentInit().body).toBe(JSON.stringify({ name: 'Maria' }));
         expect(sentHeaders()).toMatchObject({
@@ -79,10 +81,10 @@ describe('postJson', () => {
     it('rejects with an error naming the URL and the status on a 419 reply', async () => {
         fetchMock.mockResolvedValue(reply(419));
 
-        const error = await postJson('/clients/check', {}).catch((e: unknown) => e);
+        const error = await postJson('/clients/duplicate-check', {}).catch((e: unknown) => e);
 
         expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain('/clients/check');
+        expect((error as Error).message).toContain('/clients/duplicate-check');
         expect((error as Error).message).toContain('419');
     });
 
