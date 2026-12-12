@@ -13,9 +13,23 @@ Remove the entry in the PR that pays the debt.
 
 ## Entries
 
+### Browser tests wait out the dialog's animation with a fixed pause
+
+- **Where**: the `->pause(300)` after `waitFor('#service')` (or `#client`) in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentServiceSearchTest.php` and `tests/Browser/AppointmentClientSearchTest.php`.
+- **Shortcut**: The Appointment dialog animates in, and a click on a field while it is still moving can miss the field. The tests pause for 300 ms instead of waiting on a condition.
+- **Why**: Nothing on the page says the animation has ended, and a fixed pause is the shortest thing that works.
+- **Fix**: Wait on a condition, such as the dialog having no running animation, in one shared helper that the browser tests call. No issue tracks it yet.
+
+### Browser tests repeat the sign-in steps
+
+- **Where**: `openNewPurchaseForm` in `tests/Browser/PurchaseFormSearchTest.php`, `openNewServiceForm` in `tests/Browser/ServiceFormSearchTest.php`, and the same login steps in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentClientSearchTest.php`, `tests/Browser/AppointmentServiceSearchTest.php` and `tests/Browser/PageScreenshotsTest.php`.
+- **Shortcut**: Each test types the testing login into the sign-in screen itself, then visits its own page.
+- **Why**: Each test was written on its own and copied the steps of the one before.
+- **Fix**: Add one sign-in helper to the `CreatesAppointments` trait and have the browser tests call it. No issue tracks it yet.
+
 ### Client search rules have no unit tests
 
-- **Where**: `resources/js/lib/client-search.ts` (the Cliente field's search), `resources/js/components/appointments/client-field.tsx` (the list's highlight and the "+ Novo cliente" pick) and `tests/Browser/AppointmentClientSearchTest.php`.
+- **Where**: `resources/js/lib/option-search.ts` (the shared select's matching, with the phone-digit rule), `resources/js/components/searchable-select.tsx` (the list's highlight and the keyboard), `resources/js/components/appointments/client-field.tsx` (the Cliente field's "+ Novo cliente" pick), `resources/js/components/appointments/appointment-dialog.tsx` (`pickNewClient`, which fills Telefone or Nome from the search text) and `tests/Browser/AppointmentClientSearchTest.php`.
 - **Shortcut**: The picker is covered by two browser tests: one (a name part typed, then Enter; then a name with no match, where "+ Novo cliente" is the row Enter picks and opens the new-Client fields filled in; then a digits-only search picks it and fills Telefone), and one that runs only on an empty database, where "+ Novo cliente" opens chosen and a search fills Nome. The phone-digit rule, the word-order rule, the rule that a search mixing letters and digits never matches by phone, and the rule that the list opens on the chosen Client (and returns to it when the search is cleared) have no test. The rule that the list opens with no row highlighted when no Client is chosen has only the Enter guard in the browser test. So do the rules that a search of spaces alone fills nothing into "+ Novo cliente" and that it takes the search without its surrounding spaces as the name.
 - **Why**: Issue #323 rules out adding a JavaScript test runner, and the repo has no other test layer for the frontend.
 - **Fix**: Give `resources/js` a test layer, which needs its own decision about a runner, then move these rules under test. No issue tracks it yet.
@@ -29,7 +43,7 @@ Remove the entry in the PR that pays the debt.
 
 ### Matching rules are written twice
 
-- **Where**: `digitsOf` and `foldSearch` in `resources/js/lib/client-search.ts` (the Cliente picker), and `Phone::normalised` and `PersonName::folded` in `app/Support` (the duplicate check).
+- **Where**: `digitsOf` and `foldSearch` in `resources/js/lib/option-search.ts` (the shared searchable select), and `Phone::normalised` and `PersonName::folded` in `app/Support` (the duplicate check).
 - **Shortcut**: Each pair holds the same idea under a different rule. The server strips an explicit +351 or 00351 prefix from a phone and the picker does not. The server folds names with `Str::ascii`, which also spells out letters such as ß as ss, and the picker only strips accents. Nothing ties the pairs together.
 - **Why**: The picker needs a substring search and the duplicate check needs an equality test, so one function cannot serve both without changing one of them. Both keep only the digits of a phone, as issue #361's matching rules say, so a dot or a word does not stop a match.
 - **Fix**: Decide whether the picker should drop the prefix, and whether ß should fold to ss, too. Then keep one shared rule for each concept, or record the differences as the intended behaviour here.

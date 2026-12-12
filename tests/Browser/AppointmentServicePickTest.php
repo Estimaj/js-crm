@@ -9,9 +9,9 @@ use Laravel\Dusk\Browser;
 use Tests\DuskTestCase;
 
 /**
- * Picking a Service in the edit form of an existing Appointment fills in that
- * Service's current price and duration, the Service the Appointment already
- * has included. The colour formula is left as it was.
+ * Picking a Service in the edit form of an existing Appointment, through the Serviço
+ * combobox, fills in that Service's current price and duration, the Service the
+ * Appointment already has included. The colour formula is left as it was.
  */
 class AppointmentServicePickTest extends DuskTestCase
 {
@@ -36,14 +36,18 @@ class AppointmentServicePickTest extends DuskTestCase
                 ->visit('/appointments?view=day&date='.Carbon::today()->toDateString())
                 ->click('//button[contains(., "'.$client.'")]')
                 ->waitFor('#service')
+                // The dialog animates in, and a click on the field while it is still moving can miss the field.
+                ->pause(300)
                 ->assertInputValue('#duration_minutes', '60')
-                ->assertInputValue('#price', '30,00')
-                ->select('#service', $picked->id)
-                ->waitUntil("document.getElementById('duration_minutes').value === '90'")
+                ->assertInputValue('#price', '30,00');
+
+            $this->pickService($browser, $picked->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '90'")
                 ->assertInputValue('#price', '40,50')
-                ->assertInputValue('#colour_formula', 'Fórmula de teste')
-                ->select('#service', $stored->id)
-                ->waitUntil("document.getElementById('duration_minutes').value === '45'")
+                ->assertInputValue('#colour_formula', 'Fórmula de teste');
+
+            $this->pickService($browser, $stored->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '45'")
                 ->assertInputValue('#price', '25,50')
                 ->assertInputValue('#colour_formula', 'Fórmula de teste')
                 ->clear('#duration_minutes')
@@ -58,5 +62,17 @@ class AppointmentServicePickTest extends DuskTestCase
         $appointment->refresh();
         $this->assertSame(60, $appointment->duration_minutes);
         $this->assertSame(30_000, $appointment->price);
+    }
+
+    /** Opens the Serviço list, searches for the Service by its name and picks the row the search rests on. */
+    private function pickService(Browser $browser, string $name): void
+    {
+        $browser->click('#service')
+            ->waitFor('input[cmdk-input]')
+            ->type('input[cmdk-input]', $name)
+            ->waitForTextIn('[cmdk-item][aria-selected="true"]', $name)
+            ->keys('input[cmdk-input]', '{enter}')
+            ->waitUntilMissing('input[cmdk-input]')
+            ->assertSeeIn('#service', $name);
     }
 }

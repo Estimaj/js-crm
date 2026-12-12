@@ -5,14 +5,19 @@ namespace Tests\Browser;
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceCategory;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
- * Lets a browser test create the Appointments it needs, with the existing
+ * Lets a browser test create the records it needs (Appointments, Services,
+ * Service categories, Products, Suppliers and Clients), with the existing
  * factories, instead of relying on seeded data. Everything created here is
- * removed after the test, so the seeded database is left as it was found.
+ * removed after the test, so the seeded database is left as it was found. It
+ * also holds the script that checks an open select list is as wide as its field.
  *
  * Appointments belong to the signed-in Staff member (the seeded testing
  * login) unless a Staff member is passed. Each one gets its own Client and
@@ -29,8 +34,17 @@ trait CreatesAppointments
     /** @var list<Service> */
     private array $createdServices = [];
 
+    /** @var list<ServiceCategory> */
+    private array $createdCategories = [];
+
     /** @var list<Client> */
     private array $createdClients = [];
+
+    /** @var list<Product> */
+    private array $createdProducts = [];
+
+    /** @var list<Supplier> */
+    private array $createdSuppliers = [];
 
     /** The Staff member the browser signs in as: the seeded testing login. */
     protected function signedInStaff(): User
@@ -64,10 +78,34 @@ trait CreatesAppointments
         return $this->createdServices[] = Service::factory()->create($attributes);
     }
 
+    /** A Service category the test needs, removed after the test and after the Services in it. */
+    protected function serviceCategoryCreated(array $attributes = []): ServiceCategory
+    {
+        return $this->createdCategories[] = ServiceCategory::factory()->create($attributes);
+    }
+
+    /** A Product the test needs, removed after the test. */
+    protected function productCreated(array $attributes = []): Product
+    {
+        return $this->createdProducts[] = Product::factory()->create($attributes);
+    }
+
+    /** A Supplier the test needs, removed after the test. */
+    protected function supplierCreated(array $attributes = []): Supplier
+    {
+        return $this->createdSuppliers[] = Supplier::factory()->create($attributes);
+    }
+
     /** A Client the test needs, removed after the test. */
     protected function clientCreated(array $attributes = []): Client
     {
         return $this->createdClients[] = Client::factory()->create($attributes);
+    }
+
+    /** A script that is true when the open searchable-select list is as wide as the field it belongs to. */
+    protected function listAsWideAsField(string $field): string
+    {
+        return "Math.abs(document.querySelector('[cmdk-root]').closest('[data-radix-popper-content-wrapper]').getBoundingClientRect().width - document.querySelector('{$field}').getBoundingClientRect().width) < 2";
     }
 
     /** One Appointment on the given day, for the signed-in Staff member unless one is passed, on the Service given or a new one. */
@@ -105,14 +143,29 @@ trait CreatesAppointments
             $service->forceDelete();
         }
 
+        foreach ($this->createdCategories as $category) {
+            $category->forceDelete();
+        }
+
+        foreach ($this->createdProducts as $product) {
+            $product->forceDelete();
+        }
+
+        foreach ($this->createdSuppliers as $supplier) {
+            $supplier->forceDelete();
+        }
+
         foreach ($this->createdStaff as $staff) {
             $staff->delete();
         }
 
         $this->createdAppointments = [];
+        $this->createdCategories = [];
         $this->createdClients = [];
+        $this->createdProducts = [];
         $this->createdServices = [];
         $this->createdStaff = [];
+        $this->createdSuppliers = [];
     }
 
     /** How many of this test's Appointments the Staff member already has on that day. */

@@ -6,6 +6,7 @@ use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
+use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\TestingLoginSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,5 +73,17 @@ class CreatesAppointmentsTest extends TestCase
         $this->assertSame(0, Client::withTrashed()->count());
         $this->assertSame(0, Service::withTrashed()->count());
         $this->assertSame(['test@example.com'], User::pluck('email')->all());
+    }
+
+    public function test_it_removes_the_suppliers_it_created(): void
+    {
+        $this->supplierCreated();
+        $this->supplierCreated();
+
+        $this->assertSame(2, Supplier::count());
+
+        $this->deleteCreatedAppointments();
+
+        $this->assertSame(0, Supplier::withTrashed()->count());
     }
 }

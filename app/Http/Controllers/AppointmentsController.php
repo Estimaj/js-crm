@@ -43,7 +43,7 @@ class AppointmentsController extends Controller
             ->where('user_id', $request->user()->id)
             ->where('starts_at', '>=', $first)
             ->where('starts_at', '<', $first->addDays($dayCount))
-            ->with(['client', 'service', 'payments' => fn ($query) => $query->orderBy('received_on')->orderBy('id'), 'payments.recorder'])
+            ->with(['client', 'service', 'serviceCategory', 'payments' => fn ($query) => $query->orderBy('received_on')->orderBy('id'), 'payments.recorder'])
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get();
@@ -205,16 +205,18 @@ class AppointmentsController extends Controller
     }
 
     /**
-     * Services open for booking, with what the form copies from them. An
-     * archived Service stays out of the list.
+     * Services open for booking, with what the form copies from them and the
+     * name of their category (archived categories included), loaded in one
+     * query. An archived Service stays out of the list.
      *
      * @return list<array<string, mixed>>
      */
     private function services(): array
     {
-        return Service::query()->orderBy('name')->get()->map(fn (Service $service) => [
+        return Service::query()->with('category')->orderBy('name')->get()->map(fn (Service $service) => [
             'id' => $service->id,
             'name' => $service->name,
+            'category_name' => $service->category->name,
             'duration_minutes' => $service->duration_minutes,
             'price' => Format::moneyInput($service->price),
             'uses_colour_formula' => $service->uses_colour_formula,
