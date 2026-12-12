@@ -31,7 +31,7 @@ npm run typecheck
 npm run test
 ```
 
-`npm run test` runs Vitest on plain Node, with no database, DOM or PHP. Run it on the host, with Node 22 or 24. In Sail it fails with "Cannot find native binding": Sail mounts the project, so the container gets the Mac's `node_modules`, and Vite's bundler (rolldown) needs the Linux build. Either run it on the host, or run `sail npm ci` once. That second option installs Linux binaries for the host too, so run `npm ci` on the host again before `npm run dev` or `npm run build`.
+`npm run test` runs Vitest on plain Node by default. Component and hook tests opt into jsdom per file: they start with a `// @vitest-environment jsdom` comment. Every other test runs with no database, DOM or PHP. Run it on the host, with Node 22 or 24. In Sail it fails with "Cannot find native binding": Sail mounts the project, so the container gets the Mac's `node_modules`, and Vite's bundler (rolldown) needs the Linux build. Either run it on the host, or run `sail npm ci` once. That second option installs Linux binaries for the host too, so run `npm ci` on the host again before `npm run dev` or `npm run build`.
 
 Coverage is collected with `./vendor/bin/phpunit --coverage-text`. CI runs that on every pull request and prints the report in the test job log.
 
