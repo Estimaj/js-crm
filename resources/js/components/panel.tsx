@@ -28,7 +28,7 @@ export function Panel({
                     </Link>
                 )}
             </div>
-            {children && <div className="mt-3">{children}</div>}
+            {Boolean(children) && <div className="mt-3">{children}</div>}
         </section>
     );
 }
