@@ -16,13 +16,13 @@ interface Props {
 const post = postJson as unknown as Mock<(url: string, body: unknown) => Promise<DuplicateFlags>>;
 
 // A request the test answers by hand, so a reply can come back late or out of order.
-interface Pending {
+interface InFlight {
     body: Record<string, unknown>;
     resolve: (reply: Partial<DuplicateFlags>) => Promise<void>;
     reject: () => Promise<void>;
 }
 
-let pending: Pending[];
+let pending: InFlight[];
 
 function render(initial: Props) {
     return renderHook((props: Props) => useDuplicateClientCheck(props), { initialProps: initial });
@@ -63,6 +63,21 @@ describe('useDuplicateClientCheck', () => {
         act(() => result.current.leftField('name', ''));
 
         expect(post).not.toHaveBeenCalled();
+    });
+
+    it('never checks on focus or while typing, only when a field is left', () => {
+        const { result, rerender } = render({ values: empty, excludeClientId: null });
+
+        rerender({ values: { name: 'M', phone: '' }, excludeClientId: null });
+        act(() => result.current.markChanged('name'));
+        rerender({ values: { name: 'Ma', phone: '' }, excludeClientId: null });
+        act(() => result.current.markChanged('name'));
+
+        expect(post).not.toHaveBeenCalled();
+
+        act(() => result.current.leftField('name', 'Ma'));
+
+        expect(post).toHaveBeenCalledTimes(1);
     });
 
     it('does not check when the form opens or when a field is left unchanged', () => {
@@ -131,7 +146,7 @@ describe('useDuplicateClientCheck', () => {
         expect(result.current.flags.name).toBe(true);
     });
 
-    it('shows a reply of no duplicate again without a new request', async () => {
+    it('does not send a value again whose check found no duplicate', async () => {
         const { result, rerender } = render({ values: empty, excludeClientId: null });
 
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
