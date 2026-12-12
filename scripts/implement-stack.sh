@@ -826,32 +826,28 @@ fetch_issue_text() { # issue out-file
     fi
 }
 
-# True when a file holds an issue's text (fetch_issue_text starts it with "# <title>"), not a note.
-holds_issue_text() { # file
-    [ -s "$1" ] && [ "$(head -c 2 "$1")" = "# " ]
-}
-
 # Writes a note saying what could not be read, through a temporary file so a reader never sees it half
-# written. A file that already holds an issue's text is left alone: reviewers share the round's folder,
-# and a fetch that failed for one of them must not replace the copy another one fetched.
+# written. It replaces whatever an earlier start left in the file, so the file never shows out-of-date
+# text. It never fails the round: a write that fails leaves the file as it was.
 write_issue_note() { # out-file text
     local part
-    holds_issue_text "$1" && return 0
     part=$(mktemp "$1.XXXXXX") || return 0
-    printf '%s\n' "$2" >"$part"
-    mv "$part" "$1"
+    if printf '%s\n' "$2" >"$part" 2>/dev/null; then
+        mv "$part" "$1" 2>/dev/null || rm -f "$part"
+    else
+        rm -f "$part"
+    fi
+    return 0
 }
 
 # Writes issue.md (the ticket) into the round's folder and, for the Spec and UI/UX reviewers, which
 # pass "parent", parent.md (its parent spec). Reviewers may not run gh, so the runner fetches both,
 # fresh, each time a reviewer starts. Neither file is committed: the folder is under .runner/. This
 # never fails the round: a ticket with no Parent section, a parent that cannot be read and a ticket
-# that cannot be read each get a file that says so.
+# that cannot be read each get a file that says so, in place of any copy an earlier start left.
 write_issue_files() { # issue round-dir [parent]
     local n=$1 dir=$2 spec
-    # The parent is read from the ticket text this call fetched, or from a real copy another reviewer
-    # fetched, never from a note.
-    if ! fetch_issue_text "$n" "$dir/issue.md" && ! holds_issue_text "$dir/issue.md"; then
+    if ! fetch_issue_text "$n" "$dir/issue.md"; then
         write_issue_note "$dir/issue.md" "Issue #$n could not be read, so its text is not available."
         [ "${3:-}" != parent ] || write_issue_note "$dir/parent.md" "Issue #$n could not be read, so its parent spec is not available either."
         return 0

@@ -114,9 +114,8 @@ SH);
     }
 
     /**
-     * The fixtures in tests/Fixtures/Runner/baseline are the prompt and arguments origin/main prints for the
-     * Standards and Security reviewers. The first capture did not match origin/main's indented lines and was corrected
-     * to its output. Those reviewers must keep that prompt and those permissions, so a change that touches them
+     * The fixtures in tests/Fixtures/Runner/baseline are the prompt and arguments the Standards and Security
+     * reviewers get. Those reviewers must keep that prompt and those permissions, so a change that touches them
      * shows here.
      */
     #[DataProvider('unchangedReviewers')]
@@ -252,37 +251,37 @@ SH);
         $this->assertStringNotContainsString('parent.md', $args);
     }
 
-    public function test_a_fetch_that_fails_does_not_replace_the_copy_another_reviewer_fetched(): void
+    public function test_a_fetch_that_fails_replaces_an_earlier_copy_with_a_note_that_says_so(): void
     {
         $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
         $this->issue(9, 'The parent spec', 'Stories.');
         $this->runReviewer('Spec');
 
-        // gh now fails for both issues, as it does on a network fault while another reviewer starts.
-        unlink($this->tmp.'/issues/5.json');
+        // The parent cannot be read on the next start: the old text must not stay.
         unlink($this->tmp.'/issues/9.json');
-        $this->runReviewer('UIUX');
+        $this->runReviewer('Spec');
+        $this->assertSame("The parent spec, issue #9, could not be read.\n", file_get_contents($this->parentFile()));
 
-        $this->assertStringContainsString('Stories.', (string) file_get_contents($this->parentFile()));
-        $this->assertStringContainsString('Part of #9', (string) file_get_contents($this->round().'/issue.md'));
+        // Nor can the ticket.
+        unlink($this->tmp.'/issues/5.json');
+        $this->runReviewer('UIUX');
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->round().'/issue.md'));
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->parentFile()));
         $this->assertFileExists($this->argsFile('UI/UX'));
     }
 
-    public function test_a_failed_fetch_of_the_ticket_still_finds_the_parent_in_a_good_copy_and_not_in_a_note(): void
+    public function test_a_ticket_that_loses_its_parent_section_between_starts_gets_a_note_in_place_of_the_old_parent(): void
     {
         $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
         $this->issue(9, 'The parent spec', 'Stories.');
         $this->runReviewer('Spec');
-        unlink($this->tmp.'/issues/5.json');
-        $this->runReviewer('Spec');
         $this->assertStringContainsString('Stories.', (string) file_get_contents($this->parentFile()));
 
-        // With no good copy, the note must not be read as a ticket with no Parent section.
-        unlink($this->round().'/issue.md');
-        unlink($this->parentFile());
+        $this->issue(5, 'The ticket', "## What to build\n\nSomething.\n");
         $this->runReviewer('Spec');
-        $this->assertStringContainsString('could not be read', (string) file_get_contents($this->parentFile()));
-        $this->assertStringNotContainsString('no Parent section', (string) file_get_contents($this->parentFile()));
+
+        $this->assertStringContainsString('no Parent section', (string) file_get_contents($this->parentFile()));
+        $this->assertStringNotContainsString('Stories.', (string) file_get_contents($this->parentFile()));
     }
 
     public function test_the_parent_is_fetched_fresh_each_time_a_reviewer_starts(): void
