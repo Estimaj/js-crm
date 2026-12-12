@@ -28,6 +28,7 @@ npm run lint
 npm run typecheck
 npm run format:check
 php artisan test
+npm run test
 ```
 
 Worktrees and the stacked script run without Sail. See [`docs/agents/environments.md`](docs/agents/environments.md).
@@ -185,7 +186,7 @@ The ticket contract is in [`docs/agents/issue-tracker.md`](docs/agents/issue-tra
 
 ### Checks and reviews
 
-- CI runs the checks from [Getting started](#getting-started). `lint.yml` (Pint, PHPStan, Prettier, ESLint, tsc) runs on pushes to `develop` and `main` and on every pull request. `tests.yml` (PHPUnit) runs on every pull request; start it by hand with `coverage` ticked for a coverage report.
+- CI runs the checks from [Getting started](#getting-started). `lint.yml` (Pint, PHPStan, Prettier, ESLint, tsc, Vitest) runs on pushes to `develop` and `main` and on every pull request. `tests.yml` (PHPUnit) runs on every pull request; start it by hand with `coverage` ticked for a coverage report.
 - The `/mattpocock-skills:code-review` report has two sections. A finding in one does not cancel a finding in the other. Decide on each.
 - Claude does not merge pull requests. You do.
 
