@@ -1,10 +1,12 @@
 import { FormActions, FormCard } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
+import SearchableSelect from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
+import { type SelectOption } from '@/lib/option-search';
 import { type BreadcrumbItem } from '@/types';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -49,6 +51,12 @@ export default function PurchasesForm({
         vat_rate: purchase?.vat_rate ?? 23,
         lines: purchase?.lines ?? [emptyLine],
     });
+    const supplierOptions: SelectOption[] = suppliers.map((supplier) => ({ value: String(supplier.id), label: supplier.name }));
+    // The package text is part of the label, so the search matches it.
+    const productOptions: SelectOption[] = products.map((product) => ({
+        value: String(product.id),
+        label: `${product.name} (embalagem de ${product.package})`,
+    }));
     const lineErrors = errors as Record<string, string | undefined>;
 
     const title = purchase ? `Editar compra #${purchase.id}` : 'Nova compra';
@@ -85,27 +93,23 @@ export default function PurchasesForm({
 
             <FormCard className="max-w-3xl">
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        {/* The single track is minmax(0, 1fr), not auto: an auto track grows to the full name, so a long Fornecedor
+                            would run past its cell instead of truncating. */}
+                        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
                             <Label className={labelClass} htmlFor="supplier_id">
                                 Fornecedor
                             </Label>
-                            <select
+                            <SearchableSelect
                                 id="supplier_id"
-                                value={data.supplier_id}
-                                onChange={(e) => setData('supplier_id', Number(e.target.value))}
-                                className={selectClass}
+                                options={supplierOptions}
+                                value={data.supplier_id === '' ? '' : String(data.supplier_id)}
+                                onChange={(value) => setData('supplier_id', Number(value))}
                                 required
-                            >
-                                <option value="" disabled>
-                                    Escolher fornecedor
-                                </option>
-                                {suppliers.map((supplier) => (
-                                    <option key={supplier.id} value={supplier.id}>
-                                        {supplier.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="Pesquisar fornecedor…"
+                                emptyText="Nenhum fornecedor encontrado."
+                                label="Fornecedor"
+                            />
                             <InputError message={errors.supplier_id} />
                         </div>
 
@@ -145,27 +149,26 @@ export default function PurchasesForm({
                         <InputError message={errors.lines} />
 
                         {data.lines.map((line, index) => (
-                            <div key={index} className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
-                                <div className="grid gap-2">
+                            <div
+                                key={index}
+                                className="grid grid-cols-1 items-end gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                            >
+                                {/* The single track is minmax(0, 1fr), not auto: an auto track grows to the full label, so a long Produto
+                                    would run past its cell instead of truncating. */}
+                                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
                                     <Label className={labelClass} htmlFor={`product-${index}`}>
                                         Produto
                                     </Label>
-                                    <select
+                                    <SearchableSelect
                                         id={`product-${index}`}
-                                        value={line.product_id}
-                                        onChange={(e) => setLine(index, { product_id: Number(e.target.value) })}
-                                        className={selectClass}
+                                        options={productOptions}
+                                        value={line.product_id === '' ? '' : String(line.product_id)}
+                                        onChange={(value) => setLine(index, { product_id: Number(value) })}
                                         required
-                                    >
-                                        <option value="" disabled>
-                                            Escolher produto
-                                        </option>
-                                        {products.map((product) => (
-                                            <option key={product.id} value={product.id}>
-                                                {product.name} (embalagem de {product.package})
-                                            </option>
-                                        ))}
-                                    </select>
+                                        placeholder="Pesquisar produto…"
+                                        emptyText="Nenhum produto encontrado."
+                                        label="Produto"
+                                    />
                                     <InputError message={lineErrors[`lines.${index}.product_id`]} />
                                 </div>
 
