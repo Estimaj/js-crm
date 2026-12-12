@@ -238,20 +238,53 @@ SH);
         $this->assertStringNotContainsString('Verdict', $prompt);
     }
 
-    public function test_the_planning_session_runs_with_the_permissions_it_had_before(): void
+    public function test_the_planning_session_keeps_its_folders_and_tool_lists_and_the_files_add_none(): void
     {
         $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
         $this->issue(9, 'The parent spec', 'Stories.');
 
         $this->snippet('run_uiux_plan 5 7 1 main');
         // The planning session sets no review heading, so the fake claude names its arguments file after nothing.
-        // The options after the prompt: the files only the prompt names add no folder or tool.
-        $args = (string) strstr((string) file_get_contents($this->tmp.'/args-'), "--session-id\n");
+        // The options after the prompt, from the session id on: the files only the prompt names add no folder or tool.
+        $args = $this->normalised((string) strstr((string) file_get_contents($this->tmp.'/args-'), "--session-id\n"));
         $this->assertNotSame('', $args);
 
-        $this->assertStringContainsString("--permission-mode\nacceptEdits\n", $args);
+        $this->assertStringContainsString("--permission-mode\nacceptEdits\n--add-dir\n<tmp>/state\n", $args);
+        $this->assertStringContainsString(
+            "--disallowedTools\nBash(git push:*)\nBash(gh pr create:*)\nBash(gh pr merge:*)\nBash(gh pr edit:*)\nBash(gh pr close:*)\n",
+            $args,
+        );
+        $this->assertStringEndsWith(
+            "--allowedTools\nBash(scripts/post-review-comment.sh:*)\nBash(<tmp>/scripts/post-review-comment.sh:*)\n",
+            $args,
+        );
+        $this->assertSame(1, substr_count($args, '--add-dir'));
         $this->assertStringNotContainsString('parent-uiux-plan.md', $args);
         $this->assertStringNotContainsString('issue-uiux-plan.md', $args);
+    }
+
+    public function test_a_ticket_with_no_parent_section_still_starts_the_planning_session_with_a_note_saying_so(): void
+    {
+        $this->issue(5, 'The ticket', "## What to build\n\nSomething.\n\nSee #9 for context.");
+        $this->issue(9, 'Not a parent', 'Mentioned in the body only.');
+
+        $this->snippet('run_uiux_plan 5 7 1 main');
+
+        $this->assertStringContainsString('no parent spec', (string) file_get_contents($this->parentFile('uiux-plan')));
+        $this->assertStringNotContainsString('Not a parent', (string) file_get_contents($this->parentFile('uiux-plan')));
+        $this->assertFileExists($this->tmp.'/args-');
+        $this->assertStringContainsString("in the file {$this->parentFile('uiux-plan')}", $this->prompt('uiux-plan'));
+    }
+
+    public function test_a_parent_that_cannot_be_fetched_still_starts_the_planning_session_with_a_note_saying_so(): void
+    {
+        $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
+
+        $this->snippet('run_uiux_plan 5 7 1 main');
+
+        $this->assertSame("The parent spec, issue #9, could not be read.\n", file_get_contents($this->parentFile('uiux-plan')));
+        $this->assertFileExists($this->tmp.'/args-');
+        $this->assertStringContainsString("in the file {$this->parentFile('uiux-plan')}", $this->prompt('uiux-plan'));
     }
 
     public function test_the_standards_and_security_reviewers_get_no_parent_file_and_no_mention_of_it(): void

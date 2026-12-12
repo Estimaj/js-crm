@@ -32,12 +32,13 @@
 # Each failure adds the failed label, comments on the issue with the round and the
 # reason, records the issue as failed and stops the stack there.
 #
-# The Spec and UI/UX reviewers, and the UI/UX planning session (uiux-plan), also get the parent spec in parent-<reviewer>.md beside the ticket's
-# issue-<reviewer>.md in the round's folder, fetched fresh each time they start. Each reviewer writes
-# only its own copies, so reviewers started together never overwrite one another. They judge only the
-# ticket's acceptance criteria and read the parent for the stories those cite. A ticket with
-# no parent, a parent or a ticket that cannot be read gets a file that says so, and the round
-# carries on.
+# The Spec and UI/UX reviewers, and the UI/UX planning session (uiux-plan), also get the parent
+# spec in parent-<reviewer>.md beside the ticket's issue-<reviewer>.md in the round's folder,
+# fetched fresh each time they start. Each one writes only its own copies, so sessions started
+# together never overwrite one another. The reviewers judge, and the planning session plans pages,
+# only for the ticket's acceptance criteria: all of them read the parent for the stories those cite.
+# A ticket with no parent, a parent or a ticket that cannot be read gets a file that says so, and
+# the round carries on.
 #
 # The queue is the open child issues labelled ready-for-agent (the ones with a
 # "## Parent" section), lowest number first. An issue is taken only when every
