@@ -921,7 +921,7 @@ Map each changed file to pages:
 - Any other changed file under resources/ is a shared file (a component, layout, stylesheet or the root template). Find the pages that use it.
 
 Rules:
-- Include every page reached directly (the first two cases above).
+- Include every page reached directly (the first two cases above) that an acceptance criterion of this ticket covers. A directly reached page that no acceptance criterion covers is not planned: name it in your final message instead.
 - Include at most five pages that are reached only through shared files, and give the reason for each choice in your final message.
 - Give each page a URL path that exists in the route table. The runner checks each planned page on a fresh database and again with the demo data of database/seeders/DemoSeeder.php, so read that seeder and the ones it calls for the records a page lists. A page that needs a record the seed does not create stays in the plan, and your final message names the record it needs.
 - A changed file you cannot trace to any page is named in your final message as unresolved. Do not guess.
