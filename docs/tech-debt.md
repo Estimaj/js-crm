@@ -54,3 +54,10 @@ Remove the entry in the PR that pays the debt.
 - **Shortcut**: The tests start `bash` processes that run the runner's real functions in sandbox repos, against fake `claude`, `gh` and `docker` commands. The suite takes about 5 minutes on a local machine, which is almost all of the roughly 322 s a full PHPUnit run takes, so it is the main reason a full local run is slow. Nothing splits it from the rest of the tests.
 - **Why**: The runner is a shell script, and these tests run its real functions, which is the only coverage of how they work together. Nobody has timed the tests one by one yet.
 - **Fix**: Time the tests and find the slowest ones. Then cut the setup the slowest ones repeat, and move the suite to its own PHPUnit testsuite so a local run can leave it out. No issue tracks it yet.
+
+### Ticking Dia inteiro keeps a typed end time in what the Time block dialog sends
+
+- **Where**: `resources/js/components/appointments/time-block-dialog.tsx`, the `all_day` checkbox, and `resources/js/components/appointments/time-block-dialog.test.tsx`.
+- **Shortcut**: The checkbox only hides the Início and Fim fields. A person who types a Fim on a new block and then ticks Dia inteiro still sends that end time with `all_day: true`. The server ignores it for an all-day block, so nothing is saved wrong. The tests cover a new or existing all-day block that was never given a Fim, and do not cover this path.
+- **Why**: Issue #400 is test-only, so it could not change the dialog.
+- **Fix**: Clear `end_time` when Dia inteiro is ticked, then add a test that types a Fim, ticks Dia inteiro and expects an empty end time. No issue tracks it yet.
