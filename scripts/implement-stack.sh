@@ -29,14 +29,15 @@
 # the --ci-timeout deadline passes. Glossary terms the Standards reviewer found
 # missing, and entries it found stale, go to the parent spec as a follow-up when
 # the ticket stacks.
+# Each failure adds the failed label, comments on the issue with the round and the
+# reason, records the issue as failed and stops the stack there.
+#
 # The Spec and UI/UX reviewers also get the parent spec in parent-<reviewer>.md beside the ticket's
 # issue-<reviewer>.md in the round's folder, fetched fresh each time they start. Each reviewer writes
 # only its own copies, so reviewers started together never overwrite one another. They judge only the
 # ticket's acceptance criteria and read the parent for the stories those cite. A ticket with
 # no parent, a parent or a ticket that cannot be read gets a file that says so, and the round
 # carries on.
-# Each failure adds the failed label, comments on the issue with the round and the
-# reason, records the issue as failed and stops the stack there.
 #
 # The queue is the open child issues labelled ready-for-agent (the ones with a
 # "## Parent" section), lowest number first. An issue is taken only when every
@@ -813,8 +814,8 @@ read_verdict() { # body-file
     awk 'NF { line = $0 } END { sub(/^Verdict: /, "", line); gsub(/[\t\r]/, " ", line); print line }' "$1"
 }
 
-# Writes an issue's title and body to a file. Returns 1 when the issue cannot be read or is empty,
-# and leaves no file behind then.
+# Writes an issue's title and body to a file. Returns 1 when the issue cannot be read or is empty;
+# it leaves no temporary file then, and any earlier copy at the out-file stays as it was.
 fetch_issue_text() { # issue out-file
     local part
     # Reviewers start in parallel and share the round's folder, so each fetch writes its own temporary file.
@@ -859,7 +860,7 @@ write_issue_files() { # issue round-dir who [parent]
         return 0
     fi
     [ "${4:-}" = parent ] || return 0
-    if ! grep -qE '^## Parent[[:space:]]*$' "$issue_file"; then
+    if ! grep -qE '^## Parent' "$issue_file"; then
         write_issue_note "$parent_file" "This ticket has no Parent section, so there is no parent spec."
         return 0
     fi
@@ -1628,11 +1629,12 @@ glossary_entries() { # standards-comment-file
     ' "$1"
 }
 
-# The spec a ticket belongs to: the first issue number in its "## Parent" section.
+# The spec a ticket belongs to: the first issue number in its "## Parent" section. A heading counts
+# when it starts with "## Parent", the same test list_candidates uses to queue the ticket.
 parent_spec() { # issue-file
     [ -s "$1" ] || return 0
     awk '
-        /^## Parent[[:space:]]*$/ { p = 1; next }
+        /^## Parent/ { p = 1; next }
         p && /^## / { exit }
         p && match($0, /#[0-9]+/) { print substr($0, RSTART + 1, RLENGTH - 1); exit }
     ' "$1"

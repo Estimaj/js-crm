@@ -125,7 +125,7 @@ SH);
      *
      * The fixtures are what scripts/implement-stack.sh on main prints: this test passes with main's copy of the
      * script, and the Standards and Security prompts keep the two-space indent on the post command and the comment
-     * shape. (The first capture, in 3fde2f3, lacked that indent and was corrected in d496581.)
+     * shape.
      */
     #[DataProvider('unchangedReviewers')]
     public function test_the_standards_and_security_reviewers_match_the_baseline(string $name): void
@@ -291,6 +291,16 @@ SH);
 
         $this->assertStringContainsString('no Parent section', (string) file_get_contents($this->parentFile()));
         $this->assertStringNotContainsString('Stories.', (string) file_get_contents($this->parentFile()));
+    }
+
+    public function test_a_heading_that_starts_with_parent_counts_as_the_parent_section_like_in_the_queue(): void
+    {
+        $this->issue(5, 'The ticket', "## Parent spec\n\nPart of #9\n");
+        $this->issue(9, 'The parent spec', 'Stories.');
+
+        $this->runReviewer('Spec');
+
+        $this->assertStringContainsString('Stories.', (string) file_get_contents($this->parentFile()));
     }
 
     public function test_the_parent_is_fetched_fresh_each_time_a_reviewer_starts(): void
