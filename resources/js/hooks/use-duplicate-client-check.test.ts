@@ -22,7 +22,7 @@ interface InFlight {
     reject: () => Promise<void>;
 }
 
-let pending: InFlight[];
+let inFlight: InFlight[];
 
 function render(initial: Props) {
     return renderHook((props: Props) => useDuplicateClientCheck(props), { initialProps: initial });
@@ -32,12 +32,12 @@ const empty: Values = { name: '', phone: '' };
 
 describe('useDuplicateClientCheck', () => {
     beforeEach(() => {
-        pending = [];
+        inFlight = [];
         post.mockReset();
         post.mockImplementation(
             (_url, body) =>
                 new Promise<DuplicateFlags>((resolve, reject) => {
-                    pending.push({
+                    inFlight.push({
                         body: body as Record<string, unknown>,
                         resolve: (reply) =>
                             act(async () => {
@@ -99,10 +99,10 @@ describe('useDuplicateClientCheck', () => {
 
         expect(post).toHaveBeenCalledTimes(1);
         expect(post.mock.calls[0][0]).toBe('/clients/duplicate-check');
-        expect(pending[0].body).toMatchObject({ name: 'Maria' });
+        expect(inFlight[0].body).toMatchObject({ name: 'Maria' });
         expect(result.current.flags).toEqual({ name: false, phone: false });
 
-        await pending[0].resolve({ name: true });
+        await inFlight[0].resolve({ name: true });
 
         expect(result.current.flags).toEqual({ name: true, phone: false });
     });
@@ -112,7 +112,7 @@ describe('useDuplicateClientCheck', () => {
 
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
-        await pending[0].resolve({ name: false });
+        await inFlight[0].resolve({ name: false });
 
         expect(result.current.flags.name).toBe(false);
     });
@@ -122,7 +122,7 @@ describe('useDuplicateClientCheck', () => {
 
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
-        await pending[0].resolve({ name: true });
+        await inFlight[0].resolve({ name: true });
         expect(result.current.flags.name).toBe(true);
 
         act(() => result.current.markChanged('name'));
@@ -135,7 +135,7 @@ describe('useDuplicateClientCheck', () => {
 
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
-        await pending[0].resolve({ name: true });
+        await inFlight[0].resolve({ name: true });
 
         act(() => result.current.markChanged('name'));
         expect(result.current.flags.name).toBe(false);
@@ -151,7 +151,7 @@ describe('useDuplicateClientCheck', () => {
 
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
-        await pending[0].resolve({ name: false });
+        await inFlight[0].resolve({ name: false });
 
         act(() => result.current.markChanged('name'));
         act(() => result.current.leftField('name', 'Maria'));
@@ -165,7 +165,7 @@ describe('useDuplicateClientCheck', () => {
 
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
-        await pending[0].reject();
+        await inFlight[0].reject();
 
         // Left again with no change since the failed check: not sent.
         act(() => result.current.leftField('name', 'Maria'));
@@ -197,7 +197,7 @@ describe('useDuplicateClientCheck', () => {
         act(() => result.current.markChanged('name'));
         rerender({ values: { name: 'Mariana', phone: '' }, excludeClientId: null });
 
-        await pending[0].resolve({ name: true });
+        await inFlight[0].resolve({ name: true });
 
         expect(result.current.flags.name).toBe(false);
     });
@@ -213,8 +213,8 @@ describe('useDuplicateClientCheck', () => {
         act(() => result.current.leftField('name', 'Mariana'));
 
         // The newer reply arrives first, then the older one.
-        await pending[1].resolve({ name: false });
-        await pending[0].resolve({ name: true });
+        await inFlight[1].resolve({ name: false });
+        await inFlight[0].resolve({ name: true });
 
         expect(result.current.flags.name).toBe(false);
     });
@@ -225,8 +225,8 @@ describe('useDuplicateClientCheck', () => {
         rerender({ values: { name: 'Maria', phone: '912345678' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
         act(() => result.current.leftField('phone', '912345678'));
-        await pending[0].resolve({ name: true });
-        await pending[1].resolve({ phone: true });
+        await inFlight[0].resolve({ name: true });
+        await inFlight[1].resolve({ phone: true });
         expect(result.current.flags).toEqual({ name: true, phone: true });
 
         // The form sets new values itself, for example a search filling the new-Client fields.
@@ -252,7 +252,7 @@ describe('useDuplicateClientCheck', () => {
         act(() => result.current.leftField('name', 'Joana'));
 
         expect(post).toHaveBeenCalledTimes(1);
-        expect(pending[0].body).toMatchObject({ name: 'Joana' });
+        expect(inFlight[0].body).toMatchObject({ name: 'Joana' });
     });
 
     it('drops a reply still on its way for an earlier value when resetTo sets a different value', async () => {
@@ -266,7 +266,7 @@ describe('useDuplicateClientCheck', () => {
         rerender({ values: next, excludeClientId: null });
         act(() => result.current.resetTo(next));
 
-        await pending[0].resolve({ name: true });
+        await inFlight[0].resolve({ name: true });
 
         expect(result.current.flags).toEqual({ name: false, phone: false });
     });
@@ -281,7 +281,7 @@ describe('useDuplicateClientCheck', () => {
         const same: Values = { name: 'Maria', phone: '' };
         act(() => result.current.resetTo(same));
 
-        await pending[0].resolve({ name: true });
+        await inFlight[0].resolve({ name: true });
 
         expect(result.current.flags.name).toBe(false);
     });
@@ -291,13 +291,13 @@ describe('useDuplicateClientCheck', () => {
 
         rerender({ values: { name: 'Maria', phone: '912345678' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
-        await pending[0].reject();
+        await inFlight[0].reject();
 
         expect(result.current.flags).toEqual({ name: false, phone: false });
 
         // Another field is still checked and shown.
         act(() => result.current.leftField('phone', '912345678'));
-        await pending[1].resolve({ phone: true });
+        await inFlight[1].resolve({ phone: true });
 
         expect(result.current.flags).toEqual({ name: false, phone: true });
     });
@@ -309,8 +309,8 @@ describe('useDuplicateClientCheck', () => {
         act(() => result.current.leftField('name', 'Maria'));
         act(() => result.current.leftField('phone', '912345678'));
 
-        expect(pending[0].body).toEqual({ name: 'Maria', exclude_client_id: 7 });
-        expect(pending[1].body).toEqual({ phone: '912345678', exclude_client_id: 7 });
+        expect(inFlight[0].body).toEqual({ name: 'Maria', exclude_client_id: 7 });
+        expect(inFlight[1].body).toEqual({ phone: '912345678', exclude_client_id: 7 });
     });
 
     it('sends a null exclude_client_id on a new Client', () => {
@@ -319,7 +319,7 @@ describe('useDuplicateClientCheck', () => {
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
         act(() => result.current.leftField('name', 'Maria'));
 
-        expect(pending[0].body).toEqual({ name: 'Maria', exclude_client_id: null });
+        expect(inFlight[0].body).toEqual({ name: 'Maria', exclude_client_id: null });
     });
 
     it('lets each reply set only the warning of its own field', async () => {
@@ -330,10 +330,10 @@ describe('useDuplicateClientCheck', () => {
         act(() => result.current.leftField('phone', '912345678'));
 
         // The reply to the name check also carries phone: true, which must be ignored.
-        await pending[0].resolve({ name: false, phone: true });
+        await inFlight[0].resolve({ name: false, phone: true });
         expect(result.current.flags).toEqual({ name: false, phone: false });
 
-        await pending[1].resolve({ name: true, phone: false });
+        await inFlight[1].resolve({ name: true, phone: false });
         expect(result.current.flags).toEqual({ name: false, phone: false });
     });
 });
