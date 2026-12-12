@@ -3,18 +3,25 @@ import TimeBlockDialog, { TimeBlockItem } from '@/components/appointments/time-b
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import {
+    FIRST_HOUR,
+    LAST_HOUR,
+    PX_PER_MINUTE,
+    SLOT_KEY,
+    SLOT_SIZES,
+    appointmentBox,
+    blockBox,
+    clock,
+    duration,
+    readSlot,
+    shiftDate,
+} from '@/lib/appointment-grid';
 import { type BreadcrumbItem, type ClientOption } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Agenda', href: '/appointments' }];
-
-const FIRST_HOUR = 5;
-const LAST_HOUR = 24;
-const PX_PER_MINUTE = 1.2;
-const SLOT_SIZES = [15, 30, 60];
-const SLOT_KEY = 'appointments.slot-minutes';
 
 const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
 
@@ -43,17 +50,6 @@ const LEGEND = [
 ];
 
 const STRIPES = '[background-image:repeating-linear-gradient(135deg,#f6f3f0_0_6px,#ebe6e0_6px_12px)]';
-
-function duration(minutes: number): string {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-
-    if (hours === 0) {
-        return `${rest}min`;
-    }
-
-    return rest === 0 ? `${hours}h` : `${hours}h ${rest}min`;
-}
 
 function longDate(date: string): string {
     const text = new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
@@ -84,30 +80,10 @@ function weekRange(first: string, last: string): string {
 const segment = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${active ? 'bg-[#eee8e2] text-[#644d3d]' : 'text-muted-foreground hover:bg-[#f7f4f0]'}`;
 
-function readSlot(): number {
-    try {
-        const stored = Number(window.localStorage.getItem(SLOT_KEY));
-        return SLOT_SIZES.includes(stored) ? stored : 30;
-    } catch {
-        return 30;
-    }
-}
-
-function shiftDate(date: string, days: number): string {
-    const shifted = new Date(`${date}T00:00:00Z`);
-    shifted.setUTCDate(shifted.getUTCDate() + days);
-
-    return shifted.toISOString().slice(0, 10);
-}
-
 function dayLabel(date: string): string {
     return new Intl.DateTimeFormat('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
         new Date(`${date}T00:00:00Z`),
     );
-}
-
-function clock(minutes: number): string {
-    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 type Dialog =
@@ -140,7 +116,7 @@ export default function Appointments({
     book_client: number | null;
     book_new: boolean;
 }) {
-    const [slot, setSlot] = useState(readSlot);
+    const [slot, setSlot] = useState(() => readSlot(() => window.localStorage.getItem(SLOT_KEY)));
     const [dialog, setDialog] = useState<Dialog>(
         // Coming from a client history's or the Dashboard's "Nova marcação": booking is already open (for that Client, if any).
         book_client === null && !book_new
@@ -274,11 +250,7 @@ export default function Appointments({
                                             aria-label={`Bloqueio de horário${block.reason ? `: ${block.reason}` : ''}`}
                                             onClick={() => setDialog({ type: 'block-view', id: block.id, date: block.date })}
                                             className={`absolute inset-x-0 overflow-hidden border-l-2 border-[#a79a8e] px-1.5 py-1 text-left text-xs text-[#5f5349] ${STRIPES}`}
-                                            style={{
-                                                top: Math.max(0, block.start - FIRST_HOUR * 60) * PX_PER_MINUTE,
-                                                height:
-                                                    Math.max(0, block.duration_minutes - Math.max(0, FIRST_HOUR * 60 - block.start)) * PX_PER_MINUTE,
-                                            }}
+                                            style={blockBox(block.start, block.duration_minutes)}
                                         >
                                             <span className="block font-medium">
                                                 {block.all_day
@@ -298,8 +270,7 @@ export default function Appointments({
                                             onClick={() => setDialog({ type: 'view', id: appointment.id })}
                                             className={`absolute overflow-hidden rounded-[4px] border-l-[3px] px-1.5 py-1 text-left text-xs leading-snug ${STATUS_CLASSES[appointment.status] ?? ''}`}
                                             style={{
-                                                top: (appointment.start - FIRST_HOUR * 60) * PX_PER_MINUTE,
-                                                height: appointment.duration_minutes * PX_PER_MINUTE,
+                                                ...appointmentBox(appointment.start, appointment.duration_minutes),
                                                 left: `${(appointment.lane / appointment.lanes) * 100}%`,
                                                 width: `${100 / appointment.lanes}%`,
                                             }}
