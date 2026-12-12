@@ -30,7 +30,7 @@ npm run lint
 npm run typecheck
 ```
 
-Coverage is collected with `./vendor/bin/phpunit --coverage-text`. CI runs that on every pull request and prints the report in the test job log.
+Coverage is collected with `./vendor/bin/phpunit --coverage-text`. Pull requests run the tests without it, to stay fast. For a report, start the `tests` workflow by hand with `coverage` ticked (Actions, tests, Run workflow), or run `gh workflow run tests.yml -f coverage=true`. The report goes to the run's summary page.
 
 After you move, rename or add classes, run `composer dump-autoload` before the tests. If the Structure tests fail and you changed no code, look for a stale fixture file in `tests/Structure/`, such as `trait-fixtures.neon`. One session lost six test runs to this.
 
