@@ -23,7 +23,7 @@ describe('quickPicks', () => {
         ]);
     });
 
-    describe('Este mês', () => {
+    describe('this month', () => {
         it('ends on 29 February in a leap year', () => {
             expect(pick('this-month', '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' });
         });
@@ -37,7 +37,7 @@ describe('quickPicks', () => {
         });
     });
 
-    describe('Mês passado', () => {
+    describe('last month', () => {
         it('is December of the previous year when today is in January', () => {
             expect(pick('last-month', '2026-01-15')).toEqual({ from: '2025-12-01', to: '2025-12-31' });
         });
@@ -47,7 +47,7 @@ describe('quickPicks', () => {
         });
     });
 
-    describe('Este trimestre', () => {
+    describe('this quarter', () => {
         it('is October to December when today is in December', () => {
             expect(pick('this-quarter', '2026-12-31')).toEqual({ from: '2026-10-01', to: '2026-12-31' });
         });
@@ -57,7 +57,7 @@ describe('quickPicks', () => {
         });
     });
 
-    describe('Trimestre passado', () => {
+    describe('last quarter', () => {
         it.each(['2026-01-15', '2026-02-15', '2026-03-15'])('is October to December of the previous year on %s', (today) => {
             expect(pick('last-quarter', today)).toEqual({ from: '2025-10-01', to: '2025-12-31' });
         });
@@ -67,13 +67,13 @@ describe('quickPicks', () => {
         });
     });
 
-    describe('Este ano', () => {
+    describe('this year', () => {
         it('is 1 January to 31 December', () => {
             expect(pick('this-year', '2026-07-15')).toEqual({ from: '2026-01-01', to: '2026-12-31' });
         });
     });
 
-    describe('Ano passado', () => {
+    describe('last year', () => {
         it('is 1 January to 31 December of the year before', () => {
             expect(pick('last-year', '2026-07-15')).toEqual({ from: '2025-01-01', to: '2025-12-31' });
         });
