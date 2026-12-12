@@ -30,7 +30,7 @@ const noDuplicates: DuplicateCheck = {
     resetTo: () => undefined,
 };
 
-function renderField(props: { clientId?: number | ''; clients?: ClientOption[] } = {}) {
+function renderField(props: { clientId?: number | ''; clients?: ClientOption[]; newClient?: boolean } = {}) {
     const onPickClient = vi.fn();
     const onPickNewClient = vi.fn();
 
@@ -38,7 +38,7 @@ function renderField(props: { clientId?: number | ''; clients?: ClientOption[] }
         <ClientField
             clients={props.clients ?? clients}
             clientId={props.clientId ?? ''}
-            newClient={false}
+            newClient={props.newClient ?? false}
             newClientName=""
             newClientPhone=""
             errors={{}}
@@ -80,6 +80,19 @@ describe('ClientField highlight with nothing typed', () => {
         open();
 
         expect(highlighted()).toContain('João Mendes');
+
+        press('Enter');
+
+        expect(onPickClient).not.toHaveBeenCalled();
+        expect(onPickNewClient).not.toHaveBeenCalled();
+    });
+
+    it('rests on "+ Novo cliente" when it is the chosen value, so Enter keeps it', () => {
+        const { onPickClient, onPickNewClient } = renderField({ newClient: true });
+
+        open();
+
+        expect(highlighted()).toBe('+ Novo cliente');
 
         press('Enter');
 
