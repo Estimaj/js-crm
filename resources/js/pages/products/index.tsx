@@ -23,12 +23,12 @@ interface ProductRow {
 
 export default function ProductsIndex({ products, search, summary }: { products: Paginator<ProductRow>; search: string; summary: StockSummaryData }) {
     const [query, setQuery] = useState(search);
-    const firstRender = useRef(true);
+    const firstRenderRef = useRef(true);
 
     // Search as the user types; a new search goes back to the first page.
     useEffect(() => {
-        if (firstRender.current) {
-            firstRender.current = false;
+        if (firstRenderRef.current) {
+            firstRenderRef.current = false;
             return;
         }
 

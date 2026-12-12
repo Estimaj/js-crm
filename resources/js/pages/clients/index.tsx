@@ -39,7 +39,7 @@ export default function ClientsIndex({
 }) {
     const getInitials = useInitials();
     const [query, setQuery] = useState(search);
-    const firstRender = useRef(true);
+    const firstRenderRef = useRef(true);
 
     const load = (nextSearch: string, nextSort: string) => {
         const params: Record<string, string> = {};
@@ -51,8 +51,8 @@ export default function ClientsIndex({
 
     // Search as the user types; a new search goes back to the first page.
     useEffect(() => {
-        if (firstRender.current) {
-            firstRender.current = false;
+        if (firstRenderRef.current) {
+            firstRenderRef.current = false;
             return;
         }
 

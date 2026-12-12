@@ -198,7 +198,7 @@ export default function ProductsShow({
                                             <td>
                                                 {typeLabels[movement.type]}
                                                 {movement.reason && <span className="text-muted-foreground block text-xs">{movement.reason}</span>}
-                                                {movement.reverses_movement_id && (
+                                                {Boolean(movement.reverses_movement_id) && (
                                                     <span className="text-muted-foreground block text-xs">
                                                         Reverte o movimento #{movement.reverses_movement_id}
                                                     </span>

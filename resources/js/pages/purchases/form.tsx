@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, useForm } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import { FormEventHandler, useState } from 'react';
 
 type LineValues = {
     product_id: number | '';
@@ -38,6 +38,7 @@ export default function PurchasesForm({
     products: { id: number; name: string; package: string }[];
 }) {
     const emptyLine: LineValues = { product_id: '', packages: '', total_paid: '' };
+    const [today] = useState(() => new Date().toISOString().slice(0, 10));
     const { data, setData, post, put, errors, processing } = useForm<{
         supplier_id: number | '';
         purchase_date: string;
@@ -45,7 +46,7 @@ export default function PurchasesForm({
         lines: LineValues[];
     }>({
         supplier_id: purchase?.supplier_id ?? supplier_id ?? '',
-        purchase_date: purchase?.purchase_date ?? new Date().toISOString().slice(0, 10),
+        purchase_date: purchase?.purchase_date ?? today,
         vat_rate: purchase?.vat_rate ?? 23,
         lines: purchase?.lines ?? [emptyLine],
     });
