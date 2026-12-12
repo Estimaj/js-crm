@@ -21,7 +21,7 @@ interface TableCardProps {
 export function TableCard({ search, sort, toolbar, paginator, children }: TableCardProps) {
     return (
         <div className="bg-card overflow-hidden rounded-[10px] border border-[#ece7e1] shadow-[0_2px_6px_rgba(55,35,21,0.02)]">
-            {(search || sort || toolbar) && (
+            {Boolean(search || sort || toolbar) && (
                 <div className="flex flex-wrap items-center gap-2 p-3">
                     {search && (
                         <div className="relative w-full md:w-[300px]">

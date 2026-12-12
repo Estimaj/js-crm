@@ -35,7 +35,7 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     const [flags, setFlags] = useState<DuplicateFlags>({ name: false, phone: false });
 
     // The latest check of each field, so a field left with the value it was last checked with is not sent again.
-    const latest = useRef<Record<DuplicateField, Check>>({
+    const latestRef = useRef<Record<DuplicateField, Check>>({
         name: { value: values.name, reply: null },
         phone: { value: values.phone, reply: null },
     });
@@ -43,19 +43,19 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     // Whether staff typed in a field since its latest check was sent, or since the form set its value (see resetTo). It
     // matters only for a latest check with no reply yet: that value is sent again when this is set, for example after a
     // failed check was retyped, or a prefill was cleared and retyped.
-    const changed = useRef<Record<DuplicateField, boolean>>({ name: false, phone: false });
+    const changedRef = useRef<Record<DuplicateField, boolean>>({ name: false, phone: false });
 
     // The values the form holds now, for telling whether a reply is still current.
-    const currentValues = useRef(values);
+    const currentValuesRef = useRef(values);
     const { name, phone } = values;
 
     useEffect(() => {
-        currentValues.current = { name, phone };
+        currentValuesRef.current = { name, phone };
     }, [name, phone]);
 
     // A staff member typed in a field: its warning clears until the field is left again.
     const markChanged = useCallback((field: DuplicateField) => {
-        changed.current[field] = true;
+        changedRef.current[field] = true;
         setFlags((current) => (current[field] ? { ...current, [field]: false } : current));
     }, []);
 
@@ -63,11 +63,11 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
     // They become the baseline: a field left unchanged with them is not checked, every warning clears, and a reply still on
     // its way for an earlier value is dropped.
     const resetTo = useCallback((next: Record<DuplicateField, string>) => {
-        latest.current = {
+        latestRef.current = {
             name: { value: next.name, reply: null },
             phone: { value: next.phone, reply: null },
         };
-        changed.current = { name: false, phone: false };
+        changedRef.current = { name: false, phone: false };
         setFlags({ name: false, phone: false });
     }, []);
 
@@ -80,7 +80,7 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
                 return;
             }
 
-            const previous = latest.current[field];
+            const previous = latestRef.current[field];
 
             if (previous.value === value) {
                 if (previous.reply !== null) {
@@ -88,21 +88,21 @@ export function useDuplicateClientCheck({ values, excludeClientId }: Options) {
                     return;
                 }
 
-                if (!changed.current[field]) {
+                if (!changedRef.current[field]) {
                     return;
                 }
             }
 
-            changed.current[field] = false;
+            changedRef.current[field] = false;
             const check: Check = { value, reply: null };
-            latest.current[field] = check;
+            latestRef.current[field] = check;
 
             postJson<DuplicateFlags>('/clients/duplicate-check', { [field]: value, exclude_client_id: excludeClientId })
                 .then((reply) => {
                     check.reply = reply[field] === true;
 
                     // Only the latest check may show, and only while the field still holds the value it checked.
-                    if (latest.current[field] === check && currentValues.current[field] === value) {
+                    if (latestRef.current[field] === check && currentValuesRef.current[field] === value) {
                         setFlags((current) => ({ ...current, [field]: check.reply === true }));
                     }
                 })

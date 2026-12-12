@@ -1,6 +1,6 @@
+import eslintReact from '@eslint-react/eslint-plugin';
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
-import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import typescript from 'typescript-eslint';
@@ -26,22 +26,49 @@ export default [
         ...typescript.configs.disableTypeChecked,
         ignores: typeCheckedFiles,
     },
+    // React rules from @eslint-react. The preset is an entry of its own, never merged with other settings.
+    eslintReact.configs['recommended-type-checked'],
     {
-        ...react.configs.flat.recommended,
-        ...react.configs.flat['jsx-runtime'], // Required for React 17+
+        // Same split as typescript-eslint above: type-aware React rules run only on type-checked files.
+        ...eslintReact.configs['disable-type-checked'],
+        ignores: typeCheckedFiles,
+    },
+    {
+        // Old react/* rules with no @eslint-react counterpart, so there is nothing to switch off for them:
+        // react-in-jsx-scope: the automatic JSX runtime (tsconfig "jsx": "react-jsx") does not need React in scope.
+        // prop-types: props are typed with TypeScript.
+        // no-unescaped-entities: no @eslint-react rule checks for unescaped entities, and the UI copy is Portuguese with quotes and apostrophes.
+        rules: {
+            // eslint-plugin-react-hooks, below, runs the same two hook rules; these copies are off so each finding is reported once.
+            '@eslint-react/rules-of-hooks': 'off',
+            '@eslint-react/exhaustive-deps': 'off',
+            // React 19 style nudges. The shadcn/ui primitives in components/ui use forwardRef, useContext and
+            // Context.Provider, which React 19 still supports.
+            '@eslint-react/no-forward-ref': 'off',
+            '@eslint-react/no-context-provider': 'off',
+            '@eslint-react/no-use-context': 'off',
+            // Breadcrumbs, the report and the purchase and service forms have no row ids: their lines are a fixed trail
+            // or controlled by state.
+            '@eslint-react/no-array-index-key': 'off',
+            // Both uses sync state from outside React on purpose (the media query, and closing the mobile menu on
+            // navigation); moving them changes timing.
+            '@eslint-react/set-state-in-effect': 'off',
+            // useInitials returns a formatter and calls no hooks; it keeps its name because two screens call it.
+            '@eslint-react/no-unnecessary-use-prefix': 'off',
+        },
+    },
+    {
+        // Rules the old react/* setup ran that the preset leaves out. Each is on at error, as before.
+        rules: {
+            '@eslint-react/no-missing-component-display-name': 'error',
+            '@eslint-react/dom-no-unsafe-target-blank': 'error',
+            '@eslint-react/dom-no-unknown-property': 'error',
+        },
+    },
+    {
         languageOptions: {
             globals: {
                 ...globals.browser,
-            },
-        },
-        rules: {
-            'react/react-in-jsx-scope': 'off',
-            'react/prop-types': 'off',
-            'react/no-unescaped-entities': 'off',
-        },
-        settings: {
-            react: {
-                version: 'detect',
             },
         },
     },

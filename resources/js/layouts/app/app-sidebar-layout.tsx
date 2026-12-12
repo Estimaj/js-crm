@@ -9,6 +9,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
     const { name } = usePage<SharedData>().props;
     const { url } = usePage();
     const [menuOpen, setMenuOpen] = useState(false);
+    const [currentYear] = useState(() => new Date().getFullYear());
 
     // Close the mobile menu after navigating.
     useEffect(() => setMenuOpen(false), [url]);
@@ -31,7 +32,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                 <AppTopbar breadcrumbs={breadcrumbs} onOpenMenu={() => setMenuOpen(true)} />
                 <main className="mx-auto w-full max-w-[1250px] flex-1 px-[14px] pt-[22px] pb-4 md:px-[34px] md:pt-[30px]">{children}</main>
                 <footer className="text-muted-foreground mx-auto w-full max-w-[1250px] px-[14px] pb-5 text-xs md:px-[34px]">
-                    © {new Date().getFullYear()} {name}
+                    © {currentYear} {name}
                 </footer>
             </div>
         </div>
