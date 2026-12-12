@@ -38,6 +38,9 @@ export default function TimeBlockDialog({
         reason: block?.reason ?? '',
     });
 
+    // An all-day block has no times, so ticking Dia inteiro drops a Fim that was typed before.
+    const toggleAllDay = (allDay: boolean) => setData((current) => ({ ...current, all_day: allDay, end_time: allDay ? '' : current.end_time }));
+
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: onClose };
@@ -81,7 +84,7 @@ export default function TimeBlockDialog({
         >
             <form id="time-block-form" onSubmit={submit} className="grid gap-4">
                 <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={data.all_day} onChange={(e) => setData('all_day', e.target.checked)} />
+                    <input type="checkbox" checked={data.all_day} onChange={(e) => toggleAllDay(e.target.checked)} />
                     Dia inteiro
                 </label>
 

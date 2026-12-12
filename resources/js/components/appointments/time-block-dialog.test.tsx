@@ -116,6 +116,30 @@ describe('TimeBlockDialog save', () => {
         });
     });
 
+    it('sends no end time when Dia inteiro is ticked after a Fim was typed', () => {
+        renderDialog();
+
+        setField('Fim', '12:30');
+        fireEvent.click(screen.getByLabelText('Dia inteiro'));
+        save();
+
+        expect(sent()).toMatchObject({
+            url: '/appointments/time-blocks',
+            method: 'post',
+            data: { all_day: true, end_time: '' },
+        });
+    });
+
+    it('shows an empty Fim when Dia inteiro is ticked and then unticked again', () => {
+        renderDialog();
+
+        setField('Fim', '12:30');
+        fireEvent.click(screen.getByLabelText('Dia inteiro'));
+        fireEvent.click(screen.getByLabelText('Dia inteiro'));
+
+        expect(field('Fim').value).toBe('');
+    });
+
     it('sends no end time when an existing all-day block is saved', () => {
         renderDialog(allDayBlock);
 
