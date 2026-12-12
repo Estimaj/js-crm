@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppointmentDialog, { type AppointmentItem, type ServiceOption } from './appointment-dialog';
 
-// The dialog never sends a request in these tests. The duplicate check is mocked so that a blur could not reach the network either.
+// Requests from the dialog go to this mock and never reach the network. By default the duplicate check never resolves; the duplicate-check tests set a reply.
 vi.mock('@/lib/post-json', () => ({ postJson: vi.fn(() => new Promise(() => undefined)) }));
 
 // jsdom lacks what Radix and cmdk measure and scroll with.
