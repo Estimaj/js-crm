@@ -211,6 +211,46 @@ describe('AppointmentDialog client pick', () => {
         expect(field('Telefone').value).toBe('931222333');
     });
 
+    it('treats a search that mixes letters and digits as a name', () => {
+        open();
+
+        pick('Cliente', 'Novo cliente', 'Ana 2');
+
+        expect(field('Nome do novo cliente').value).toBe('Ana 2');
+        expect(field('Telefone').value).toBe('');
+    });
+
+    it('changes nothing when a phone search re-picks the chosen "+ Novo cliente" row while Nome holds text', () => {
+        open();
+
+        pick('Cliente', 'Novo cliente', 'Ana Reis');
+        pick('Cliente', 'Novo cliente', '931 222 333');
+
+        expect(field('Nome do novo cliente').value).toBe('Ana Reis');
+        expect(field('Telefone').value).toBe('');
+    });
+
+    it('changes nothing when a name search re-picks the chosen "+ Novo cliente" row while Telefone holds text', () => {
+        open();
+
+        pick('Cliente', 'Novo cliente', '931 222 333');
+        pick('Cliente', 'Novo cliente', 'Ana Reis');
+
+        expect(field('Telefone').value).toBe('931 222 333');
+        expect(field('Nome do novo cliente').value).toBe('');
+    });
+
+    it('fills from the search again when the chosen "+ Novo cliente" row is re-picked after staff blanked both fields', () => {
+        open();
+
+        pick('Cliente', 'Novo cliente', 'Ana Reis');
+        fireEvent.change(field('Nome do novo cliente'), { target: { value: '' } });
+        pick('Cliente', 'Novo cliente', '931 222 333');
+
+        expect(field('Telefone').value).toBe('931 222 333');
+        expect(field('Nome do novo cliente').value).toBe('');
+    });
+
     it('does not refill the price, duration and colour formula when the chosen "+ Novo cliente" row is picked again', () => {
         open({ clientId: 1 });
 
