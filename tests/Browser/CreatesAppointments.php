@@ -6,6 +6,7 @@ use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -28,6 +29,9 @@ trait CreatesAppointments
 
     /** @var list<Service> */
     private array $createdServices = [];
+
+    /** @var list<ServiceCategory> */
+    private array $createdCategories = [];
 
     /** @var list<Client> */
     private array $createdClients = [];
@@ -62,6 +66,12 @@ trait CreatesAppointments
     protected function serviceCreated(array $attributes = []): Service
     {
         return $this->createdServices[] = Service::factory()->create($attributes);
+    }
+
+    /** A Service category the test needs, removed after the test and after the Services in it. */
+    protected function serviceCategoryCreated(array $attributes = []): ServiceCategory
+    {
+        return $this->createdCategories[] = ServiceCategory::factory()->create($attributes);
     }
 
     /** A Client the test needs, removed after the test. */
@@ -105,11 +115,16 @@ trait CreatesAppointments
             $service->forceDelete();
         }
 
+        foreach ($this->createdCategories as $category) {
+            $category->forceDelete();
+        }
+
         foreach ($this->createdStaff as $staff) {
             $staff->delete();
         }
 
         $this->createdAppointments = [];
+        $this->createdCategories = [];
         $this->createdClients = [];
         $this->createdServices = [];
         $this->createdStaff = [];

@@ -30,6 +30,8 @@ final class AppointmentRowService
             'client_name' => $appointment->client->name,
             'service_id' => $appointment->service_id,
             'service_name' => $appointment->service->name,
+            // The category the Appointment was booked with, which the edit form shows for an archived Service.
+            'service_category_name' => $appointment->serviceCategory->name,
             'time' => $this->time($appointment),
             'price' => Format::moneyInput($appointment->price),
             'price_label' => Format::money($appointment->price),

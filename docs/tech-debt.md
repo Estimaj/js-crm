@@ -13,6 +13,13 @@ Remove the entry in the PR that pays the debt.
 
 ## Entries
 
+### Browser tests wait out the dialog's animation with a fixed pause
+
+- **Where**: the `->pause(300)` after `waitFor('#service')` (or `#client`) in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentServiceSearchTest.php` and `tests/Browser/AppointmentClientSearchTest.php`.
+- **Shortcut**: The Appointment dialog animates in, and a click on a field while it is still moving can miss the field. The tests pause for 300 ms instead of waiting on a condition.
+- **Why**: Nothing on the page says the animation has ended, and a fixed pause is the shortest thing that works.
+- **Fix**: Wait on a condition, such as the dialog having no running animation, in one shared helper that the browser tests call. No issue tracks it yet.
+
 ### Client search rules have no unit tests
 
 - **Where**: `resources/js/lib/option-search.ts` (the shared select's matching, with the phone-digit rule), `resources/js/components/searchable-select.tsx` (the list's highlight and the keyboard), `resources/js/components/appointments/client-field.tsx` (the Cliente field's "+ Novo cliente" pick), `resources/js/components/appointments/appointment-dialog.tsx` (`pickNewClient`, which fills Telefone or Nome from the search text) and `tests/Browser/AppointmentClientSearchTest.php`.
