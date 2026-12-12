@@ -1,12 +1,14 @@
 import { FormActions, FormCard } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
+import SearchableSelect from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
+import { type SelectOption } from '@/lib/option-search';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 type LineValues = {
@@ -36,7 +38,6 @@ interface ProductOption {
     cost_per_unit: number; // thousandths of a euro per base unit
 }
 
-const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
 const labelClass = 'text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase';
 
 // Typed euros or quantities (comma or dot, up to three decimals) as thousandths.
@@ -84,6 +85,8 @@ export default function ServicesForm({
         uses_colour_formula: service?.uses_colour_formula ?? false,
         products: service?.products ?? [],
     });
+    const categoryOptions: SelectOption[] = categories.map((category) => ({ value: String(category.id), label: category.name }));
+    const productOptions: SelectOption[] = products.map((product) => ({ value: String(product.id), label: product.name }));
     const categoryArchived = service?.service_category_id != null && !categories.some((category) => category.id === service.service_category_id);
     const lineErrors = errors as Record<string, string | undefined>;
 
@@ -140,34 +143,19 @@ export default function ServicesForm({
                     </div>
 
                     <div className="grid gap-2">
-                        <Label className={labelClass} htmlFor={categories.length === 0 ? undefined : 'service_category_id'}>
+                        <Label className={labelClass} htmlFor="service_category_id">
                             Categoria
                         </Label>
-                        {categories.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                Não há categorias ativas.{' '}
-                                <Link href="/service-categories" className="underline">
-                                    Criar categoria em Categorias
-                                </Link>
-                            </p>
-                        ) : (
-                            <select
-                                id="service_category_id"
-                                value={data.service_category_id}
-                                onChange={(e) => setData('service_category_id', Number(e.target.value))}
-                                className={selectClass}
-                                required
-                            >
-                                <option value="" disabled>
-                                    Escolher categoria
-                                </option>
-                                {categories.map((category) => (
-                                    <option key={category.id} value={category.id}>
-                                        {category.name}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
+                        <SearchableSelect
+                            id="service_category_id"
+                            options={categoryOptions}
+                            value={data.service_category_id === '' ? '' : String(data.service_category_id)}
+                            onChange={(value) => setData('service_category_id', Number(value))}
+                            required
+                            placeholder="Pesquisar categoria…"
+                            emptyText="Nenhuma categoria encontrada."
+                            label="Categoria"
+                        />
                         {categoryArchived && (
                             <p className="text-muted-foreground text-sm">
                                 {categories.length > 0
@@ -241,22 +229,16 @@ export default function ServicesForm({
                                         <Label className={labelClass} htmlFor={`product-${index}`}>
                                             Produto
                                         </Label>
-                                        <select
+                                        <SearchableSelect
                                             id={`product-${index}`}
-                                            value={line.product_id}
-                                            onChange={(e) => setLine(index, { product_id: Number(e.target.value) })}
-                                            className={selectClass}
+                                            options={productOptions}
+                                            value={line.product_id === '' ? '' : String(line.product_id)}
+                                            onChange={(value) => setLine(index, { product_id: Number(value) })}
                                             required
-                                        >
-                                            <option value="" disabled>
-                                                Escolher produto
-                                            </option>
-                                            {products.map((product) => (
-                                                <option key={product.id} value={product.id}>
-                                                    {product.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            placeholder="Pesquisar produto…"
+                                            emptyText="Nenhum produto encontrado."
+                                            label="Produto"
+                                        />
                                         <InputError message={lineErrors[`products.${index}.product_id`]} />
                                     </div>
 
