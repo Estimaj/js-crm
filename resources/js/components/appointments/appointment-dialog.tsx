@@ -5,7 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
-import { isPhoneSearch } from '@/lib/client-search';
+import { isPhoneSearch } from '@/lib/option-search';
 import { selectClass } from '@/lib/select-class';
 import type { ClientOption } from '@/types';
 import { Link, router, useForm } from '@inertiajs/react';
