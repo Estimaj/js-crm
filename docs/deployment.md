@@ -82,6 +82,6 @@ Revert the bad commit on `main` and push. The deploy runs again with the reverte
 ## Known gaps
 
 - FTP sends the password unencrypted. If the host supports FTPS, change `protocol` in the deploy workflow to `ftps` and use `FTP_TLS` in the vendor script.
-- The deploy does not wait for `tests.yml`. A push to `main` deploys even when the tests fail. Check the CI result before you push.
+- The deploy does not wait for CI. Every push to `main` deploys, even when the tests or lint fail. `tests.yml` and `lint.yml` run on pull requests, so check their results before you merge.
 - Nothing runs after the upload. Migrations and cache rebuilds are the manual steps above. The admin app runs them from a scheduled `deployment:handle` command. That command is not used here.
 - Client files are stored in `storage/app/private/`. The deploy never touches that folder. Back it up separately.

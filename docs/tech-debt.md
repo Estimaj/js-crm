@@ -52,7 +52,7 @@ Remove the entry in the PR that pays the debt.
 
 - **Where**: `tests/Unit/Lint/`, the tests that source `scripts/implement-stack.sh` and run its functions in throwaway git repos (`BrowserCheckTest`, `RoundDecisionTest`, `UiuxDryRunTest` and their neighbours).
 - **Shortcut**: The tests start `bash` processes that run the runner's real functions in sandbox repos, against fake `claude`, `gh` and `docker` commands. The suite takes about 5 minutes on a local machine, which is almost all of the roughly 322 s a full PHPUnit run takes, so it is the main reason a full local run is slow. Nothing splits it from the rest of the tests.
-- **Why**: The runner is a shell script, and these tests run its real functions, which is the only coverage of how they work together. Nobody has timed the tests one by one yet.
+- **Why**: The runner is a shell script, and these tests run its real functions, which is the only coverage of how they work together. Timing them one by one found that the racing-lock test alone spent about 15 s on fixed sleeps on a local machine. It now waits on marker files and takes about 2 s.
 - **Fix**: Time the tests and find the slowest ones. Then cut the setup the slowest ones repeat, and move the suite to its own PHPUnit testsuite so a local run can leave it out. No issue tracks it yet.
 
 ### TypeScript 6 stays behind the `typescript` name
