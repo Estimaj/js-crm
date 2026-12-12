@@ -58,6 +58,14 @@ export default [
         },
     },
     {
+        // Rules the old react/* setup ran that the preset leaves out. Each is on at error, as before.
+        rules: {
+            '@eslint-react/no-missing-component-display-name': 'error',
+            '@eslint-react/dom-no-unsafe-target-blank': 'error',
+            '@eslint-react/dom-no-unknown-property': 'error',
+        },
+    },
+    {
         languageOptions: {
             globals: {
                 ...globals.browser,
