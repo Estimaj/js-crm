@@ -31,6 +31,8 @@ npm run typecheck
 npm run test
 ```
 
+`npm run test` runs Vitest on plain Node, with no database, DOM or PHP. Run it on the host, with Node 22 or 24. In Sail it fails with "Cannot find native binding": Sail mounts the project, so the container gets the Mac's `node_modules`, and Vite's bundler (rolldown) needs the Linux build. Either run it on the host, or run `sail npm ci` once. That second option installs Linux binaries for the host too, so run `npm ci` on the host again before `npm run dev` or `npm run build`.
+
 Coverage is collected with `./vendor/bin/phpunit --coverage-text`. CI runs that on every pull request and prints the report in the test job log.
 
 After you move, rename or add classes, run `composer dump-autoload` before the tests. If the Structure tests fail and you changed no code, look for a stale fixture file in `tests/Structure/`, such as `trait-fixtures.neon`. One session lost six test runs to this.
