@@ -24,7 +24,7 @@ export type EditableObligation = {
 export default function ObligationDialog({ today, obligation, onClose }: { today: string; obligation?: EditableObligation; onClose: () => void }) {
     const [offering, setOffering] = useState(false);
     const [asking, setAsking] = useState(false);
-    const [offer, setOffer] = useState<LinkedExpenseOffer>(offerFrom({ description: '', amount: '' }));
+    const [offer, setOffer] = useState<LinkedExpenseOffer>(() => offerFrom({ description: '', amount: '' }));
     const { data, setData, transform, post, put, errors, processing } = useForm({
         type: obligation?.type_value ?? 'iva',
         description: obligation?.description ?? '',

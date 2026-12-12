@@ -57,7 +57,7 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
     const [editing, setEditing] = useState<ObligationRow | null>(null);
 
     const [offering, setOffering] = useState<ObligationRow | null>(null);
-    const [offer, setOffer] = useState<LinkedExpenseOffer>(offerFrom({ description: '', amount: '' }));
+    const [offer, setOffer] = useState<LinkedExpenseOffer>(() => offerFrom({ description: '', amount: '' }));
     const [offerErrors, setOfferErrors] = useState<Record<string, string | undefined>>({});
     const [saving, setSaving] = useState(false);
 

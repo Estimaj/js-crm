@@ -9,7 +9,7 @@ export function PageHeader({ label, title, subtitle, children }: { label?: strin
                 <h1 className="font-serif text-[26px] leading-[1.15] font-normal tracking-[-0.02em] text-[#3c3029] md:text-[32px]">{title}</h1>
                 {subtitle && <p className="text-muted-foreground mt-2 text-sm">{subtitle}</p>}
             </div>
-            {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+            {Boolean(children) && <div className="flex flex-wrap items-center gap-2">{children}</div>}
         </div>
     );
 }

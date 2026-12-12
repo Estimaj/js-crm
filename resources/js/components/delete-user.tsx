@@ -12,7 +12,7 @@ import HeadingSmall from '@/components/heading-small';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 export default function DeleteUser() {
-    const passwordInput = useRef<HTMLInputElement>(null);
+    const passwordInputRef = useRef<HTMLInputElement>(null);
     const { data, setData, delete: destroy, processing, reset, errors, clearErrors } = useForm({ password: '' });
 
     const deleteUser: FormEventHandler = (e) => {
@@ -21,7 +21,7 @@ export default function DeleteUser() {
         destroy(route('profile.destroy'), {
             preserveScroll: true,
             onSuccess: () => closeModal(),
-            onError: () => passwordInput.current?.focus(),
+            onError: () => passwordInputRef.current?.focus(),
             onFinish: () => reset(),
         });
     };
@@ -60,7 +60,7 @@ export default function DeleteUser() {
                                     id="password"
                                     type="password"
                                     name="password"
-                                    ref={passwordInput}
+                                    ref={passwordInputRef}
                                     value={data.password}
                                     onChange={(e) => setData('password', e.target.value)}
                                     placeholder="Palavra-passe"
