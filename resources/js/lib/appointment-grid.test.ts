@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { FIRST_HOUR, PX_PER_MINUTE, appointmentBox, blockBox, clock, duration, readSlot, shiftDate } from './appointment-grid';
+
+const FIRST_MINUTE = FIRST_HOUR * 60;
+
+describe('clock', () => {
+    it('writes minutes since midnight as hh:mm', () => {
+        expect(clock(0)).toBe('00:00');
+        expect(clock(5 * 60 + 7)).toBe('05:07');
+        expect(clock(23 * 60 + 59)).toBe('23:59');
+    });
+
+    it('writes the end of the day as 24:00', () => {
+        expect(clock(24 * 60)).toBe('24:00');
+    });
+});
+
+describe('duration', () => {
+    it('writes minutes as hours and minutes', () => {
+        expect(duration(90)).toBe('1h 30min');
+        expect(duration(60)).toBe('1h');
+        expect(duration(45)).toBe('45min');
+    });
+
+    it('drops the minutes on a whole number of hours and the hours under one', () => {
+        expect(duration(120)).toBe('2h');
+        expect(duration(0)).toBe('0min');
+    });
+});
+
+describe('readSlot', () => {
+    it.each([15, 30, 60])('keeps a stored slot of %i minutes', (minutes) => {
+        expect(readSlot(() => String(minutes))).toBe(minutes);
+    });
+
+    it('defaults to 30 when nothing is stored', () => {
+        expect(readSlot(() => null)).toBe(30);
+    });
+
+    it.each(['45', '0', '', 'abc', '15.5', '-15'])('defaults to 30 for the stored value %j', (stored) => {
+        expect(readSlot(() => stored)).toBe(30);
+    });
+
+    it('falls back to 30 when the read throws', () => {
+        expect(
+            readSlot(() => {
+                throw new Error('storage is blocked');
+            }),
+        ).toBe(30);
+    });
+});
+
+describe('shiftDate', () => {
+    it('steps within a month', () => {
+        expect(shiftDate('2026-12-12', 1)).toBe('2026-12-13');
+        expect(shiftDate('2026-12-12', 7)).toBe('2026-12-19');
+    });
+
+    it('crosses the end of a month, forwards and backwards', () => {
+        expect(shiftDate('2026-01-31', 1)).toBe('2026-02-01');
+        expect(shiftDate('2026-03-01', -1)).toBe('2026-02-28');
+        expect(shiftDate('2026-04-28', 7)).toBe('2026-05-05');
+    });
+
+    it('crosses the end of a year, forwards and backwards', () => {
+        expect(shiftDate('2026-12-31', 1)).toBe('2027-01-01');
+        expect(shiftDate('2027-01-01', -1)).toBe('2026-12-31');
+        expect(shiftDate('2026-12-29', 7)).toBe('2027-01-05');
+    });
+
+    it('counts the leap day', () => {
+        expect(shiftDate('2028-02-28', 1)).toBe('2028-02-29');
+        expect(shiftDate('2028-02-29', 1)).toBe('2028-03-01');
+        expect(shiftDate('2028-03-01', -1)).toBe('2028-02-29');
+        expect(shiftDate('2027-02-28', 1)).toBe('2027-03-01');
+    });
+
+    it('leaves the date alone for a step of zero', () => {
+        expect(shiftDate('2026-12-12', 0)).toBe('2026-12-12');
+    });
+});
+
+describe('appointmentBox', () => {
+    it('puts an Appointment at the first hour at the top of the grid', () => {
+        expect(appointmentBox(FIRST_MINUTE, 60)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
+    });
+
+    it('takes the top from the minutes after the first hour', () => {
+        expect(appointmentBox(FIRST_MINUTE + 90, 45).top).toBe(90 * PX_PER_MINUTE);
+    });
+
+    it('takes the height from the duration', () => {
+        expect(appointmentBox(FIRST_MINUTE + 30, 15).height).toBe(15 * PX_PER_MINUTE);
+        expect(appointmentBox(FIRST_MINUTE + 30, 120).height).toBe(120 * PX_PER_MINUTE);
+    });
+});
+
+describe('blockBox', () => {
+    it('puts a time block that starts inside the grid where an Appointment would sit', () => {
+        expect(blockBox(FIRST_MINUTE + 90, 45)).toEqual(appointmentBox(FIRST_MINUTE + 90, 45));
+        expect(blockBox(FIRST_MINUTE, 60)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
+    });
+
+    it('clips a time block that starts before the first hour to the top of the grid', () => {
+        expect(blockBox(FIRST_MINUTE - 60, 180)).toEqual({ top: 0, height: 120 * PX_PER_MINUTE });
+    });
+
+    it('keeps only the part of a time block that ends after the first hour', () => {
+        expect(blockBox(FIRST_MINUTE - 30, 45).height).toBe(15 * PX_PER_MINUTE);
+    });
+
+    it('gives a time block that ends exactly at the first hour no height', () => {
+        expect(blockBox(FIRST_MINUTE - 60, 60)).toEqual({ top: 0, height: 0 });
+    });
+
+    it('gives a time block wholly before the first hour no height', () => {
+        expect(blockBox(0, 60)).toEqual({ top: 0, height: 0 });
+        expect(blockBox(FIRST_MINUTE - 120, 30)).toEqual({ top: 0, height: 0 });
+    });
+});
