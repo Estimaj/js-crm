@@ -122,6 +122,10 @@ SH);
      * The fixtures in tests/Fixtures/Runner/baseline are the prompt and arguments the Standards and Security
      * reviewers get. Those reviewers must keep that prompt and those permissions, so a change that touches them
      * shows here.
+     *
+     * The fixtures are what scripts/implement-stack.sh on main prints: this test passes with main's copy of the
+     * script, and the Standards and Security prompts keep the two-space indent on the post command and the comment
+     * shape. (The first capture, in 3fde2f3, lacked that indent and was corrected in d496581.)
      */
     #[DataProvider('unchangedReviewers')]
     public function test_the_standards_and_security_reviewers_match_the_baseline(string $name): void
