@@ -7,6 +7,7 @@ namespace Tests\Unit\Lint;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Unit\Lint\Concerns\RunnerSandbox;
 
 /**
  * Runs run_reviewer() of scripts/implement-stack.sh against a fake GitHub CLI and a fake claude, and checks
@@ -14,26 +15,19 @@ use Symfony\Component\Process\Process;
  */
 final class ReviewerParentSpecTest extends TestCase
 {
-    private string $dir;
-
-    private string $root;
+    use RunnerSandbox;
 
     protected function setUp(): void
     {
-        $this->root = (string) realpath(__DIR__.'/../../..');
-        $this->dir = sys_get_temp_dir().'/reviewer-parent-'.bin2hex(random_bytes(4));
-        mkdir($this->dir.'/state', 0777, true);
-        mkdir($this->dir.'/bin');
-        file_put_contents($this->dir.'/bin/claude', <<<'SH'
-#!/bin/sh
+        $this->sandboxUp('reviewer-parent');
+        mkdir($this->tmp.'/state');
+        mkdir($this->tmp.'/issues');
+        $this->fakeBin('claude', <<<'SH'
 printf '%s\n' "$@" > "$FAKE_DIR/args-$(printf %s "$REVIEW_HEADING" | tr / -)"
 SH);
-        chmod($this->dir.'/bin/claude', 0755);
         // An issue is served from $FAKE_DIR/issues/<number>.json, through the --jq filter the runner passes. An issue
         // without a file cannot be read: gh fails, as it does without a network or for an unknown number.
-        mkdir($this->dir.'/issues');
-        file_put_contents($this->dir.'/bin/gh', <<<'SH'
-#!/bin/sh
+        $this->fakeBin('gh', <<<'SH'
 echo "$@" >> "$FAKE_DIR/gh-calls"
 case "$1 $2" in
   "issue view")
@@ -47,25 +41,19 @@ case "$1 $2" in
   *) exit 1 ;;
 esac
 SH);
-        chmod($this->dir.'/bin/gh', 0755);
-        file_put_contents($this->dir.'/bin/php', "#!/bin/sh\necho '[]'\n");
-        chmod($this->dir.'/bin/php', 0755);
+        $this->fakeBin('php', "echo '[]'\n");
     }
 
     protected function tearDown(): void
     {
-        (new Process(['rm', '-rf', $this->dir]))->run();
+        $this->sandboxDown();
     }
 
     private function snippet(string $code): Process
     {
-        $script = $this->root.'/scripts/implement-stack.sh';
-        $p = new Process(['bash', '-c', "source $script; STATE_DIR={$this->dir}/state; WORKTREE={$this->dir}; REPO=o/r; "
-            .'ISSUES_OVERRIDE=; load_reviewers '.$this->root.'; '.$code], null, [
-                'PATH' => $this->dir.'/bin:'.getenv('PATH'),
-                'FAKE_DIR' => $this->dir,
-            ]);
-        $p->run();
+        $script = $this->repoRoot.'/scripts/implement-stack.sh';
+        $p = $this->bash("source $script; STATE_DIR={$this->tmp}/state; WORKTREE={$this->tmp}; REPO=o/r; "
+            .'ISSUES_OVERRIDE=; load_reviewers '.$this->repoRoot.'; '.$code, $this->tmp, ['FAKE_DIR' => $this->tmp]);
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
 
         return $p;
@@ -78,7 +66,7 @@ SH);
 
     private function issue(int $number, string $title, string $body): void
     {
-        file_put_contents($this->dir."/issues/$number.json", json_encode(['title' => $title, 'body' => $body], JSON_THROW_ON_ERROR));
+        file_put_contents($this->tmp."/issues/$number.json", json_encode(['title' => $title, 'body' => $body], JSON_THROW_ON_ERROR));
     }
 
     private function parentFile(): string
@@ -93,19 +81,19 @@ SH);
 
     private function round(): string
     {
-        return $this->dir.'/state/issue-5/round-1';
+        return $this->tmp.'/state/issue-5/round-1';
     }
 
     /** Makes a run's output comparable: the temporary folder and the random session id are replaced. */
     private function normalised(string $text): string
     {
-        return (string) preg_replace('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/m', '<session-id>', str_replace($this->dir, '<tmp>', $text));
+        return (string) preg_replace('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/m', '<session-id>', str_replace($this->tmp, '<tmp>', $text));
     }
 
     /** Where the fake claude wrote the arguments it was started with, named after the comment heading. */
     private function argsFile(string $name): string
     {
-        return $this->dir.'/args-'.str_replace('/', '-', "## Round 1: $name");
+        return $this->tmp.'/args-'.str_replace('/', '-', "## Round 1: $name");
     }
 
     /** The arguments the session was started with, minus the prompt (which is compared as a file). */
@@ -126,8 +114,10 @@ SH);
     }
 
     /**
-     * The baseline in tests/Fixtures/Runner/baseline was captured before the parent file existed. The Standards and
-     * Security reviewers must keep that prompt and those permissions, so a change that touches them shows here.
+     * The fixtures in tests/Fixtures/Runner/baseline are the prompt and arguments origin/main prints for the
+     * Standards and Security reviewers. The first capture did not match origin/main's indented lines and was corrected
+     * to its output. Those reviewers must keep that prompt and those permissions, so a change that touches them
+     * shows here.
      */
     #[DataProvider('unchangedReviewers')]
     public function test_the_standards_and_security_reviewers_match_the_baseline(string $name): void
@@ -136,11 +126,11 @@ SH);
         $this->runReviewer($name);
 
         $this->assertSame(
-            (string) file_get_contents("{$this->root}/tests/Fixtures/Runner/baseline/$key.prompt.txt"),
+            (string) file_get_contents("{$this->repoRoot}/tests/Fixtures/Runner/baseline/$key.prompt.txt"),
             $this->normalised((string) file_get_contents($this->round()."/$key.prompt.md")),
         );
         $this->assertSame(
-            (string) file_get_contents("{$this->root}/tests/Fixtures/Runner/baseline/$key.args"),
+            (string) file_get_contents("{$this->repoRoot}/tests/Fixtures/Runner/baseline/$key.args"),
             $this->startedWith($name),
         );
     }
@@ -230,7 +220,7 @@ SH);
             $this->assertStringNotContainsString('parent file', $this->prompt($key), $name);
         }
         $this->assertFileDoesNotExist($this->parentFile());
-        $this->assertStringNotContainsString('issue view 9', (string) file_get_contents($this->dir.'/gh-calls'));
+        $this->assertStringNotContainsString('issue view 9', (string) file_get_contents($this->tmp.'/gh-calls'));
     }
 
     public function test_only_the_uiux_prompt_may_say_unverified(): void
@@ -262,6 +252,39 @@ SH);
         $this->assertStringNotContainsString('parent.md', $args);
     }
 
+    public function test_a_fetch_that_fails_does_not_replace_the_copy_another_reviewer_fetched(): void
+    {
+        $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
+        $this->issue(9, 'The parent spec', 'Stories.');
+        $this->runReviewer('Spec');
+
+        // gh now fails for both issues, as it does on a network fault while another reviewer starts.
+        unlink($this->tmp.'/issues/5.json');
+        unlink($this->tmp.'/issues/9.json');
+        $this->runReviewer('UIUX');
+
+        $this->assertStringContainsString('Stories.', (string) file_get_contents($this->parentFile()));
+        $this->assertStringContainsString('Part of #9', (string) file_get_contents($this->round().'/issue.md'));
+        $this->assertFileExists($this->argsFile('UI/UX'));
+    }
+
+    public function test_a_failed_fetch_of_the_ticket_still_finds_the_parent_in_a_good_copy_and_not_in_a_note(): void
+    {
+        $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
+        $this->issue(9, 'The parent spec', 'Stories.');
+        $this->runReviewer('Spec');
+        unlink($this->tmp.'/issues/5.json');
+        $this->runReviewer('Spec');
+        $this->assertStringContainsString('Stories.', (string) file_get_contents($this->parentFile()));
+
+        // With no good copy, the note must not be read as a ticket with no Parent section.
+        unlink($this->round().'/issue.md');
+        unlink($this->parentFile());
+        $this->runReviewer('Spec');
+        $this->assertStringContainsString('could not be read', (string) file_get_contents($this->parentFile()));
+        $this->assertStringNotContainsString('no Parent section', (string) file_get_contents($this->parentFile()));
+    }
+
     public function test_the_parent_is_fetched_fresh_each_time_a_reviewer_starts(): void
     {
         $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
@@ -274,7 +297,7 @@ SH);
 
         $this->assertStringContainsString('Edited text.', (string) file_get_contents($this->parentFile()));
         $this->assertStringNotContainsString('First text.', (string) file_get_contents($this->parentFile()));
-        $this->assertSame(2, substr_count((string) file_get_contents($this->dir.'/gh-calls'), 'issue view 9 '));
+        $this->assertSame(2, substr_count((string) file_get_contents($this->tmp.'/gh-calls'), 'issue view 9 '));
     }
 
     public function test_the_parent_file_sits_in_the_rounds_folder_and_is_not_in_the_worktree(): void
@@ -284,14 +307,14 @@ SH);
 
         $this->runReviewer('Spec');
 
-        $this->assertFileExists($this->dir.'/state/issue-5/round-1/parent.md');
-        $this->assertFileDoesNotExist($this->dir.'/parent.md');
-        $this->assertSame([], glob($this->dir.'/state/issue-5/round-1/*.??????') ?: []);
+        $this->assertFileExists($this->tmp.'/state/issue-5/round-1/parent.md');
+        $this->assertFileDoesNotExist($this->tmp.'/parent.md');
+        $this->assertSame([], glob($this->tmp.'/state/issue-5/round-1/*.??????') ?: []);
     }
 
     public function test_the_queue_selects_nothing_for_a_ticket_body_with_no_parent_heading(): void
     {
-        file_put_contents($this->dir.'/queue.json', json_encode([
+        file_put_contents($this->tmp.'/queue.json', json_encode([
             ['number' => 7, 'title' => 'No parent heading', 'body' => "## What to build\n\nPart of #9"],
             ['number' => 8, 'title' => 'Parent in a sentence', 'body' => 'The ## Parent section is missing.'],
             ['number' => 9, 'title' => 'Has a parent', 'body' => "## Parent\n\nPart of #3"],

@@ -826,28 +826,46 @@ fetch_issue_text() { # issue out-file
     fi
 }
 
+# True when a file holds an issue's text (fetch_issue_text starts it with "# <title>"), not a note.
+holds_issue_text() { # file
+    [ -s "$1" ] && [ "$(head -c 2 "$1")" = "# " ]
+}
+
+# Writes a note saying what could not be read, through a temporary file so a reader never sees it half
+# written. A file that already holds an issue's text is left alone: reviewers share the round's folder,
+# and a fetch that failed for one of them must not replace the copy another one fetched.
+write_issue_note() { # out-file text
+    local part
+    holds_issue_text "$1" && return 0
+    part=$(mktemp "$1.XXXXXX") || return 0
+    printf '%s\n' "$2" >"$part"
+    mv "$part" "$1"
+}
+
 # Writes issue.md (the ticket) into the round's folder and, for the Spec and UI/UX reviewers, which
 # pass "parent", parent.md (its parent spec). Reviewers may not run gh, so the runner fetches both,
 # fresh, each time a reviewer starts. Neither file is committed: the folder is under .runner/. This
 # never fails the round: a ticket with no Parent section, a parent that cannot be read and a ticket
 # that cannot be read each get a file that says so.
 write_issue_files() { # issue round-dir [parent]
-    local n=$1 dir=$2 parent
-    if ! fetch_issue_text "$n" "$dir/issue.md"; then
-        printf 'Issue #%s could not be read, so its text is not available.\n' "$n" >"$dir/issue.md"
-        [ "${3:-}" != parent ] || printf 'Issue #%s could not be read, so its parent spec is not available either.\n' "$n" >"$dir/parent.md"
+    local n=$1 dir=$2 spec
+    # The parent is read from the ticket text this call fetched, or from a real copy another reviewer
+    # fetched, never from a note.
+    if ! fetch_issue_text "$n" "$dir/issue.md" && ! holds_issue_text "$dir/issue.md"; then
+        write_issue_note "$dir/issue.md" "Issue #$n could not be read, so its text is not available."
+        [ "${3:-}" != parent ] || write_issue_note "$dir/parent.md" "Issue #$n could not be read, so its parent spec is not available either."
         return 0
     fi
     [ "${3:-}" = parent ] || return 0
     if ! grep -qE '^## Parent[[:space:]]*$' "$dir/issue.md"; then
-        printf 'This ticket has no Parent section, so there is no parent spec.\n' >"$dir/parent.md"
+        write_issue_note "$dir/parent.md" "This ticket has no Parent section, so there is no parent spec."
         return 0
     fi
-    parent=$(parent_spec "$dir/issue.md")
-    if [ -z "$parent" ]; then
-        printf 'The Parent section of this ticket names no issue, so there is no parent spec.\n' >"$dir/parent.md"
-    elif ! fetch_issue_text "$parent" "$dir/parent.md"; then
-        printf 'The parent spec, issue #%s, could not be read.\n' "$parent" >"$dir/parent.md"
+    spec=$(parent_spec "$dir/issue.md")
+    if [ -z "$spec" ]; then
+        write_issue_note "$dir/parent.md" "The Parent section of this ticket names no issue, so there is no parent spec."
+    elif ! fetch_issue_text "$spec" "$dir/parent.md"; then
+        write_issue_note "$dir/parent.md" "The parent spec, issue #$spec, could not be read."
     fi
     return 0
 }
