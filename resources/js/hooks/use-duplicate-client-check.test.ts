@@ -255,7 +255,23 @@ describe('useDuplicateClientCheck', () => {
         expect(pending[0].body).toMatchObject({ name: 'Joana' });
     });
 
-    it('drops a reply still on its way when resetTo sets new values', async () => {
+    it('drops a reply still on its way for an earlier value when resetTo sets a different value', async () => {
+        const { result, rerender } = render({ values: empty, excludeClientId: null });
+
+        rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
+        act(() => result.current.leftField('name', 'Maria'));
+
+        // The form fills in another value, for example a search result, before the reply comes.
+        const next: Values = { name: 'Joana', phone: '' };
+        rerender({ values: next, excludeClientId: null });
+        act(() => result.current.resetTo(next));
+
+        await pending[0].resolve({ name: true });
+
+        expect(result.current.flags).toEqual({ name: false, phone: false });
+    });
+
+    it('drops a reply still on its way when resetTo sets the same value back', async () => {
         const { result, rerender } = render({ values: empty, excludeClientId: null });
 
         rerender({ values: { name: 'Maria', phone: '' }, excludeClientId: null });
