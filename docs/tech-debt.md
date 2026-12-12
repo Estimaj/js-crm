@@ -40,3 +40,10 @@ Remove the entry in the PR that pays the debt.
 - **Shortcut**: The tests start `bash` processes that run the runner's real functions in sandbox repos, against fake `claude`, `gh` and `docker` commands. The suite takes about 5 minutes on a local machine, which is almost all of the roughly 322 s a full PHPUnit run takes, so it is the main reason a full local run is slow. Nothing splits it from the rest of the tests.
 - **Why**: The runner is a shell script, and these tests run its real functions, which is the only coverage of how they work together. Nobody has timed the tests one by one yet.
 - **Fix**: Time the tests and find the slowest ones. Then cut the setup the slowest ones repeat, and move the suite to its own PHPUnit testsuite so a local run can leave it out. No issue tracks it yet.
+
+### TypeScript 6 stays behind the `typescript` name
+
+- **Where**: `package.json` (`typescript` is an alias of `@typescript/typescript6`, and `@typescript/native` is an alias of `typescript` 7), `tsconfig.json`, and the tools that import `typescript`: typescript-eslint (the typed rules in `eslint.config.js`) and `prettier-plugin-organize-imports` (`.prettierrc`).
+- **Shortcut**: `npm run typecheck` runs the TypeScript 7 `tsc` from `@typescript/native`. Every tool that needs the compiler API gets TypeScript 6.0 through the `typescript` alias, the setup the TypeScript 7 announcement recommends, because 7.0 ships no programmatic API. `npx tsc6 --noEmit` runs the same check on TypeScript 6.
+- **Why**: typescript-eslint 8 declares `typescript <6.1.0`, so a plain `typescript` 7.0.2 failed `npm ci` with ERESOLVE (PR #366), and `prettier-plugin-organize-imports` drives the compiler API.
+- **Fix**: Once TypeScript 7.1 and its new API are stable and typescript-eslint's tsgo backend (it needs `@typescript/native` 7.1) is no longer experimental, move `@typescript/native` to 7.1, switch the typed lint to that backend, and make `typescript` plain 7.x again. Remove this entry in that PR. No issue tracks it yet.
