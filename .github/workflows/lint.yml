@@ -106,3 +106,6 @@ jobs:
 
       - name: Run tests (Vitest)
         run: npm run test
+        env:
+          # vite.config.js loads laravel-vite-plugin, which refuses to load in CI unless this is set.
+          LARAVEL_BYPASS_ENV_CHECK: '1'
