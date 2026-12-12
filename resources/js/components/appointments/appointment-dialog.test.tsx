@@ -219,6 +219,28 @@ describe('AppointmentDialog client pick', () => {
         expect(field('Telefone').value).toBe('');
     });
 
+    it('leaves Nome blank when a phone search picks "+ Novo cliente" after a name search was cleared by an existing Client pick', () => {
+        renderDialog();
+
+        pick('Cliente', 'Novo cliente', 'Ana Reis');
+        pick('Cliente', 'Joana Costa');
+        pick('Cliente', 'Novo cliente', '931 222 333');
+
+        expect(field('Nome do novo cliente').value).toBe('');
+        expect(field('Telefone').value).toBe('931 222 333');
+    });
+
+    it('leaves Telefone blank when "+ Novo cliente" is chosen with nothing typed after a phone search was cleared by an existing Client pick', () => {
+        renderDialog();
+
+        pick('Cliente', 'Novo cliente', '931 222 333');
+        pick('Cliente', 'Joana Costa');
+        pick('Cliente', 'Novo cliente');
+
+        expect(field('Telefone').value).toBe('');
+        expect(field('Nome do novo cliente').value).toBe('');
+    });
+
     it('fills Nome with a name search', () => {
         renderDialog();
 
