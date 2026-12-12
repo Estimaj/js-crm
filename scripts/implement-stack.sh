@@ -29,8 +29,9 @@
 # the --ci-timeout deadline passes. Glossary terms the Standards reviewer found
 # missing, and entries it found stale, go to the parent spec as a follow-up when
 # the ticket stacks.
-# The Spec and UI/UX reviewers also get the parent spec in parent.md beside the ticket's
-# issue.md in the round's folder, fetched fresh each time they start. They judge only the
+# The Spec and UI/UX reviewers also get the parent spec in parent-<reviewer>.md beside the ticket's
+# issue-<reviewer>.md in the round's folder, fetched fresh each time they start. Each reviewer writes
+# only its own copies, so reviewers started together never overwrite one another. They judge only the
 # ticket's acceptance criteria and read the parent for the stories those cite. A ticket with
 # no parent, a parent or a ticket that cannot be read gets a file that says so, and the round
 # carries on.
@@ -840,28 +841,33 @@ write_issue_note() { # out-file text
     return 0
 }
 
-# Writes issue.md (the ticket) into the round's folder and, for the Spec and UI/UX reviewers, which
-# pass "parent", parent.md (its parent spec). Reviewers may not run gh, so the runner fetches both,
-# fresh, each time a reviewer starts. Neither file is committed: the folder is under .runner/. This
-# never fails the round: a ticket with no Parent section, a parent that cannot be read and a ticket
-# that cannot be read each get a file that says so, in place of any copy an earlier start left.
-write_issue_files() { # issue round-dir [parent]
-    local n=$1 dir=$2 spec
-    if ! fetch_issue_text "$n" "$dir/issue.md"; then
-        write_issue_note "$dir/issue.md" "Issue #$n could not be read, so its text is not available."
-        [ "${3:-}" != parent ] || write_issue_note "$dir/parent.md" "Issue #$n could not be read, so its parent spec is not available either."
+# Writes the ticket into the round's folder as issue-<who>.md and, when the fourth argument is "parent",
+# the parent spec as parent-<who>.md. <who> is the reviewer's key (spec, uiux, standards, security) or
+# uiux-plan for the UI/UX planning session. Each caller writes only its own copies, because reviewers
+# started together share the round's folder: one reviewer's failed fetch must not replace another's
+# good copy. Reviewers may not run gh, so the runner fetches both, fresh, each time a reviewer starts.
+# Neither file is committed: the folder is under .runner/. This never fails the round: a ticket with no
+# Parent section, a parent that cannot be read and a ticket that cannot be read each get a file that
+# says so, in place of any copy an earlier start left.
+write_issue_files() { # issue round-dir who [parent]
+    local n=$1 dir=$2 who=$3 spec issue_file parent_file
+    issue_file="$dir/issue-$who.md"
+    parent_file="$dir/parent-$who.md"
+    if ! fetch_issue_text "$n" "$issue_file"; then
+        write_issue_note "$issue_file" "Issue #$n could not be read, so its text is not available."
+        [ "${4:-}" != parent ] || write_issue_note "$parent_file" "Issue #$n could not be read, so its parent spec is not available either."
         return 0
     fi
-    [ "${3:-}" = parent ] || return 0
-    if ! grep -qE '^## Parent[[:space:]]*$' "$dir/issue.md"; then
-        write_issue_note "$dir/parent.md" "This ticket has no Parent section, so there is no parent spec."
+    [ "${4:-}" = parent ] || return 0
+    if ! grep -qE '^## Parent[[:space:]]*$' "$issue_file"; then
+        write_issue_note "$parent_file" "This ticket has no Parent section, so there is no parent spec."
         return 0
     fi
-    spec=$(parent_spec "$dir/issue.md")
+    spec=$(parent_spec "$issue_file")
     if [ -z "$spec" ]; then
-        write_issue_note "$dir/parent.md" "The Parent section of this ticket names no issue, so there is no parent spec."
-    elif ! fetch_issue_text "$spec" "$dir/parent.md"; then
-        write_issue_note "$dir/parent.md" "The parent spec, issue #$spec, could not be read."
+        write_issue_note "$parent_file" "The Parent section of this ticket names no issue, so there is no parent spec."
+    elif ! fetch_issue_text "$spec" "$parent_file"; then
+        write_issue_note "$parent_file" "The parent spec, issue #$spec, could not be read."
     fi
     return 0
 }
@@ -1058,12 +1064,12 @@ run_reviewer() { # issue pr round parent name [browser-mode browser-detail]
     fi
     # Reviewers may not run gh, so the script fetches the issue, and for Spec and UI/UX its parent spec, for them.
     case "$key" in
-        spec | uiux) write_issue_files "$n" "$dir" parent ;;
-        *) write_issue_files "$n" "$dir" ;;
+        spec | uiux) write_issue_files "$n" "$dir" "$key" parent ;;
+        *) write_issue_files "$n" "$dir" "$key" ;;
     esac
     {
         echo "You are the $title reviewer for round $round of pull request #$pr in $REPO (issue #$n)."
-        reviewer_focus "$name" "$n" "$dir/issue.md" "$dir/parent.md"
+        reviewer_focus "$name" "$n" "$dir/issue-$key.md" "$dir/parent-$key.md"
         echo
         echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
         if [ "$key" = uiux ]; then
@@ -1205,10 +1211,10 @@ run_uiux_plan() { # issue pr round parent
         echo "could not write the route table: see $dir/routes.err" >"$log"
         return 0
     fi
-    write_issue_files "$n" "$dir" parent
+    write_issue_files "$n" "$dir" uiux-plan parent
     {
         echo "You are planning the UI/UX check for round $round of pull request #$pr in $REPO (issue #$n). You plan only."
-        reviewer_focus UIUX "$n" "$dir/issue.md" "$dir/parent.md"
+        reviewer_focus UIUX "$n" "$dir/issue-uiux-plan.md" "$dir/parent-uiux-plan.md"
         echo
         echo "Review the changes on this branch since origin/$parent: the three-dot diff from origin/$parent to HEAD. Do not edit files in the repository and do not commit."
         echo
@@ -1639,7 +1645,7 @@ send_glossary_followup() { # issue pr-url round-dir
     local n=$1 url=$2 dir=$3 entries target body
     entries=$(glossary_entries "$dir/standards-comment.md")
     [ -n "$entries" ] || return 0
-    target=$(parent_spec "$dir/issue.md")
+    target=$(parent_spec "$dir/issue-standards.md")
     target=${target:-$n}
     body="$dir/glossary-comment.md"
     {

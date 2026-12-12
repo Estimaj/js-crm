@@ -69,9 +69,14 @@ SH);
         file_put_contents($this->tmp."/issues/$number.json", json_encode(['title' => $title, 'body' => $body], JSON_THROW_ON_ERROR));
     }
 
-    private function parentFile(): string
+    private function parentFile(string $reviewer = 'spec'): string
     {
-        return $this->round().'/parent.md';
+        return $this->round()."/parent-$reviewer.md";
+    }
+
+    private function issueFile(string $reviewer): string
+    {
+        return $this->round()."/issue-$reviewer.md";
     }
 
     private function prompt(string $key): string
@@ -172,8 +177,8 @@ SH);
     {
         $this->runReviewer('UIUX');
 
-        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->round().'/issue.md'));
-        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->parentFile()));
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->issueFile('uiux')));
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->parentFile('uiux')));
         $this->assertFileExists($this->argsFile('UI/UX'));
     }
 
@@ -186,7 +191,7 @@ SH);
             $this->runReviewer($name);
             $prompt = $this->prompt($key);
 
-            $this->assertStringContainsString("in the file {$this->parentFile()}", $prompt, $name);
+            $this->assertStringContainsString("in the file {$this->parentFile($key)}", $prompt, $name);
             $this->assertStringContainsString("Judge only this ticket's acceptance criteria", $prompt, $name);
             $this->assertStringContainsString('read the parent file only to understand the stories those criteria cite', $prompt, $name);
             $this->assertStringContainsString('says that there is no parent spec or that the parent or the ticket could not be read', $prompt, $name);
@@ -203,8 +208,8 @@ SH);
 
         $this->snippet('run_uiux_plan 5 7 1 main');
 
-        $this->assertSame("# The parent spec\n\nStories.\n", file_get_contents($this->parentFile()));
-        $this->assertStringContainsString("in the file {$this->parentFile()}", $this->prompt('uiux-plan'));
+        $this->assertSame("# The parent spec\n\nStories.\n", file_get_contents($this->parentFile('uiux-plan')));
+        $this->assertStringContainsString("in the file {$this->parentFile('uiux-plan')}", $this->prompt('uiux-plan'));
     }
 
     public function test_the_standards_and_security_reviewers_get_no_parent_file_and_no_mention_of_it(): void
@@ -215,10 +220,10 @@ SH);
         foreach (['Standards' => 'standards', 'Security' => 'security'] as $name => $key) {
             $this->runReviewer($name);
 
-            $this->assertStringNotContainsString('parent.md', $this->prompt($key), $name);
+            $this->assertStringNotContainsString("parent-$key.md", $this->prompt($key), $name);
             $this->assertStringNotContainsString('parent file', $this->prompt($key), $name);
+            $this->assertFileDoesNotExist($this->parentFile($key));
         }
-        $this->assertFileDoesNotExist($this->parentFile());
         $this->assertStringNotContainsString('issue view 9', (string) file_get_contents($this->tmp.'/gh-calls'));
     }
 
@@ -248,7 +253,7 @@ SH);
         $args = $this->startedWith('UI/UX');
         $this->assertStringContainsString("--permission-mode\ndefault\n", $args);
         $this->assertStringContainsString("Write(/<tmp>/state/issue-5/round-1/screenshots/**)\n", $args);
-        $this->assertStringNotContainsString('parent.md', $args);
+        $this->assertStringNotContainsString('parent-uiux.md', $args);
     }
 
     public function test_a_fetch_that_fails_replaces_an_earlier_copy_with_a_note_that_says_so(): void
@@ -265,8 +270,8 @@ SH);
         // Nor can the ticket.
         unlink($this->tmp.'/issues/5.json');
         $this->runReviewer('UIUX');
-        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->round().'/issue.md'));
-        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->parentFile()));
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->issueFile('uiux')));
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->parentFile('uiux')));
         $this->assertFileExists($this->argsFile('UI/UX'));
     }
 
@@ -306,9 +311,27 @@ SH);
 
         $this->runReviewer('Spec');
 
-        $this->assertFileExists($this->tmp.'/state/issue-5/round-1/parent.md');
-        $this->assertFileDoesNotExist($this->tmp.'/parent.md');
+        $this->assertFileExists($this->tmp.'/state/issue-5/round-1/parent-spec.md');
+        $this->assertFileDoesNotExist($this->tmp.'/parent-spec.md');
         $this->assertSame([], glob($this->tmp.'/state/issue-5/round-1/*.??????') ?: []);
+    }
+
+    public function test_a_reviewer_that_cannot_read_the_ticket_leaves_the_copies_of_the_others_alone(): void
+    {
+        $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
+        $this->issue(9, 'The parent spec', 'Stories.');
+        $this->runReviewer('Spec');
+
+        // Standards and the planning session start in the same round and cannot read the ticket or the parent.
+        unlink($this->tmp.'/issues/5.json');
+        unlink($this->tmp.'/issues/9.json');
+        $this->runReviewer('Standards');
+        $this->snippet('run_uiux_plan 5 7 1 main');
+
+        $this->assertStringContainsString('# The ticket', (string) file_get_contents($this->issueFile('spec')));
+        $this->assertStringContainsString('Stories.', (string) file_get_contents($this->parentFile('spec')));
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->issueFile('standards')));
+        $this->assertStringContainsString('Issue #5 could not be read', (string) file_get_contents($this->issueFile('uiux-plan')));
     }
 
     public function test_the_queue_selects_nothing_for_a_ticket_body_with_no_parent_heading(): void
