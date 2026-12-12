@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { postJson } from '@/lib/post-json';
 import type { ClientOption } from '@/types';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppointmentDialog, { type AppointmentItem, type ServiceOption } from './appointment-dialog';
 
 // The dialog never sends a request in these tests. The duplicate check is mocked so that a blur could not reach the network either.
@@ -15,6 +16,12 @@ beforeAll(() => {
         disconnect() {}
     };
     Element.prototype.scrollIntoView = () => {};
+});
+
+// Each test starts with a check that never answers, and the duplicate-check tests set their own reply.
+beforeEach(() => {
+    vi.mocked(postJson).mockReset();
+    vi.mocked(postJson).mockImplementation(() => new Promise(() => undefined));
 });
 
 afterEach(cleanup);
@@ -57,7 +64,7 @@ const appointment: AppointmentItem = {
     is_paid: false,
 };
 
-function open(props: { appointment?: AppointmentItem | null; clients?: ClientOption[]; clientId?: number } = {}) {
+function renderDialog(props: { appointment?: AppointmentItem | null; clients?: ClientOption[]; clientId?: number } = {}) {
     render(
         <AppointmentDialog
             appointment={props.appointment ?? null}
@@ -87,7 +94,7 @@ function pick(selectLabel: 'Cliente' | 'Serviço', rowText: string, search = '')
 
 describe('AppointmentDialog service pick', () => {
     it('refills the price and duration on a new Appointment', () => {
-        open();
+        renderDialog();
 
         pick('Serviço', 'Corte');
 
@@ -96,8 +103,8 @@ describe('AppointmentDialog service pick', () => {
         expect(queryField('Fórmula de cor')).toBeNull();
     });
 
-    it('refills the colour formula with the Client formula when the Service uses one', () => {
-        open({ clientId: 1 });
+    it('refills the colour formula with the Client colour formula when the Service uses one', () => {
+        renderDialog({ clientId: 1 });
 
         pick('Serviço', 'Coloração');
 
@@ -107,7 +114,7 @@ describe('AppointmentDialog service pick', () => {
     });
 
     it('starts the colour formula blank when the Client has none', () => {
-        open({ clientId: 2 });
+        renderDialog({ clientId: 2 });
 
         pick('Serviço', 'Coloração');
 
@@ -115,7 +122,7 @@ describe('AppointmentDialog service pick', () => {
     });
 
     it('replaces the colour formula when another Service is picked on a new Appointment', () => {
-        open({ clientId: 1 });
+        renderDialog({ clientId: 1 });
 
         pick('Serviço', 'Coloração');
         fireEvent.change(field('Fórmula de cor'), { target: { value: 'typed by staff' } });
@@ -127,7 +134,7 @@ describe('AppointmentDialog service pick', () => {
     });
 
     it('clears the colour formula when a Service that does not use one is picked on a new Appointment', () => {
-        open({ clientId: 1 });
+        renderDialog({ clientId: 1 });
 
         pick('Serviço', 'Coloração');
         pick('Serviço', 'Corte');
@@ -137,7 +144,7 @@ describe('AppointmentDialog service pick', () => {
     });
 
     it('refills only the price and duration on an edit, and keeps the colour formula', () => {
-        open({ appointment: { ...appointment, uses_colour_formula: true, colour_formula: 'stored formula' } });
+        renderDialog({ appointment: { ...appointment, uses_colour_formula: true, colour_formula: 'stored formula' } });
 
         pick('Serviço', 'Madeixas');
 
@@ -147,7 +154,7 @@ describe('AppointmentDialog service pick', () => {
     });
 
     it('does not add a colour formula on an edit to a Service that uses one', () => {
-        open({ appointment });
+        renderDialog({ appointment });
 
         pick('Serviço', 'Madeixas');
 
@@ -156,9 +163,40 @@ describe('AppointmentDialog service pick', () => {
     });
 });
 
+describe('AppointmentDialog duplicate check reset', () => {
+    const matchesName = () => vi.mocked(postJson).mockResolvedValue({ name: true, phone: false });
+    const sentRequests = () => vi.mocked(postJson).mock.calls.length;
+
+    it('shows no Cliente já existente warning when "+ Novo cliente" is chosen again after an existing Client was picked', async () => {
+        matchesName();
+        renderDialog();
+
+        pick('Cliente', 'Novo cliente');
+        fireEvent.change(field('Nome do novo cliente'), { target: { value: 'Maria Silva' } });
+        fireEvent.blur(field('Nome do novo cliente'));
+        await screen.findByText('Cliente já existente');
+
+        pick('Cliente', 'Joana Costa');
+        pick('Cliente', 'Novo cliente');
+
+        expect(screen.queryByText('Cliente já existente')).toBeNull();
+    });
+
+    it('does not check what a "+ Novo cliente" search filled in when staff leave the field unchanged', () => {
+        matchesName();
+        renderDialog();
+
+        pick('Cliente', 'Novo cliente', 'Maria Silva');
+        fireEvent.blur(field('Nome do novo cliente'));
+
+        expect(sentRequests()).toBe(0);
+        expect(screen.queryByText('Cliente já existente')).toBeNull();
+    });
+});
+
 describe('AppointmentDialog client pick', () => {
     it('clears the new-Client fields when an existing Client is picked', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', 'Ana');
         expect(field('Nome do novo cliente').value).toBe('Ana');
@@ -171,7 +209,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('shows the new-Client fields blank again after an existing Client was picked and "+ Novo cliente" is chosen with nothing typed', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', 'Ana');
         pick('Cliente', 'Joana Costa');
@@ -182,7 +220,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('fills Nome with a name search', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', 'Ana Reis');
 
@@ -191,7 +229,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('fills Telefone with a phone search', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', '931 222 333');
 
@@ -200,7 +238,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('keeps what staff typed when the chosen "+ Novo cliente" row is picked again', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', 'Ana Reis');
         fireEvent.change(field('Telefone'), { target: { value: '931222333' } });
@@ -212,7 +250,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('treats a search that mixes letters and digits as a name', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', 'Ana 2');
 
@@ -221,7 +259,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('changes nothing when a phone search re-picks the chosen "+ Novo cliente" row while Nome holds text', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', 'Ana Reis');
         pick('Cliente', 'Novo cliente', '931 222 333');
@@ -231,7 +269,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('changes nothing when a name search re-picks the chosen "+ Novo cliente" row while Telefone holds text', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', '931 222 333');
         pick('Cliente', 'Novo cliente', 'Ana Reis');
@@ -241,7 +279,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('fills from the search again when the chosen "+ Novo cliente" row is re-picked after staff blanked both fields', () => {
-        open();
+        renderDialog();
 
         pick('Cliente', 'Novo cliente', 'Ana Reis');
         fireEvent.change(field('Nome do novo cliente'), { target: { value: '' } });
@@ -252,7 +290,7 @@ describe('AppointmentDialog client pick', () => {
     });
 
     it('does not refill the price, duration and colour formula when the chosen "+ Novo cliente" row is picked again', () => {
-        open({ clientId: 1 });
+        renderDialog({ clientId: 1 });
 
         pick('Cliente', 'Novo cliente', 'Ana Reis');
         pick('Serviço', 'Coloração');
@@ -265,15 +303,29 @@ describe('AppointmentDialog client pick', () => {
         expect(field('Fórmula de cor').value).toBe('typed by staff');
     });
 
+    it('keeps a typed price and colour formula when the chosen "+ Novo cliente" row is picked again with blank fields on the empty client list', () => {
+        renderDialog({ clients: [] });
+
+        pick('Serviço', 'Coloração');
+        fireEvent.change(field('Preço (€)'), { target: { value: '70,00' } });
+        fireEvent.change(field('Fórmula de cor'), { target: { value: 'typed by staff' } });
+
+        pick('Cliente', 'Novo cliente', 'Ana Reis');
+
+        expect(field('Nome do novo cliente').value).toBe('Ana Reis');
+        expect(field('Preço (€)').value).toBe('70,00');
+        expect(field('Fórmula de cor').value).toBe('typed by staff');
+    });
+
     it('opens on an empty client list with "+ Novo cliente" chosen and its fields blank', () => {
-        open({ clients: [] });
+        renderDialog({ clients: [] });
 
         expect(field('Nome do novo cliente').value).toBe('');
         expect(field('Telefone').value).toBe('');
     });
 
     it('fills Nome from a search on the empty client list, where the row opens already chosen', () => {
-        open({ clients: [] });
+        renderDialog({ clients: [] });
 
         pick('Cliente', 'Novo cliente', 'Ana Reis');
 
