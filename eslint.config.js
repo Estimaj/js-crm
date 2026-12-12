@@ -37,7 +37,7 @@ export default [
         // Old react/* rules with no @eslint-react counterpart, so there is nothing to switch off for them:
         // react-in-jsx-scope: the automatic JSX runtime (tsconfig "jsx": "react-jsx") does not need React in scope.
         // prop-types: props are typed with TypeScript.
-        // no-unescaped-entities: no @eslint-react rule checks JSX text, and the UI copy is Portuguese with quotes and apostrophes.
+        // no-unescaped-entities: no @eslint-react rule checks for unescaped entities, and the UI copy is Portuguese with quotes and apostrophes.
         rules: {
             // eslint-plugin-react-hooks, below, runs the same two hook rules; these copies are off so each finding is reported once.
             '@eslint-react/rules-of-hooks': 'off',
