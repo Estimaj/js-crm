@@ -1,4 +1,4 @@
-# Uploads the app code to the shared host over FTP on every push to main.
+# Uploads the app code to the shared host over FTP. It runs by hand only: Actions, Deploy via FTP Production, Run workflow.
 #
 # vendor/ is not part of this upload. The host times out on its ~6,400 production
 # files, so vendor/ goes up as one zip through upload_vendor_zip.yml.
@@ -6,9 +6,6 @@
 name: Deploy via FTP Production
 
 on:
-  push:
-    branches: [main]
-
   workflow_dispatch:
 
 permissions:

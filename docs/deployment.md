@@ -6,7 +6,7 @@ Two GitHub Actions workflows put the app on the host:
 
 | What                            | Workflow                                                                                    | When                                                           | Size                                                                                                      |
 | ------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| App code, views, `public/build` | [`deploy_via_ftp.yml`](../.github/workflows/deploy_via_ftp.yml) (Deploy via FTP Production) | Automatically on every push to `main`                          | About 300 tracked files, plus 56 built assets on the first deploy. Later deploys send only changed files. |
+| App code, views, `public/build` | [`deploy_via_ftp.yml`](../.github/workflows/deploy_via_ftp.yml) (Deploy via FTP Production) | By hand, from Actions                                          | About 300 tracked files, plus 56 built assets on the first deploy. Later deploys send only changed files. |
 | `vendor/`                       | [`upload_vendor_zip.yml`](../.github/workflows/upload_vendor_zip.yml) (Upload vendor.zip)   | By hand, on the first deploy and after `composer.lock` changes | One 8 MB zip                                                                                              |
 
 `vendor/` goes up as a zip because the host is slow with it file by file. It holds about 6,400 production files, and the host counts each file as a transaction. The zip is one transfer, and you extract it on the server.
@@ -60,7 +60,7 @@ If the host has no Terminal, ask the host to enable one or to run SSH. Do not ru
 
 ## Every later deploy
 
-1. Push to `main`, or run **Deploy via FTP Production** by hand. It uploads the changed files.
+1. Run **Deploy via FTP Production** by hand, from Actions or with `gh workflow run deploy_via_ftp.yml`. It uploads the changed files. Pushes and merges to `main` do not deploy.
 2. In the Terminal, run:
 
     ```bash
@@ -77,11 +77,11 @@ The upload does not delete old files on the server. When you delete a file in gi
 
 ## Rollback
 
-Revert the bad commit on `main` and push. The deploy runs again with the reverted code. If the reverted commit has a different `composer.lock`, run **Upload vendor.zip** with `force` checked, then extract it. Migrations are not reverted automatically, so run `php artisan migrate:rollback --step=1` yourself if the bad commit added one.
+Revert the bad commit on `main` and push. Then run **Deploy via FTP Production** by hand to send the reverted code. If the reverted commit has a different `composer.lock`, run **Upload vendor.zip** with `force` checked, then extract it. Migrations are not reverted automatically, so run `php artisan migrate:rollback --step=1` yourself if the bad commit added one.
 
 ## Known gaps
 
 - FTP sends the password unencrypted. If the host supports FTPS, change `protocol` in the deploy workflow to `ftps` and use `FTP_TLS` in the vendor script.
-- The deploy does not wait for CI. Every push to `main` deploys, even when the tests or lint fail. `tests.yml` and `lint.yml` run on pull requests, so check their results before you merge.
+- The deploy does not check CI. It runs only when you start it. `tests.yml` and `lint.yml` run on pull requests, so check that they passed on the pull request that brought the change.
 - Nothing runs after the upload. Migrations and cache rebuilds are the manual steps above. The admin app runs them from a scheduled `deployment:handle` command. That command is not used here.
 - Client files are stored in `storage/app/private/`. The deploy never touches that folder. Back it up separately.
