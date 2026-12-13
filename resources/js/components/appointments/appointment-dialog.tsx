@@ -204,9 +204,10 @@ const STATUS_LABELS: Record<string, string> = {
     no_show: 'Faltou',
 };
 
-// Booking a new Appointment (`appointment` is null) or editing one. The Client of an existing Appointment is shown, not edited.
+// Booking a new Appointment (`opened` is null) or editing one. The Client of an existing Appointment is shown, not edited.
+// "+ Adicionar serviço" saves the Appointment being edited and then turns the dialog into the booking form for the same Client.
 export default function AppointmentDialog({
-    appointment,
+    appointment: opened,
     initial,
     clients,
     services,
@@ -218,7 +219,9 @@ export default function AppointmentDialog({
     services: ServiceOption[];
     onClose: () => void;
 }) {
-    const { data, setData, post, put, errors, processing, reset, clearErrors } = useForm<FormValues>({
+    // The Appointment being edited, or null once the dialog is booking: a new one from the start, or the next one in a chain.
+    const [appointment, setAppointment] = useState(opened);
+    const { data, setData, post, put, errors, processing, clearErrors } = useForm<FormValues>({
         client_id: initial.clientId ?? '',
         new_client_name: '',
         new_client_phone: '',
@@ -319,13 +322,25 @@ export default function AppointmentDialog({
         duplicates.resetTo(filled);
     };
 
-    // Another Appointment for the same Client, starting when the saved one ends: the form clears and keeps the Client, date and start time.
+    // Another Appointment for the same Client, starting when the saved one ends: the booking form with only the Client, date and start time filled.
+    // After an edit, the dialog stops being the edit dialog.
     const startNextAppointment = (booked: Booked) => {
-        reset();
         clearErrors();
+        setAppointment(null);
         setNewClient(false);
         duplicates.resetTo({ name: '', phone: '' });
-        setData((current) => ({ ...current, client_id: booked.client_id, date: booked.date, start_time: booked.start_time }));
+        setData({
+            client_id: booked.client_id,
+            new_client_name: '',
+            new_client_phone: '',
+            service_id: '',
+            date: booked.date,
+            start_time: booked.start_time,
+            duration_minutes: '',
+            price: '',
+            colour_formula: '',
+            notes: '',
+        });
     };
 
     // After a save: chaining continues with the next Appointment when the server offered one, anything else closes the dialog.
@@ -346,7 +361,7 @@ export default function AppointmentDialog({
             e.preventDefault();
 
             if (appointment) {
-                put(`/appointments/${appointment.id}`, { preserveScroll: true, onSuccess: onClose });
+                put(`/appointments/${appointment.id}`, { preserveScroll: true, onSuccess: afterSave(chain) });
                 return;
             }
 
@@ -379,11 +394,9 @@ export default function AppointmentDialog({
                 )
             }
             start={
-                !appointment && (
-                    <Button type="button" variant="outline" disabled={processing} onClick={submit(true)}>
-                        + Adicionar serviço
-                    </Button>
-                )
+                <Button type="button" variant="outline" disabled={processing} onClick={submit(true)}>
+                    + Adicionar serviço
+                </Button>
             }
             end={
                 <>

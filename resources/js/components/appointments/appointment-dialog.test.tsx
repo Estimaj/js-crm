@@ -367,13 +367,20 @@ describe('AppointmentDialog client history link', () => {
         expect(title.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('leaves the bottom-left slot of the edit dialog empty', () => {
+    it('puts only "+ Adicionar serviço" in the bottom-left slot of the edit dialog', () => {
         renderDialog({ appointment });
 
         const footer = screen.getByRole('button', { name: 'Guardar' }).parentElement?.parentElement as HTMLElement;
 
-        expect(footer.firstElementChild?.childElementCount).toBe(0);
+        expect(footer.firstElementChild?.childElementCount).toBe(1);
+        expect(footer.firstElementChild?.contains(screen.getByRole('button', { name: '+ Adicionar serviço' }))).toBe(true);
         expect(screen.queryByText(/Abrir ficha →/)).toBeNull();
+    });
+
+    it.each(['pending', 'confirmed', 'completed', 'cancelled', 'no_show'])('offers "+ Adicionar serviço" on a %s Appointment', (status) => {
+        renderDialog({ appointment: { ...appointment, status } });
+
+        expect(screen.getByRole('button', { name: '+ Adicionar serviço' })).toBeTruthy();
     });
 
     it('shows no icon in the create dialog, which keeps "+ Adicionar serviço" bottom-left', () => {

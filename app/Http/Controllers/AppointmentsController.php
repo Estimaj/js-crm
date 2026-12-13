@@ -120,7 +120,10 @@ class AppointmentsController extends Controller
             'notes' => $request->nullableText('notes'),
         ]);
 
-        return back();
+        // "+ Adicionar serviço" in the edit dialog continues for the same Client when this one ends, as after a booking.
+        $next = $this->booking->nextAppointment($appointment);
+
+        return $next === null ? back() : back()->with('booked', $next);
     }
 
     public function status(AppointmentStatusRequest $request, Appointment $appointment): RedirectResponse
