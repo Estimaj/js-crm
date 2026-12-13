@@ -76,7 +76,7 @@ export default function Finance({
             </div>
 
             <div className="mt-6">
-                <TableCard>
+                <TableCard scrollable>
                     <table>
                         <thead>
                             <tr>

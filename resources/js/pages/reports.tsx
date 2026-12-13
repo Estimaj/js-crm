@@ -51,7 +51,7 @@ export default function Reports({
             </div>
 
             <div className="mt-6">
-                <TableCard>
+                <TableCard scrollable>
                     <table>
                         <thead>
                             <tr>
@@ -70,7 +70,7 @@ export default function Reports({
             </div>
 
             <div className="mt-6" data-section="services">
-                <TableCard>
+                <TableCard scrollable>
                     <table>
                         <thead>
                             <tr>
@@ -103,7 +103,7 @@ export default function Reports({
             </div>
 
             <div className="mt-6" data-section="vat">
-                <TableCard>
+                <TableCard scrollable>
                     <table>
                         <thead>
                             <tr>

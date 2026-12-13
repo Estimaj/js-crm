@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { type Paginator } from '@/types';
 import { Link } from '@inertiajs/react';
 import { MoreHorizontal, Search } from 'lucide-react';
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 interface TableCardProps {
     search?: { value: string; onChange: (value: string) => void; placeholder?: string };
@@ -14,11 +14,25 @@ interface TableCardProps {
     /** Extra controls in the toolbar, such as filter links. */
     toolbar?: ReactNode;
     paginator?: Paginator<unknown>;
+    /**
+     * The table is meant to scroll sideways on a phone. The scrolling wrapper is marked
+     * data-scroll="intentional" (the Dusk page test skips it) and fades at its right edge
+     * while there is more to scroll. Leave it off to keep the table as it was.
+     */
+    scrollable?: boolean;
     children: ReactNode;
 }
 
+const scrollerClasses = cn(
+    'overflow-x-auto',
+    '[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:whitespace-nowrap',
+    '[&_th]:text-muted-foreground [&_th]:h-10 [&_th]:px-4 [&_th]:text-[11px] [&_th]:font-bold [&_th]:tracking-[0.08em] [&_th]:uppercase',
+    '[&_td]:h-14 [&_td]:border-t [&_td]:border-[#f1eeea] [&_td]:px-4 [&_td]:text-sm [&_td]:text-[#6f655d]',
+    '[&_td_strong]:font-semibold [&_td_strong]:text-[#51453c]',
+);
+
 /** A white card around a table: toolbar (search and sort), uppercase headers, rows, and page numbers. */
-export function TableCard({ search, sort, toolbar, paginator, children }: TableCardProps) {
+export function TableCard({ search, sort, toolbar, paginator, scrollable = false, children }: TableCardProps) {
     return (
         <div className="bg-card overflow-hidden rounded-[10px] border border-[#ece7e1] shadow-[0_2px_6px_rgba(55,35,21,0.02)]">
             {Boolean(search || sort || toolbar) && (
@@ -57,18 +71,60 @@ export function TableCard({ search, sort, toolbar, paginator, children }: TableC
                 and the Dusk page test fails a page at 390 px for it. To make a row fit a phone, add max-sm:
                 classes to its cells with the ! suffix (for example max-sm:h-auto!), because the cell rules
                 below are more specific than a plain max-sm: class. */}
-            <div
-                className={cn(
-                    'overflow-x-auto',
-                    '[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:whitespace-nowrap',
-                    '[&_th]:text-muted-foreground [&_th]:h-10 [&_th]:px-4 [&_th]:text-[11px] [&_th]:font-bold [&_th]:tracking-[0.08em] [&_th]:uppercase',
-                    '[&_td]:h-14 [&_td]:border-t [&_td]:border-[#f1eeea] [&_td]:px-4 [&_td]:text-sm [&_td]:text-[#6f655d]',
-                    '[&_td_strong]:font-semibold [&_td_strong]:text-[#51453c]',
-                )}
-            >
+            {scrollable ? <ScrollFadeBody>{children}</ScrollFadeBody> : <div className={scrollerClasses}>{children}</div>}
+            {paginator && <Pagination paginator={paginator} />}
+        </div>
+    );
+}
+
+/**
+ * The scrolling wrapper of a scrollable TableCard: marked as intentional, with a fade on its
+ * right edge while there is more to scroll. The fade sits outside the scroller so it stays put.
+ */
+function ScrollFadeBody({ children }: { children: ReactNode }) {
+    const scrollerRef = useRef<HTMLDivElement>(null);
+    const [more, setMore] = useState(false);
+
+    useEffect(() => {
+        const el = scrollerRef.current;
+
+        if (!el) {
+            return;
+        }
+
+        const update = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+
+        update();
+        el.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+
+        // The table can grow or shrink without the window changing, for example when its rows change.
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+        observer?.observe(el);
+
+        if (el.firstElementChild) {
+            observer?.observe(el.firstElementChild);
+        }
+
+        return () => {
+            el.removeEventListener('scroll', update);
+            window.removeEventListener('resize', update);
+            observer?.disconnect();
+        };
+    }, [children]);
+
+    return (
+        <div className="relative">
+            <div ref={scrollerRef} data-scroll="intentional" className={scrollerClasses}>
                 {children}
             </div>
-            {paginator && <Pagination paginator={paginator} />}
+            {more && (
+                <div
+                    aria-hidden
+                    data-scroll-fade
+                    className="from-card pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l to-transparent"
+                />
+            )}
         </div>
     );
 }

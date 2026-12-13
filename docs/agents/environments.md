@@ -45,7 +45,7 @@ Browser tests live in `tests/Browser` and run on [Laravel Dusk](https://laravel.
 ./vendor/bin/phpunit --testsuite Browser
 ```
 
-It holds three tests. One screenshots the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844. The second screenshots a plan of pages, described below. The third, `AppointmentServicePickTest`, opens an Appointment's edit form, picks Services in it and checks the price and duration they fill in. It saves nothing.
+It holds three tests. One screenshots the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844. The second screenshots a plan of pages, described below. The third, `AppointmentServicePickTest`, opens an Appointment's edit form, picks Services in it and checks the price and duration they fill in. It saves nothing. `DateRangePickerPhoneTest` opens the period picker on `/finance` at phone width and checks the popover stays inside the window. Headless Chrome will not go below a window of about 485 px, so "390 px" in a Dusk test is that wide in practice.
 
 **Screenshot a plan of pages.** `PageScreenshotsTest` reads `plan.json` from `$DUSK_ARTIFACTS_DIR`, signs in with the testing login that `stack-up.sh` creates, and screenshots each listed page at both widths. The runner runs it twice, with `DUSK_SCREENSHOT_STATE` set to `empty` (a fresh database) and to `demo` (after `stack-up.sh demo-data`), and the images are named `<state>-<page>-<width>.png`. Reviewers never run it:
 
