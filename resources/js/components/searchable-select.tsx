@@ -110,11 +110,16 @@ export default function SearchableSelect({
 
     // cmdk highlights its first row whenever the search changes. Instead the highlight goes to the row the search rests on, so Enter picks what
     // the search found or offers, keeps the chosen option, or picks nothing when none applies. Staff can still reach the action row with the arrow keys.
+    //
+    // cmdk can call this more than once in the same render pass (CommandItems mounting and unmounting as the matches change can each schedule
+    // their own call), so only the branch that schedules a swap may leave rowAfterFirstRef set: every other exit clears it, or a swap scheduled
+    // by an earlier call in the same pass, superseded before the layout effect below ever ran, would linger to be wrongly applied later.
     const handleHighlight = (next: string) => {
         const rest = defaultRow(search);
 
         if (next !== '' && next === firstRow() && rest !== next && !staffMovedRef.current) {
             if (highlight === next) {
+                rowAfterFirstRef.current = null;
                 setHighlight(rest);
                 return;
             }
@@ -126,6 +131,7 @@ export default function SearchableSelect({
             return;
         }
 
+        rowAfterFirstRef.current = null;
         setHighlight(next);
     };
 
