@@ -17,8 +17,9 @@ use Tests\DuskTestCase;
  * Service's price and duration, with no warning when it overlaps another Appointment.
  * The new form offers the button again to chain a third Service, and "Guardar" on it closes
  * the dialog. A chain that would end on a later day than it starts closes the dialog and
- * opens no form. When the edited Appointment fails validation, the dialog stays on it with its errors, no
- * new-Appointment form opens and nothing new is stored.
+ * opens no form, and one that would run past 24:00 is refused with a message under the
+ * duration and nothing stored. When the edited Appointment fails validation, the dialog
+ * stays on it with its errors, no new-Appointment form opens and nothing new is stored.
  */
 class AppointmentAddServiceFromEditTest extends DuskTestCase
 {
@@ -212,6 +213,31 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
             $this->assertSame('00:00', $second->ends_at->format('H:i'));
             $this->assertNotSame($second->starts_at->toDateString(), $second->ends_at->toDateString());
             $this->assertSame(2, Appointment::query()->where('client_id', $appointment->client_id)->count());
+        });
+    }
+
+    public function test_a_booking_that_would_run_past_midnight_is_refused_and_nothing_is_stored(): void
+    {
+        $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 60, 'price' => 18_500]);
+        [$appointment, $client] = $this->openedAppointment(AppointmentStatus::Confirmed);
+
+        $this->browse(function (Browser $browser) use ($appointment, $client, $picked) {
+            $this->openEditDialog($browser, $client)
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                ->waitUntil("document.getElementById('start_time').value === '09:00'");
+
+            $this->pickService($browser, $picked->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '60'")
+                // Starting at 23:30, an hour would end at 00:30, past 24:00.
+                ->type('#start_time', '1130PM')
+                ->assertInputValue('#start_time', '23:30')
+                ->press('Guardar')
+                ->waitForText('A marcação tem de terminar até às 24:00.')
+                // The dialog stays on the new form, and the edited Appointment is the only one stored.
+                ->assertSee('Marcar serviço')
+                ->assertPresent('[role="dialog"]');
+
+            $this->assertSame(1, Appointment::query()->where('client_id', $appointment->client_id)->count());
         });
     }
 
