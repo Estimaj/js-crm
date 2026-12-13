@@ -19,6 +19,25 @@ runner_init() {
     runner_paths || exit 1
 }
 
+# Moves the runner's build worktree to the current origin/main, so a run starts from an up-to-date
+# main: its bootstrap installs main's dependencies, and a new stack roots at main. Call it after
+# runner_init, while no run is going. It refuses when origin cannot be fetched, so a run never starts
+# from a main it could not check, and when the worktree has changes that a checkout would carry along
+# or lose. Branches are refs and stay as they are. The main checkout is not touched.
+runner_sync_main() {
+    git -C "$ROOT" fetch --quiet --prune origin \
+        || die "could not fetch origin, so the runner cannot start from an up-to-date main. Check the connection and run this again."
+    git -C "$ROOT" rev-parse --verify --quiet origin/main >/dev/null \
+        || die "origin/main does not exist after the fetch, so there is no main to start from."
+    # No worktree yet: implement-stack creates it at origin/main.
+    [ -e "$DEFAULT_WORKTREE/.git" ] || return 0
+    if [ -n "$(git -C "$DEFAULT_WORKTREE" status --porcelain)" ]; then
+        die "the build worktree $DEFAULT_WORKTREE has uncommitted changes, so it cannot move to origin/main. Commit, stash or discard them there, then run this again."
+    fi
+    git -C "$DEFAULT_WORKTREE" checkout --quiet --detach origin/main \
+        || die "could not move $DEFAULT_WORKTREE to origin/main"
+}
+
 # Prints the pids of running scripts/implement-stack.sh processes, lowest first. This is a quick
 # check that works across checkouts and can race a run that is just starting; the run lock in
 # scripts/runner-paths.sh is the authority on whether a run holds the repository.
