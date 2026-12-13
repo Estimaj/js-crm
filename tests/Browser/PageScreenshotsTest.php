@@ -25,7 +25,9 @@ class PageScreenshotsTest extends DuskTestCase
     /**
      * Reports whether the visited page is wider than the window, and how many tables are
      * wider than their box. A table in TableCard scrolls inside its own wrapper, so the page
-     * can look whole while the table is cut off: the wrapper is what gets checked.
+     * can look whole while the table is cut off: the wrapper is what gets checked. A wrapper
+     * marked data-scroll="intentional" (TableCard's scrollable prop) is meant to scroll sideways,
+     * so its tables are skipped; the page-level check below stays strict.
      * WebDriver runs the script as a function body, so it must return its value.
      */
     private const OVERFLOW_SCRIPT = <<<'JS'
@@ -35,6 +37,7 @@ return (() => {
     const wideTables = [...document.querySelectorAll('table')].filter((table) => {
         let box = table.parentElement;
         while (box && !scrollsSideways(box)) box = box.parentElement;
+        if (box && box.dataset.scroll === 'intentional') return false;
         return box ? box.scrollWidth > box.clientWidth + 1 : table.getBoundingClientRect().right > viewport + 1;
     });
     return {

@@ -45,9 +45,10 @@ export function DateRangePicker({ value, onChange }: { value: DateRange; onChang
                     {formatRange(value)}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-auto p-0">
+            <PopoverContent align="end" className="w-auto max-w-[calc(100vw-1rem)] p-0">
                 <div className="flex flex-col sm:flex-row">
-                    <div className="flex flex-row flex-wrap gap-1 border-b p-3 sm:w-44 sm:flex-col sm:border-r sm:border-b-0">
+                    {/* Phones: a 2x3 grid above the calendar. From sm up: a vertical list beside it. */}
+                    <div className="grid grid-cols-2 gap-1 border-b p-3 sm:flex sm:w-44 sm:flex-col sm:border-r sm:border-b-0">
                         {quickPicks.map((pick) => (
                             <Button key={pick.key} variant="ghost" size="sm" className="justify-start" onClick={() => choose(pick.range(todayIso()))}>
                                 {pick.label}
