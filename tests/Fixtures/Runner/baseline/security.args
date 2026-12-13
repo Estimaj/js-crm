@@ -1,0 +1,23 @@
+-p
+<prompt>
+--session-id
+<session-id>
+--name
+security reviewer #5 round 1
+--model
+claude-opus-5-5
+--effort
+medium
+--permission-mode
+acceptEdits
+--add-dir
+<tmp>/state
+--disallowedTools
+Bash(git push:*)
+Bash(gh pr create:*)
+Bash(gh pr merge:*)
+Bash(gh pr edit:*)
+Bash(gh pr close:*)
+--allowedTools
+Bash(scripts/post-review-comment.sh:*)
+Bash(<tmp>/scripts/post-review-comment.sh:*)

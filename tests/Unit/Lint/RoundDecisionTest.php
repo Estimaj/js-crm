@@ -321,7 +321,7 @@ SH);
     {
         $round = $this->dir.'/state/issue-5/round-1';
         $this->snippet(':');
-        file_put_contents($round.'/issue.md', "# A ticket\n\n## Parent\n\nPart of #249\n\n## What to build\n\nSee #12.\n");
+        file_put_contents($round.'/issue-standards.md', "# A ticket\n\n## Parent\n\nPart of #249\n\n## What to build\n\nSee #12.\n");
         file_put_contents($round.'/standards-comment.md', "## Round 1: Standards\n\n### Passed\nx\n\n### Glossary\n- Linked expense (Despesa associada): the Expense an Obligation creates.\n\n### Right\nx\n\nVerdict: pass\n");
         $p = $this->snippet("send_glossary_followup 5 https://github.com/o/r/pull/7 $round");
 
@@ -337,7 +337,7 @@ SH);
     {
         $round = $this->dir.'/state/issue-5/round-1';
         $this->snippet(':');
-        file_put_contents($round.'/issue.md', "# A ticket\n\nNo parent.\n");
+        file_put_contents($round.'/issue-standards.md', "# A ticket\n\nNo parent.\n");
         file_put_contents($round.'/standards-comment.md', "## Round 1: Standards\n\n### Glossary\n- Term: meaning.\n\nVerdict: pass\n");
         $this->snippet("send_glossary_followup 5 https://github.com/o/r/pull/7 $round");
 
@@ -348,7 +348,7 @@ SH);
     {
         $round = $this->dir.'/state/issue-5/round-1';
         $this->snippet(':');
-        file_put_contents($round.'/issue.md', "## Parent\n\nPart of #249\n");
+        file_put_contents($round.'/issue-standards.md', "## Parent\n\nPart of #249\n");
         file_put_contents($round.'/standards-comment.md', "## Round 1: Standards\n\n### Glossary\nNothing.\n\nVerdict: pass\n");
         $this->snippet("send_glossary_followup 5 https://github.com/o/r/pull/7 $round");
 
@@ -357,7 +357,7 @@ SH);
 
     public function test_the_uiux_reviewer_is_pointed_at_the_issue_text_and_told_gh_is_unavailable(): void
     {
-        $p = $this->snippet('reviewer_focus UIUX 5 /round/issue.md');
+        $p = $this->snippet('reviewer_focus UIUX 5 /round/issue.md /round/parent.md');
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
         $this->assertStringContainsString('/round/issue.md', $p->getOutput());
