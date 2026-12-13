@@ -539,16 +539,14 @@ review() { # issue parent attempt
     prompt="$dir/review-$attempt.prompt.md"
     log="$dir/review-$attempt.log"
     rm -f "$out"
-    # The pass runs its Standards axis only, so it reads no spec and fetches nothing. The code-review skill
-    # (SKILL.md, step 2, "Identify the spec source") looks for its spec in this order: "1. Issue references
-    # in the commit messages (`#123`, `Closes #45`, ...), fetched via the workflow in the tracker doc. 2. A
-    # path the user passed as an argument. 3. A spec file under `docs/`, `specs/`, or `.scratch/` matching
-    # the branch name or feature." A path in the prompt is only the second source, so the skill reads it
-    # only when no commit message cites an issue, and our commit messages cite one only by convention: the
-    # implement prompt does not require it. A file handed to the pass could therefore lose to a fetch, so
-    # the pass gets no ticket or parent file, its prompt forbids the lookup, and gh is denied for the
-    # session (EXTRA_DENY, read by run_claude) so the ban holds even if the prompt is ignored. The Spec
-    # reviewers keep the only copies of the ticket and the parent.
+    # The pass runs its Standards axis only. Its prompt tells it to look for no spec and fetch no issue.
+    # SKILL.md, step 2 ("Identify the spec source") lists the spec sources in this order: issue references
+    # in the commit messages, fetched through the tracker; a path the user passed as an argument; a spec file
+    # under `docs/`, `specs/` or `.scratch/`. Then it asks. The session is denied gh (EXTRA_DENY, read by
+    # run_claude), so the first source cannot be fetched with gh even if the prompt is ignored. Read, Grep,
+    # Glob and Agent stay allowed, so the other sources are stopped by the prompt alone. SKILL.md does not
+    # say what the skill does when a fetch fails. The Spec reviewers keep the only copies of the ticket and
+    # the parent.
     local EXTRA_DENY=('Bash(gh:*)')
     cat >"$prompt" <<EOF
 /mattpocock-skills:code-review origin/$parent
