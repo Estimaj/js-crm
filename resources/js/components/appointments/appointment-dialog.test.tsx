@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { postJson } from '@/lib/post-json';
 import type { ClientOption } from '@/types';
+import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppointmentDialog, { type AppointmentItem, type ServiceOption } from './appointment-dialog';
@@ -388,5 +389,48 @@ describe('AppointmentDialog client history link', () => {
 
         expect(screen.queryByRole('link', { name: 'Abrir ficha' })).toBeNull();
         expect(screen.getByRole('button', { name: '+ Adicionar serviço' })).toBeTruthy();
+    });
+});
+
+describe('AppointmentDialog next Appointment', () => {
+    // Saving goes through the router, which the test answers as the server would: saved, with the booked information.
+    const saveWithBooked = () => {
+        vi.spyOn(router, 'visit').mockImplementation(((_url: unknown, options: { onSuccess?: (page: unknown) => void }) => {
+            options.onSuccess?.({ props: { flash: { booked: { client_id: 1, date: '2026-03-02', start_time: '10:45' } } } });
+        }) as typeof router.visit);
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('turns into the new-Appointment form for the same Client, with the Client fixed', () => {
+        saveWithBooked();
+        renderDialog({ appointment });
+
+        fireEvent.click(screen.getByRole('button', { name: '+ Adicionar serviço' }));
+
+        expect(screen.getByText('Marcar serviço')).toBeTruthy();
+        expect(field('Hora de início').value).toBe('10:45');
+        // The Client is shown by name, with no list to pick another one from and no "+ Novo cliente".
+        expect(document.getElementById('client')?.textContent).toBe('Maria Silva');
+        expect(screen.queryByRole('combobox', { name: 'Cliente' })).toBeNull();
+        expect(screen.queryByText('+ Novo cliente')).toBeNull();
+    });
+});
+
+describe('AppointmentDialog status', () => {
+    const dialog = (item: AppointmentItem) => (
+        <AppointmentDialog appointment={item} initial={initial} clients={clients} services={services} onClose={() => undefined} />
+    );
+
+    it('shows the status of the Appointment it is given, also when that changes while it is open', () => {
+        const { rerender } = render(dialog(appointment));
+
+        expect(screen.getByText('Estado: Confirmada')).toBeTruthy();
+
+        rerender(dialog({ ...appointment, status: 'pending' }));
+
+        expect(screen.getByText('Estado: Pendente')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Pendente' }).hasAttribute('disabled')).toBe(true);
+        expect(screen.getByRole('button', { name: 'Confirmada' }).hasAttribute('disabled')).toBe(false);
     });
 });

@@ -94,10 +94,7 @@ class AppointmentsController extends Controller
             notes: $request->nullableText('notes'),
         );
 
-        // "+ Adicionar serviço" continues for the same Client when this one ends, if the day has room.
-        $next = $this->booking->nextAppointment($appointment);
-
-        return $next === null ? back() : back()->with('booked', $next);
+        return $this->backWithNext($appointment);
     }
 
     public function update(AppointmentRequest $request, Appointment $appointment): RedirectResponse
@@ -120,7 +117,12 @@ class AppointmentsController extends Controller
             'notes' => $request->nullableText('notes'),
         ]);
 
-        // "+ Adicionar serviço" in the edit dialog continues for the same Client when this one ends, as after a booking.
+        return $this->backWithNext($appointment);
+    }
+
+    /** "+ Adicionar serviço" continues for the same Client when this Appointment ends, if the day has room. */
+    private function backWithNext(Appointment $appointment): RedirectResponse
+    {
         $next = $this->booking->nextAppointment($appointment);
 
         return $next === null ? back() : back()->with('booked', $next);

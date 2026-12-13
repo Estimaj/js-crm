@@ -144,28 +144,12 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
             ->pause(300);
     }
 
-    /** Opens the Serviço list, searches for the Service by its name and picks the row the search rests on. */
-    private function pickService(Browser $browser, string $name): void
-    {
-        $browser->click('#service')
-            ->waitFor('input[cmdk-input]')
-            ->type('input[cmdk-input]', $name)
-            ->waitForTextIn('[cmdk-item][aria-selected="true"]', $name)
-            ->keys('input[cmdk-input]', '{enter}')
-            ->waitUntilMissing('input[cmdk-input]')
-            ->assertSeeIn('#service', $name);
-    }
-
-    /** The Appointment the chain stored for the same Client, which the test hands over to be removed afterwards. */
+    /** The Appointment "+ Adicionar serviço" stored for the same Client, which the test hands over to be removed afterwards. */
     private function secondAppointment(Appointment $first): Appointment
     {
-        $second = Appointment::query()
+        return $this->appointmentKept(Appointment::query()
             ->where('client_id', $first->client_id)
             ->whereKeyNot($first->id)
-            ->sole();
-
-        $this->createdAppointments[] = $second;
-
-        return $second;
+            ->sole());
     }
 }

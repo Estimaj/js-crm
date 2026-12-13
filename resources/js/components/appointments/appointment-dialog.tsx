@@ -196,6 +196,20 @@ type FormValues = {
     notes: string;
 };
 
+// A form with nothing filled in.
+const blankValues: FormValues = {
+    client_id: '',
+    new_client_name: '',
+    new_client_phone: '',
+    service_id: '',
+    date: '',
+    start_time: '',
+    duration_minutes: '',
+    price: '',
+    colour_formula: '',
+    notes: '',
+};
+
 const STATUS_LABELS: Record<string, string> = {
     pending: 'Pendente',
     confirmed: 'Confirmada',
@@ -204,8 +218,8 @@ const STATUS_LABELS: Record<string, string> = {
     no_show: 'Faltou',
 };
 
-// Booking a new Appointment (`opened` is null) or editing one. The Client of an existing Appointment is shown, not edited.
-// "+ Adicionar serviço" saves the Appointment being edited and then turns the dialog into the booking form for the same Client.
+// Making a new Appointment (`opened` is null) or editing one. The Client of an existing Appointment is shown, not edited.
+// "+ Adicionar serviço" saves the Appointment being edited and then turns the dialog into the new-Appointment form for the same Client.
 export default function AppointmentDialog({
     appointment: opened,
     initial,
@@ -219,19 +233,22 @@ export default function AppointmentDialog({
     services: ServiceOption[];
     onClose: () => void;
 }) {
-    // The Appointment being edited, or null once the dialog is booking: a new one from the start, or the next one in a chain.
-    const [appointment, setAppointment] = useState(opened);
+    // Set once "+ Adicionar serviço" has saved the edited Appointment and the dialog has turned into the next Appointment's form.
+    const [chained, setChained] = useState(false);
+    // The Appointment being edited, read from the prop so a status change shows at once, or null once the dialog is making a new one.
+    const appointment = chained ? null : opened;
+    // The Client of the Appointment just edited stays fixed on the next one.
+    const fixedClientName = chained ? opened?.client_name : undefined;
     const { data, setData, post, put, errors, processing, clearErrors } = useForm<FormValues>({
+        ...blankValues,
         client_id: initial.clientId ?? '',
-        new_client_name: '',
-        new_client_phone: '',
-        service_id: appointment?.service_id ?? '',
-        date: appointment?.date ?? initial.date,
-        start_time: appointment?.time ?? initial.time,
-        duration_minutes: appointment ? String(appointment.duration_minutes) : '',
-        price: appointment?.price ?? '',
-        colour_formula: appointment?.colour_formula ?? '',
-        notes: appointment?.notes ?? '',
+        service_id: opened?.service_id ?? '',
+        date: opened?.date ?? initial.date,
+        start_time: opened?.time ?? initial.time,
+        duration_minutes: opened ? String(opened.duration_minutes) : '',
+        price: opened?.price ?? '',
+        colour_formula: opened?.colour_formula ?? '',
+        notes: opened?.notes ?? '',
     });
 
     const [newClient, setNewClient] = useState(clients.length === 0);
@@ -322,25 +339,14 @@ export default function AppointmentDialog({
         duplicates.resetTo(filled);
     };
 
-    // Another Appointment for the same Client, starting when the saved one ends: the booking form with only the Client, date and start time filled.
-    // After an edit, the dialog stops being the edit dialog.
+    // Another Appointment for the same Client, starting when the saved one ends: the new-Appointment form with only the Client, date and start
+    // time filled. After an edit, the dialog stops being the edit dialog.
     const startNextAppointment = (booked: Booked) => {
         clearErrors();
-        setAppointment(null);
+        setChained(true);
         setNewClient(false);
         duplicates.resetTo({ name: '', phone: '' });
-        setData({
-            client_id: booked.client_id,
-            new_client_name: '',
-            new_client_phone: '',
-            service_id: '',
-            date: booked.date,
-            start_time: booked.start_time,
-            duration_minutes: '',
-            price: '',
-            colour_formula: '',
-            notes: '',
-        });
+        setData({ ...blankValues, client_id: booked.client_id, date: booked.date, start_time: booked.start_time });
     };
 
     // After a save: chaining continues with the next Appointment when the server offered one, anything else closes the dialog.
@@ -428,7 +434,14 @@ export default function AppointmentDialog({
             )}
 
             <form id="appointment-form" onSubmit={submit(false)} className="grid gap-4 sm:grid-cols-2">
-                {!appointment && (
+                {fixedClientName !== undefined && (
+                    <FormField label="Cliente" className="sm:col-span-2">
+                        <div id="client" className="border-input flex h-9 items-center rounded-md border bg-transparent px-3 text-sm">
+                            {fixedClientName}
+                        </div>
+                    </FormField>
+                )}
+                {!appointment && fixedClientName === undefined && (
                     <ClientField
                         clients={clients}
                         clientId={data.client_id}
