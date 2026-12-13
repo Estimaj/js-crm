@@ -88,6 +88,38 @@ class AppointmentClientSearchTest extends DuskTestCase
     }
 
     /**
+     * Picking a Client, then "+ Novo cliente" with nothing typed, then reopening the list: the highlight must rest on "+ Novo cliente", the row
+     * already chosen, not on the Client picked before it, or Enter would pick that Client again and lose the new-Client fields.
+     */
+    public function test_reopening_after_novo_cliente_keeps_it_highlighted_over_the_earlier_client(): void
+    {
+        $client = $this->clientCreated(['name' => 'Cliente '.strtolower(Str::random(6))]);
+
+        $this->browse(function (Browser $browser) use ($client) {
+            $this->openClientList($browser)
+                ->type('input[cmdk-input]', $client->name)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, $client->name)
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertSeeIn('#client', $client->name)
+                // Reopen and pick "+ Novo cliente" with nothing typed, as the search box opens empty.
+                ->click('#client')
+                ->waitFor('input[cmdk-input]')
+                ->clickAtXPath('//*[@cmdk-item][contains(., "+ Novo cliente")]')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->waitFor('#new_client_name')
+                // Reopening again must highlight "+ Novo cliente" itself, not the Client picked earlier.
+                ->click('#client')
+                ->waitFor('input[cmdk-input]')
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertSeeIn('#client', '+ Novo cliente')
+                ->assertPresent('#new_client_name');
+        });
+    }
+
+    /**
      * With no Client at all, "+ Novo cliente" opens chosen with blank fields, and a search still fills them. The test needs an empty database,
      * which a fresh stack from scripts/stack-up.sh has, so it is skipped when a Client exists rather than removing any.
      */

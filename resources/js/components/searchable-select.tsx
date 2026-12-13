@@ -138,8 +138,11 @@ export default function SearchableSelect({
         }
     }, [highlight]);
 
-    // Starts the search afresh with this query, highlighting the row it rests on.
+    // Starts the search afresh with this query, highlighting the row it rests on. Cancels a highlight swap left pending by handleHighlight: with
+    // the swap's target row equal to the highlight it was about to replace (same option chosen before and after, say), the layout effect above
+    // never runs to consume it, so a later unrelated highlight change would otherwise pick it up and show a stale row.
     const startSearch = (query: string) => {
+        rowAfterFirstRef.current = null;
         setSearch(query);
         staffMovedRef.current = false;
         setHighlight(defaultRow(query));
