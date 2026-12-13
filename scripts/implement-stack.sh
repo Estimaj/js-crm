@@ -439,7 +439,8 @@ record_session() { # issue step session-id
 
 # Runs one Claude Code session in the worktree and waits for it. With a limit in seconds (the
 # fifth argument), a watchdog stops the session once it has run that long, and the function
-# returns 124, the code `timeout` uses for the same thing.
+# returns 124, the code `timeout` uses for the same thing. A caller adds denied tools for its own
+# session by declaring a local EXTRA_DENY array, which this function reads.
 run_claude() { # session-id session-name prompt-file log-file [limit-seconds]
     local pid watchdog="" status=0 stopped="$4.timed-out"
     rm -f "$stopped"
@@ -449,7 +450,7 @@ run_claude() { # session-id session-name prompt-file log-file [limit-seconds]
         --model "$MODEL" ${EFFORT:+--effort "$EFFORT"} \
         --permission-mode acceptEdits \
         --add-dir "$STATE_DIR" \
-        --disallowedTools "${CLAUDE_DENY[@]}" \
+        --disallowedTools "${CLAUDE_DENY[@]}" ${EXTRA_DENY[@]+"${EXTRA_DENY[@]}"} \
         --allowedTools "${CLAUDE_ALLOW[@]}") </dev/null >"$4" 2>&1 &
     pid=$!
     if [ -n "${5:-}" ]; then
@@ -538,12 +539,17 @@ review() { # issue parent attempt
     prompt="$dir/review-$attempt.prompt.md"
     log="$dir/review-$attempt.log"
     rm -f "$out"
-    # The pass runs its Standards axis only, so it reads no spec and fetches nothing. The code-review
-    # skill looks for its spec in this order: issue references in the commit messages, fetched through
-    # the tracker doc; then a path passed as an argument; then a spec file under docs/, specs/ or
-    # .scratch/. Our commit messages always cite the issue, so the first source wins and a ticket or
-    # parent file handed to the pass would never be read. The prompt therefore forbids the lookup, and
-    # the Spec reviewers keep the only copies.
+    # The pass runs its Standards axis only, so it reads no spec and fetches nothing. The code-review skill
+    # (SKILL.md, step 2, "Identify the spec source") looks for its spec in this order: "1. Issue references
+    # in the commit messages (`#123`, `Closes #45`, ...), fetched via the workflow in the tracker doc. 2. A
+    # path the user passed as an argument. 3. A spec file under `docs/`, `specs/`, or `.scratch/` matching
+    # the branch name or feature." A path in the prompt is only the second source, so the skill reads it
+    # only when no commit message cites an issue, and our commit messages cite one only by convention: the
+    # implement prompt does not require it. A file handed to the pass could therefore lose to a fetch, so
+    # the pass gets no ticket or parent file, its prompt forbids the lookup, and gh is denied for the
+    # session (EXTRA_DENY, read by run_claude) so the ban holds even if the prompt is ignored. The Spec
+    # reviewers keep the only copies of the ticket and the parent.
+    local EXTRA_DENY=('Bash(gh:*)')
     cat >"$prompt" <<EOF
 /mattpocock-skills:code-review origin/$parent
 

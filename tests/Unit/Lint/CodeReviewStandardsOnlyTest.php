@@ -11,8 +11,8 @@ use Tests\Unit\Lint\Concerns\RunnerSandbox;
 /**
  * Runs review() of scripts/implement-stack.sh against a fake GitHub CLI and a fake claude, and checks what a run
  * produces: the prompt, which asks for the Standards axis only, and that the runner itself makes no gh call and
- * writes no ticket or parent file for the pass. Whether the pass obeys its prompt is not tested: the fake claude
- * runs nothing.
+ * writes no ticket or parent file for the pass, and that the session is started with gh denied. Whether the pass
+ * obeys its prompt is not tested: the fake claude runs nothing.
  */
 final class CodeReviewStandardsOnlyTest extends TestCase
 {
@@ -89,6 +89,20 @@ SH);
         // The findings file the runner reads stays as it was.
         $this->assertStringContainsString("write its findings to {$this->folder()}/review-1.json as a raw JSON array", $prompt);
         $this->assertStringContainsString('BEGIN_FINDINGS', $prompt);
+    }
+
+    public function test_the_review_session_is_denied_gh(): void
+    {
+        $this->review();
+
+        $args = explode("\n", (string) file_get_contents($this->tmp.'/args'));
+        $denied = array_slice($args, (int) array_search('--disallowedTools', $args, true) + 1);
+        $denied = array_slice($denied, 0, (int) array_search('--allowedTools', $denied, true));
+
+        $this->assertContains('Bash(gh:*)', $denied);
+        // The push and pull request denials stay.
+        $this->assertContains('Bash(git push:*)', $denied);
+        $this->assertContains('Bash(gh pr merge:*)', $denied);
     }
 
     public function test_the_runner_makes_no_gh_call_and_writes_no_ticket_or_parent_file_for_the_pass(): void
