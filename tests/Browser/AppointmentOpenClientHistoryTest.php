@@ -14,7 +14,7 @@ use Tests\DuskTestCase;
  * and in its tooltip, and it opens the Client's history. The bottom-left slot of the
  * dialog is left empty.
  */
-class AppointmentOpenClientFileTest extends DuskTestCase
+class AppointmentOpenClientHistoryTest extends DuskTestCase
 {
     public function test_the_arrow_after_the_client_name_is_named_abrir_ficha_and_opens_the_client_history(): void
     {
