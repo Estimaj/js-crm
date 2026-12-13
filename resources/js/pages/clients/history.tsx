@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
+import { formatSize } from '@/lib/file-size';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { CalendarCheck, CircleAlert, Receipt, Wallet } from 'lucide-react';
@@ -59,18 +60,6 @@ const STATUS_LABELS: Record<string, string> = {
     pending: 'Pendente',
     confirmed: 'Confirmada',
 };
-
-function formatSize(bytes: number): string {
-    if (bytes < 1024) {
-        return `${bytes} B`;
-    }
-
-    if (bytes < 1024 * 1024) {
-        return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
-    }
-
-    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
-}
 
 function Detail({ label, value }: { label: string; value: string | null }) {
     return (
