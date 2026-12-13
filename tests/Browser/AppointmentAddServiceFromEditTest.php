@@ -147,7 +147,7 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
         });
     }
 
-    public function test_the_new_form_chains_again_and_guardar_closes_the_dialog(): void
+    public function test_the_new_form_chains_again_and_the_save_closes_the_dialog(): void
     {
         $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 30, 'price' => 18_500]);
         $third = $this->serviceCreated(['name' => 'Sobrancelha Dusk '.Str::random(6), 'duration_minutes' => 15, 'price' => 6_000]);
@@ -199,16 +199,17 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
 
             $this->pickService($browser, $picked->name);
             $browser->waitUntil("document.getElementById('duration_minutes').value === '60'")
-                // Staff start it at 23:30, so an hour would end it on the next day.
-                ->type('#start_time', '1130PM')
-                ->assertInputValue('#start_time', '23:30')
+                // Staff start it at 23:00, so an hour ends it at 24:00, on the next day. A save may end no later than that.
+                ->type('#start_time', '1100PM')
+                ->assertInputValue('#start_time', '23:00')
                 ->click('//button[contains(., "+ Adicionar serviço")]')
                 // It is saved, and the dialog closes with no form for another Appointment.
                 ->waitUntilMissing('[role="dialog"]')
                 ->assertDontSee('Marcar serviço');
 
             $second = $this->secondAppointment($appointment);
-            $this->assertSame('23:30', $second->starts_at->format('H:i'));
+            $this->assertSame('23:00', $second->starts_at->format('H:i'));
+            $this->assertSame('00:00', $second->ends_at->format('H:i'));
             $this->assertNotSame($second->starts_at->toDateString(), $second->ends_at->toDateString());
             $this->assertSame(2, Appointment::query()->where('client_id', $appointment->client_id)->count());
         });
