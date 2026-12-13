@@ -32,6 +32,8 @@
 # Each failure adds the failed label, comments on the issue with the round and the
 # reason, records the issue as failed and stops the stack there.
 #
+# The code-review pass runs its Standards axis only. It is told not to look for a spec or fetch one, so
+# it gets no ticket or parent file: the Spec reviewers judge the ticket against its parent spec.
 # The Spec and UI/UX reviewers, and the UI/UX planning session (uiux-plan), also get the parent
 # spec in parent-<reviewer>.md beside the ticket's issue-<reviewer>.md in the round's folder,
 # fetched fresh each time they start. Each one writes only its own copies, so sessions started
@@ -438,7 +440,8 @@ record_session() { # issue step session-id
 
 # Runs one Claude Code session in the worktree and waits for it. With a limit in seconds (the
 # fifth argument), a watchdog stops the session once it has run that long, and the function
-# returns 124, the code `timeout` uses for the same thing.
+# returns 124, the code `timeout` uses for the same thing. A caller adds denied tools for its own
+# session by declaring a local EXTRA_DENY array, which this function reads.
 run_claude() { # session-id session-name prompt-file log-file [limit-seconds]
     local pid watchdog="" status=0 stopped="$4.timed-out"
     rm -f "$stopped"
@@ -448,7 +451,7 @@ run_claude() { # session-id session-name prompt-file log-file [limit-seconds]
         --model "$MODEL" ${EFFORT:+--effort "$EFFORT"} \
         --permission-mode acceptEdits \
         --add-dir "$STATE_DIR" \
-        --disallowedTools "${CLAUDE_DENY[@]}" \
+        --disallowedTools "${CLAUDE_DENY[@]}" ${EXTRA_DENY[@]+"${EXTRA_DENY[@]}"} \
         --allowedTools "${CLAUDE_ALLOW[@]}") </dev/null >"$4" 2>&1 &
     pid=$!
     if [ -n "${5:-}" ]; then
@@ -537,13 +540,23 @@ review() { # issue parent attempt
     prompt="$dir/review-$attempt.prompt.md"
     log="$dir/review-$attempt.log"
     rm -f "$out"
+    # The pass runs its Standards axis only. Its prompt tells it to look for no spec and fetch no issue.
+    # SKILL.md, step 2 ("Identify the spec source") lists the spec sources in this order: issue references
+    # in the commit messages, fetched through the tracker; a path the user passed as an argument; a spec file
+    # under `docs/`, `specs/` or `.scratch/`. Then it asks. The session is denied gh (EXTRA_DENY, read by
+    # run_claude), so the first source cannot be fetched with gh even if the prompt is ignored. Read, Grep,
+    # Glob and Agent stay allowed, so the other sources are stopped by the prompt alone. SKILL.md does not
+    # say what the skill does when a fetch fails. The Spec reviewers keep the only copies of the ticket and
+    # the parent.
+    local EXTRA_DENY=('Bash(gh:*)')
     cat >"$prompt" <<EOF
 /mattpocock-skills:code-review origin/$parent
 
-Review the changes on this branch since origin/$parent, the three-dot diff from origin/$parent to HEAD. The spec is issue #$n in $REPO.
+Review the changes on this branch since origin/$parent, the three-dot diff from origin/$parent to HEAD.
+Run the Standards axis only. Do not look for a spec, do not run a Spec sub-agent, and do not fetch any issue: do not run gh, and do not read the issue references in the commit messages.
 
-When the review is done, write its findings to $out as a raw JSON array with no code fences. Each element is {"axis": "standards" or "spec", "severity": "important" or "nit", "file": "path", "line": number or 0, "summary": "one sentence"}.
-Use "important" for hard standards breaches, requirements of the issue that are missing or wrong, and likely bugs. Use "nit" for judgement calls and code smells. Write [] when there is nothing to report.
+When the review is done, write its findings to $out as a raw JSON array with no code fences. Each element is {"axis": "standards", "severity": "important" or "nit", "file": "path", "line": number or 0, "summary": "one sentence"}.
+Use "important" for hard standards breaches and likely bugs. Use "nit" for judgement calls and code smells. Write [] when there is nothing to report.
 Do not edit files and do not commit.
 If you cannot write that file, print the same JSON array as your final message, with a line that says BEGIN_FINDINGS before it and a line that says END_FINDINGS after it.
 EOF
