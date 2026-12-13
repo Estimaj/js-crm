@@ -1,6 +1,9 @@
+import './instrument';
+
 import '../css/app.css';
 
 import { createInertiaApp } from '@inertiajs/react';
+import * as Sentry from '@sentry/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
@@ -15,7 +18,11 @@ void createInertiaApp({
     title: (title) => `${title} - ${appName}`,
     resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')),
     setup({ el, App, props }) {
-        const root = createRoot(el);
+        const root = createRoot(el, {
+            onUncaughtError: Sentry.reactErrorHandler(),
+            onCaughtError: Sentry.reactErrorHandler(),
+            onRecoverableError: Sentry.reactErrorHandler(),
+        });
 
         root.render(<App {...props} />);
     },

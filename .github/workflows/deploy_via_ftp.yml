@@ -42,6 +42,10 @@ jobs:
         env:
           # Vite bakes this into the JavaScript at build time. Unset, the app shows "Laravel".
           VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          VITE_SENTRY_RELEASE: ${{ github.sha }}
+          # Uploads source maps to Sentry and keeps them out of the upload. Unset, the build skips this.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: 📤 Upload via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
