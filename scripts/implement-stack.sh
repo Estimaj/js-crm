@@ -35,8 +35,9 @@
 # The Spec and UI/UX reviewers, and the UI/UX planning session (uiux-plan), also get the parent
 # spec in parent-<reviewer>.md beside the ticket's issue-<reviewer>.md in the round's folder,
 # fetched fresh each time they start. Each one writes only its own copies, so sessions started
-# together never overwrite one another. The reviewers judge, and the planning session plans pages,
-# only for the ticket's acceptance criteria: all of them read the parent for the stories those cite.
+# together never overwrite one another. The reviewers judge only the ticket's acceptance criteria, and
+# all of them read the parent only for the stories those cite. The parent never narrows the page plan:
+# the planning session still plans every page the changes reach directly.
 # A ticket with no parent, a parent or a ticket that cannot be read gets a file that says so, and
 # the round carries on.
 #
@@ -921,7 +922,7 @@ Map each changed file to pages:
 - Any other changed file under resources/ is a shared file (a component, layout, stylesheet or the root template). Find the pages that use it.
 
 Rules:
-- Include every page reached directly (the first two cases above) that an acceptance criterion of this ticket covers. A directly reached page that no acceptance criterion covers is not planned: name it in your final message instead.
+- Include every page reached directly (the first two cases above).
 - Include at most five pages that are reached only through shared files, and give the reason for each choice in your final message.
 - Give each page a URL path that exists in the route table. The runner checks each planned page on a fresh database and again with the demo data of database/seeders/DemoSeeder.php, so read that seeder and the ones it calls for the records a page lists. A page that needs a record the seed does not create stays in the plan, and your final message names the record it needs.
 - A changed file you cannot trace to any page is named in your final message as unresolved. Do not guess.
