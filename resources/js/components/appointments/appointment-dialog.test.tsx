@@ -354,3 +354,32 @@ describe('AppointmentDialog client pick', () => {
         expect(field('Nome do novo cliente').value).toBe('Ana Reis');
     });
 });
+
+describe('AppointmentDialog Abrir ficha', () => {
+    it('puts a link named "Abrir ficha" to the Client history after the name in the edit dialog title', () => {
+        renderDialog({ appointment });
+
+        const link = screen.getByRole('link', { name: 'Abrir ficha' });
+        const title = screen.getByRole('heading', { name: 'Maria Silva' });
+
+        expect(link.getAttribute('href')).toBe('/clients/1');
+        expect(title.parentElement?.contains(link)).toBe(true);
+        expect(title.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('leaves the bottom-left slot of the edit dialog empty', () => {
+        renderDialog({ appointment });
+
+        const footer = screen.getByRole('button', { name: 'Guardar' }).parentElement?.parentElement as HTMLElement;
+
+        expect(footer.firstElementChild?.childElementCount).toBe(0);
+        expect(screen.queryByText(/Abrir ficha →/)).toBeNull();
+    });
+
+    it('shows no icon in the create dialog, which keeps "+ Adicionar serviço" bottom-left', () => {
+        renderDialog();
+
+        expect(screen.queryByRole('link', { name: 'Abrir ficha' })).toBeNull();
+        expect(screen.getByRole('button', { name: '+ Adicionar serviço' })).toBeTruthy();
+    });
+});

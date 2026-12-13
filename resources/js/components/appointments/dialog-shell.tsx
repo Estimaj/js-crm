@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 /**
  * The window both Appointments dialogs share: uppercase label, serif title, a body that scrolls and a footer that stays in view.
  * The footer has two slots: `start` on the left, `end` on the right.
+ * `titleAction` puts a small control after the title, outside the heading so the heading's text stays the title alone.
  * The description is for screen readers only unless `showDescription` is set, which shows it under the title.
  */
 export default function DialogShell({
@@ -11,6 +12,7 @@ export default function DialogShell({
     title,
     description,
     showDescription = false,
+    titleAction,
     start,
     end,
     onClose,
@@ -20,6 +22,7 @@ export default function DialogShell({
     title: string;
     description: string;
     showDescription?: boolean;
+    titleAction?: ReactNode;
     start?: ReactNode;
     end: ReactNode;
     onClose: () => void;
@@ -30,7 +33,10 @@ export default function DialogShell({
             <DialogContent className="flex max-h-[90vh] max-w-xl flex-col gap-0 p-0">
                 <div className="border-border border-b px-5 pt-5 pr-12 pb-4">
                     <div className="text-muted-foreground mb-1.5 text-xs font-bold tracking-[0.1em] uppercase">{label}</div>
-                    <DialogTitle>{title}</DialogTitle>
+                    <div className="flex items-center gap-1.5">
+                        <DialogTitle>{title}</DialogTitle>
+                        {titleAction}
+                    </div>
                     <DialogDescription className={showDescription ? 'text-muted-foreground mt-1.5 text-sm' : 'sr-only'}>
                         {description}
                     </DialogDescription>

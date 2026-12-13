@@ -5,11 +5,13 @@ import InputError from '@/components/input-error';
 import SearchableSelect from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
 import { isPhoneSearch, type SelectOption } from '@/lib/option-search';
 import { selectClass } from '@/lib/select-class';
 import type { ClientOption } from '@/types';
 import { Link, router, useForm } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 export interface ServiceOption {
@@ -360,12 +362,24 @@ export default function AppointmentDialog({
             description={appointment ? `Estado: ${statusLabel}` : 'Fica confirmada ao guardar.'}
             showDescription={!appointment}
             onClose={onClose}
+            titleAction={
+                appointment && (
+                    <TooltipProvider delayDuration={150}>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="ghost" size="icon" className="size-7 shrink-0">
+                                    <Link href={`/clients/${appointment.client_id}`} aria-label="Abrir ficha">
+                                        <ArrowRight aria-hidden />
+                                    </Link>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Abrir ficha</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                )
+            }
             start={
-                appointment ? (
-                    <Button asChild variant="ghost">
-                        <Link href={`/clients/${appointment.client_id}`}>Abrir ficha →</Link>
-                    </Button>
-                ) : (
+                !appointment && (
                     <Button type="button" variant="outline" disabled={processing} onClick={submit(true)}>
                         + Adicionar serviço
                     </Button>
