@@ -19,7 +19,7 @@ import {
 import { type BreadcrumbItem, type ClientOption } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Agenda', href: '/appointments' }];
 
@@ -139,7 +139,16 @@ export default function Appointments({
 
     const step = view === 'week' ? 7 : 1;
     const slotsPerDay = ((LAST_HOUR - FIRST_HOUR) * 60) / slot;
-    const opened = dialog?.type === 'view' ? (appointments.find((a) => a.id === dialog.id) ?? null) : null;
+    const found = dialog?.type === 'view' ? (appointments.find((a) => a.id === dialog.id) ?? null) : null;
+    // Saving can move the Appointment to a date outside the grid being shown, so the page stops listing it. "+ Adicionar serviço" still has to
+    // open the next Appointment's form from that save, so the dialog keeps the Appointment it last saw until it closes.
+    const lastOpened = useRef<AppointmentItem | null>(null);
+
+    if (found) {
+        lastOpened.current = found;
+    }
+
+    const opened = dialog?.type === 'view' ? (found ?? (lastOpened.current?.id === dialog.id ? lastOpened.current : null)) : null;
     const openedBlock = dialog?.type === 'block-view' ? (time_blocks.find((b) => b.id === dialog.id && b.date === dialog.date) ?? null) : null;
 
     return (

@@ -113,6 +113,36 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
         });
     }
 
+    public function test_the_new_appointment_opens_when_the_edit_moves_the_appointment_off_the_shown_day(): void
+    {
+        $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 30, 'price' => 18_500]);
+        [$appointment, $client] = $this->openedAppointment(AppointmentStatus::Confirmed);
+        $tomorrow = Carbon::tomorrow();
+
+        $this->browse(function (Browser $browser) use ($appointment, $client, $picked, $tomorrow) {
+            $this->openEditDialog($browser, $client)
+                // Headless Chrome reads a date input in the US order: month, day, year.
+                ->type('#date', $tomorrow->format('mdY'))
+                ->assertInputValue('#date', $tomorrow->toDateString())
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                // The day being shown no longer lists the Appointment, yet the form for the next one opens, on the new date.
+                ->waitUntil("document.getElementById('start_time').value === '09:00'")
+                ->assertSeeIn('#client', $client)
+                ->assertInputValue('#date', $tomorrow->toDateString());
+
+            $this->pickService($browser, $picked->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '30'")
+                ->press('Guardar')
+                ->waitUntilMissing('[role="dialog"]');
+
+            $this->assertSame($tomorrow->toDateString(), $appointment->refresh()->starts_at->toDateString());
+
+            $second = $this->secondAppointment($appointment);
+            $this->assertSame($tomorrow->toDateString(), $second->starts_at->toDateString());
+            $this->assertSame('09:00', $second->starts_at->format('H:i'));
+        });
+    }
+
     /**
      * One Appointment today for the signed-in Staff member, with its Client named so the test can find it on the grid.
      *
