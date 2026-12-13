@@ -10,8 +10,9 @@ use Tests\Unit\Lint\Concerns\RunnerSandbox;
 
 /**
  * Runs review() of scripts/implement-stack.sh against a fake GitHub CLI and a fake claude, and checks what a run
- * produces: the prompt, which asks for the Standards axis only, and that the pass fetches no issue and writes no
- * ticket or parent file.
+ * produces: the prompt, which asks for the Standards axis only, and that the runner itself makes no gh call and
+ * writes no ticket or parent file for the pass. Whether the pass obeys its prompt is not tested: the fake claude
+ * runs nothing.
  */
 final class CodeReviewStandardsOnlyTest extends TestCase
 {
@@ -90,7 +91,7 @@ SH);
         $this->assertStringContainsString('BEGIN_FINDINGS', $prompt);
     }
 
-    public function test_the_pass_fetches_no_issue_and_writes_no_ticket_or_parent_file(): void
+    public function test_the_runner_makes_no_gh_call_and_writes_no_ticket_or_parent_file_for_the_pass(): void
     {
         $this->issue(5, 'The ticket', "## Parent\n\nPart of #9\n");
         $this->issue(9, 'The parent spec', 'Stories.');

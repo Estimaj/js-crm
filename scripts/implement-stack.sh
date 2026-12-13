@@ -538,7 +538,12 @@ review() { # issue parent attempt
     prompt="$dir/review-$attempt.prompt.md"
     log="$dir/review-$attempt.log"
     rm -f "$out"
-    # The pass runs its Standards axis only, so it reads no spec and fetches nothing.
+    # The pass runs its Standards axis only, so it reads no spec and fetches nothing. The code-review
+    # skill looks for its spec in this order: issue references in the commit messages, fetched through
+    # the tracker doc; then a path passed as an argument; then a spec file under docs/, specs/ or
+    # .scratch/. Our commit messages always cite the issue, so the first source wins and a ticket or
+    # parent file handed to the pass would never be read. The prompt therefore forbids the lookup, and
+    # the Spec reviewers keep the only copies.
     cat >"$prompt" <<EOF
 /mattpocock-skills:code-review origin/$parent
 
