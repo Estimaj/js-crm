@@ -317,6 +317,27 @@ export default function AppointmentDialog({
         duplicates.resetTo(filled);
     };
 
+    // Another Appointment for the same Client, starting when the saved one ends: the form clears and keeps the Client, date and start time.
+    const startNextAppointment = (booked: Booked) => {
+        reset();
+        clearErrors();
+        setNewClient(false);
+        duplicates.resetTo({ name: '', phone: '' });
+        setData((current) => ({ ...current, client_id: booked.client_id, date: booked.date, start_time: booked.start_time }));
+    };
+
+    // After a save: chaining continues with the next Appointment when the server offered one, anything else closes the dialog.
+    const afterSave = (chain: boolean) => (page: { props: object }) => {
+        const booked = (page.props as { flash?: { booked?: Booked } }).flash?.booked;
+
+        if (!chain || !booked) {
+            onClose();
+            return;
+        }
+
+        startNextAppointment(booked);
+    };
+
     const submit =
         (chain: boolean): FormEventHandler =>
         (e) => {
@@ -327,24 +348,7 @@ export default function AppointmentDialog({
                 return;
             }
 
-            post('/appointments', {
-                preserveScroll: true,
-                onSuccess: (page) => {
-                    const booked = (page.props as { flash?: { booked?: Booked } }).flash?.booked;
-
-                    if (!chain || !booked) {
-                        onClose();
-                        return;
-                    }
-
-                    // Another Appointment for the same Client, starting when this one ends.
-                    reset();
-                    clearErrors();
-                    setNewClient(false);
-                    duplicates.resetTo({ name: '', phone: '' });
-                    setData((current) => ({ ...current, client_id: booked.client_id, date: booked.date, start_time: booked.start_time }));
-                },
-            });
+            post('/appointments', { preserveScroll: true, onSuccess: afterSave(chain) });
         };
 
     const statusLabel = appointment ? (STATUS_LABELS[appointment.status] ?? appointment.status) : '';

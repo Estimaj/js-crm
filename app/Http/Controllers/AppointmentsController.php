@@ -94,17 +94,10 @@ class AppointmentsController extends Controller
             notes: $request->nullableText('notes'),
         );
 
-        // An Appointment ending at 24:00 leaves no room on the grid's day to continue.
-        if (! $appointment->ends_at->isSameDay($appointment->starts_at)) {
-            return back();
-        }
+        // "+ Adicionar serviço" continues for the same Client when this one ends, if the day has room.
+        $next = $this->booking->nextAppointment($appointment);
 
-        // "+ Adicionar serviço" continues for the same Client when this one ends.
-        return back()->with('booked', [
-            'client_id' => $appointment->client_id,
-            'date' => $appointment->ends_at->toDateString(),
-            'start_time' => $appointment->ends_at->format('H:i'),
-        ]);
+        return $next === null ? back() : back()->with('booked', $next);
     }
 
     public function update(AppointmentRequest $request, Appointment $appointment): RedirectResponse
