@@ -42,7 +42,8 @@ class AppointmentChainTest extends DuskTestCase
 
             $this->pickService($browser, $first->name);
             $browser->waitUntil("document.getElementById('duration_minutes').value === '60'")
-                ->click('//button[contains(., "Adicionar serviço")]')
+                ->waitForText('+ Adicionar serviço')
+                ->press('+ Adicionar serviço')
                 // The saved Appointment ends at 10:00, so the form now starts the next one then.
                 ->waitUntil("document.getElementById('start_time').value === '10:00'")
                 ->assertInputValue('#date', $day->toDateString())
@@ -53,7 +54,7 @@ class AppointmentChainTest extends DuskTestCase
 
             $this->pickService($browser, $second->name);
             $browser->waitUntil("document.getElementById('duration_minutes').value === '30'")
-                ->click('//button[normalize-space()="Guardar"]')
+                ->press('Guardar')
                 // "Guardar" on the last Appointment closes the dialog.
                 ->waitUntilMissing('#service');
         });
