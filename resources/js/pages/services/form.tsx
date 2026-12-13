@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type SelectOption } from '@/lib/option-search';
+import { labourCost, margin, parsePrice, productsCost } from '@/lib/service-cost';
 import { type BreadcrumbItem } from '@/types';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -39,13 +40,6 @@ interface ProductOption {
 }
 
 const labelClass = 'text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase';
-
-// Typed euros or quantities (comma or dot, up to three decimals) as thousandths.
-function parseThousandths(typed: string): number | null {
-    const match = /^(\d{1,9})(?:[.,](\d{1,3}))?$/.exec(typed.trim());
-
-    return match ? Number(match[1]) * 1000 + Number((match[2] ?? '').padEnd(3, '0')) : null;
-}
 
 const NBSP = String.fromCharCode(160);
 
@@ -97,18 +91,9 @@ export default function ServicesForm({
     ];
 
     // Same arithmetic as the server, in integers: thousandths, rounded half up.
-    const productsCost = data.products.reduce((sum, line) => {
-        const product = products.find((p) => p.id === line.product_id);
-        const quantity = parseThousandths(line.quantity);
-
-        return product && quantity !== null ? sum + Math.floor((quantity * product.cost_per_unit + 500) / 1000) : sum;
-    }, 0);
     const minutes = /^\d+$/.test(data.duration_minutes) ? Number(data.duration_minutes) : 0;
-    const labourCost = Math.floor((minutes * hourly_rate + 30) / 60);
-    const cost = productsCost + labourCost;
-    // The server accepts at most seven whole digits in a price.
-    const price = /^\d{1,7}(?:[.,]\d{1,3})?$/.test(data.price.trim()) ? parseThousandths(data.price) : null;
-    const margin = price === null ? null : price - cost;
+    const cost = productsCost(data.products, products) + labourCost(minutes, hourly_rate);
+    const estimatedMargin = margin(parsePrice(data.price), cost);
 
     const setLine = (index: number, values: Partial<LineValues>) =>
         setData(
@@ -284,8 +269,11 @@ export default function ServicesForm({
                             {formatMoney(cost)}
                         </dd>
                         <dt className="text-neutral-600">Margem estimada</dt>
-                        <dd className={`font-medium ${margin !== null && margin < 0 ? 'text-red-600' : ''}`} data-testid="estimated-margin">
-                            {margin === null ? '—' : formatMoney(margin)}
+                        <dd
+                            className={`font-medium ${estimatedMargin !== null && estimatedMargin < 0 ? 'text-red-600' : ''}`}
+                            data-testid="estimated-margin"
+                        >
+                            {estimatedMargin === null ? '—' : formatMoney(estimatedMargin)}
                         </dd>
                     </dl>
 
