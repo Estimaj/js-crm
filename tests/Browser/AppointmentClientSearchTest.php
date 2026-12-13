@@ -31,7 +31,7 @@ class AppointmentClientSearchTest extends DuskTestCase
         $spaced = substr($digits, 0, 3).' '.substr($digits, 3, 3).' '.substr($digits, 6);
 
         $this->browse(function (Browser $browser) use ($client, $token, $newName, $spaced) {
-            $this->openClientList($browser)
+            $browser = $this->openClientList($browser)
                 // Nothing is typed and no Client is chosen, so the list opens with no row highlighted: Enter picks nothing.
                 ->keys('input[cmdk-input]', '{enter}')
                 ->pause(300)
@@ -44,11 +44,11 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
                 ->assertSeeIn('#client', $client->name)
-                ->assertMissing('#new_client_name')
-                // No Client is called $newName, so "+ Novo cliente" is the only row the search offers, and the row the search rests on. Enter
-                // on it opens the new-Client fields with the search text as the name and the phone left empty.
-                ->click('#client')
-                ->waitFor('input[cmdk-input]')
+                ->assertMissing('#new_client_name');
+
+            // No Client is called $newName, so "+ Novo cliente" is the only row the search offers, and the row the search rests on. Enter
+            // on it opens the new-Client fields with the search text as the name and the phone left empty.
+            $browser = $this->reopenClientList($browser)
                 ->type('input[cmdk-input]', $newName)
                 ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
                 ->assertScript("document.querySelectorAll('[cmdk-item]').length", 1)
@@ -57,26 +57,26 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->waitFor('#new_client_name')
                 ->assertInputValue('#new_client_name', $newName)
                 ->assertPresent('#new_client_phone')
-                ->assertInputValue('#new_client_phone', '')
-                // "+ Novo cliente" is already the chosen row, so picking it again changes nothing: the name Staff typed is kept.
-                ->click('#client')
-                ->waitFor('input[cmdk-input]')
+                ->assertInputValue('#new_client_phone', '');
+
+            // "+ Novo cliente" is already the chosen row, so picking it again changes nothing: the name Staff typed is kept.
+            $browser = $this->reopenClientList($browser)
                 ->type('input[cmdk-input]', 'Outra')
                 ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
-                ->assertInputValue('#new_client_name', $newName)
-                // Picking the Client again clears the new-Client fields. A search made only of digits, then "+ Novo cliente" newly
-                // chosen, fills Telefone with it and leaves Nome blank.
-                ->click('#client')
-                ->waitFor('input[cmdk-input]')
+                ->assertInputValue('#new_client_name', $newName);
+
+            // Picking the Client again clears the new-Client fields. A search made only of digits, then "+ Novo cliente" newly
+            // chosen, fills Telefone with it and leaves Nome blank.
+            $browser = $this->reopenClientList($browser)
                 ->type('input[cmdk-input]', 'joao '.$token)
                 ->waitForTextIn(self::HIGHLIGHTED_ROW, $client->name)
                 ->keys('input[cmdk-input]', '{enter}')
                 ->waitUntilMissing('input[cmdk-input]')
-                ->assertMissing('#new_client_name')
-                ->click('#client')
-                ->waitFor('input[cmdk-input]')
+                ->assertMissing('#new_client_name');
+
+            $this->reopenClientList($browser)
                 ->type('input[cmdk-input]', $spaced)
                 ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
                 ->keys('input[cmdk-input]', '{enter}')
@@ -84,6 +84,69 @@ class AppointmentClientSearchTest extends DuskTestCase
                 ->waitFor('#new_client_phone')
                 ->assertInputValue('#new_client_phone', $spaced)
                 ->assertInputValue('#new_client_name', '');
+        });
+    }
+
+    /**
+     * Picking a Client, then "+ Novo cliente" with nothing typed, then reopening the list: the highlight must rest on "+ Novo cliente", the row
+     * already chosen, not on the Client picked before it, or Enter would pick that Client again and lose the new-Client fields.
+     */
+    public function test_reopening_after_novo_cliente_keeps_it_highlighted_over_the_earlier_client(): void
+    {
+        $client = $this->clientCreated(['name' => 'Cliente '.strtolower(Str::random(6))]);
+
+        $this->browse(function (Browser $browser) use ($client) {
+            $browser = $this->openClientList($browser)
+                ->type('input[cmdk-input]', $client->name)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, $client->name)
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertSeeIn('#client', $client->name);
+
+            // Reopen and pick "+ Novo cliente" with nothing typed, as the search box opens empty.
+            $browser = $this->reopenClientList($browser)
+                ->clickAtXPath('//*[@cmdk-item][contains(., "+ Novo cliente")]')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->waitFor('#new_client_name');
+
+            // Reopening again must highlight "+ Novo cliente" itself, not the Client picked earlier.
+            $this->reopenClientList($browser)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertSeeIn('#client', '+ Novo cliente')
+                ->assertPresent('#new_client_name');
+        });
+    }
+
+    /**
+     * The same highlight bug the test above covers could in principle recur while the list stays open the whole time, since cmdk's own
+     * CommandItems mount and unmount as the search narrows and widens, which can call back into the highlight logic more than once a
+     * render. Narrowing the search to the earlier Client and clearing it again, without ever closing the list, must not leave the
+     * highlight (or the pick Enter makes) on that Client.
+     */
+    public function test_retyping_while_novo_cliente_is_chosen_keeps_it_highlighted(): void
+    {
+        $client = $this->clientCreated(['name' => 'Cliente '.strtolower(Str::random(6))]);
+
+        $this->browse(function (Browser $browser) use ($client) {
+            $browser = $this->openClientList($browser)
+                ->clickAtXPath('//*[@cmdk-item][contains(., "+ Novo cliente")]')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->waitFor('#new_client_name');
+
+            // Backspace, not clear(): clear() sets the field's value without a real keystroke, so React's controlled input (which Dusk's
+            // own type() backs out of first) never sees the change and the search stays what it was.
+            $this->reopenClientList($browser)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
+                ->type('input[cmdk-input]', $client->name)
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, $client->name)
+                ->keys('input[cmdk-input]', ...array_fill(0, mb_strlen($client->name), '{backspace}'))
+                ->waitForTextIn(self::HIGHLIGHTED_ROW, '+ Novo cliente')
+                ->keys('input[cmdk-input]', '{enter}')
+                ->waitUntilMissing('input[cmdk-input]')
+                ->assertSeeIn('#client', '+ Novo cliente')
+                ->assertPresent('#new_client_name');
         });
     }
 
@@ -130,5 +193,11 @@ class AppointmentClientSearchTest extends DuskTestCase
             ->pause(300)
             ->click('#client')
             ->waitFor('input[cmdk-input]');
+    }
+
+    /** Reopens the Cliente list, which a prior pick already closed, waiting until the search input is there. */
+    private function reopenClientList(Browser $browser): Browser
+    {
+        return $browser->click('#client')->waitFor('input[cmdk-input]');
     }
 }
