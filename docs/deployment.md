@@ -22,11 +22,13 @@ Secrets (same names as the other two repos; the values can differ if this app ha
 - `FTP_SERVER`: host name, with `:port` if it is not 21.
 - `FTP_PRODUCTION_USERNAME`
 - `FTP_PRODUCTION_PASSWORD`
+- `SENTRY_AUTH_TOKEN` (optional): a Sentry organization token for `estima-6n` (Settings, Auth Tokens). The build uses it to upload source maps to the `js-crm-frontend` project, so browser errors show the real file and line, then deletes the maps from `public/build`. Unset, the build uploads nothing and browser stack traces stay minified.
 
 Variables:
 
 - `FTP_SERVER_DIR` (optional, default `/`): the app folder, relative to the FTP account's home, with a trailing slash (for example `crm/`). Set it when the FTP account is shared with other sites.
 - `VITE_APP_NAME` (optional): the app name shown in the browser title. Vite writes it into the JavaScript at build time, so changing it needs a new deploy. Unset, the app shows "Laravel".
+- `VITE_SENTRY_DSN` (optional): the DSN of the `js-crm-frontend` Sentry project. Like `VITE_APP_NAME` it is written in at build time. Unset, the browser sends nothing to Sentry. The build tags each deploy's browser errors with the commit SHA as the release.
 
 The workflows use the `production` environment. GitHub creates it on the first run. Add required reviewers there if you want a manual approval before each upload.
 
@@ -43,7 +45,7 @@ The workflows use the `production` environment. GitHub creates it on the first r
 2. Run **Deploy via FTP Production** from the Actions tab and wait for a green run.
 3. Run **Upload vendor.zip**. The folder is empty, so it uploads without `force`.
 4. In cPanel File Manager, open the app folder, extract `vendor.zip` next to `artisan` (overwrite if asked), then delete `vendor.zip`. The workflow prints this reminder as a warning.
-5. Create the server `.env` in the app folder, starting from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, the `DB_*` values from cPanel and the mail settings. Do not commit this file.
+5. Create the server `.env` in the app folder, starting from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, the `DB_*` values from cPanel and the mail settings. For Sentry, set `SENTRY_LARAVEL_DSN` to the `js-crm-server` project's DSN, `SENTRY_ENABLE_LOGS=true` and `LOG_STACK=single,sentry_logs`. Traces default to 10% outside `APP_ENV=local`. Do not commit this file.
 6. In the cPanel Terminal, from the app folder:
 
     ```bash
