@@ -215,6 +215,20 @@ An old state folder with no rows only prints `warning: empty old runner state fo
 
 6. **Run again.** `scripts/runner-status.sh` runs the same scan as a warning, so it prints no legacy line once the old folders and worktrees are gone, and it lists the copied issues. Then start the run as usual.
 
+## Sentry MCP
+
+`.mcp.json` starts two Sentry MCP servers through the Sentry CLI (`sentry mcp`). Each is limited to one project in the `estima-6n` org: `sentry-server` to `js-crm-server` (Laravel) and `sentry-frontend` to `js-crm-frontend` (React). They use the CLI's login, so install the CLI and sign in once per machine:
+
+```bash
+curl -fsSL https://cli.sentry.dev/install | bash
+```
+
+```bash
+sentry auth login
+```
+
+Without a login the two servers fail to connect, and nothing else is affected. Cloud sandboxes have no login, so they go without them.
+
 ## Git worktrees
 
 A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, `public/build/` and `database/database.sqlite` are gitignored and are not copied, so run the bootstrap in each worktree.
