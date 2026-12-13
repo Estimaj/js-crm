@@ -355,7 +355,7 @@ describe('AppointmentDialog client pick', () => {
     });
 });
 
-describe('AppointmentDialog Abrir ficha', () => {
+describe('AppointmentDialog client history link', () => {
     it('puts a link named "Abrir ficha" to the Client history after the name in the edit dialog title', () => {
         renderDialog({ appointment });
 

@@ -16,7 +16,7 @@ use Tests\DuskTestCase;
  */
 class AppointmentOpenClientHistoryTest extends DuskTestCase
 {
-    public function test_the_arrow_after_the_client_name_is_named_abrir_ficha_and_opens_the_client_history(): void
+    public function test_the_arrow_after_the_client_name_opens_the_client_history(): void
     {
         $appointment = $this->appointmentOn(Carbon::today(), AppointmentStatus::Pending);
         $client = 'Cliente Dusk '.Str::random(6);
