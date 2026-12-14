@@ -15,8 +15,11 @@ use Tests\DuskTestCase;
  * new-Appointment form for the same Client, on the same date, starting when the edited
  * Appointment ends. Saving it stores a second, Confirmed Appointment with the chosen
  * Service's price and duration, with no warning when it overlaps another Appointment.
- * When the edited Appointment fails validation, the dialog stays on it with its errors, no
- * new-Appointment form opens and nothing new is stored.
+ * The new form offers the button again to chain a third Service, and "Guardar" on it closes
+ * the dialog. A chain that would end on a later day than it starts closes the dialog and
+ * opens no form, and one that would run past 24:00 is refused with a message under the
+ * duration and nothing stored. When the edited Appointment fails validation, the dialog
+ * stays on it with its errors, no new-Appointment form opens and nothing new is stored.
  */
 class AppointmentAddServiceFromEditTest extends DuskTestCase
 {
@@ -142,6 +145,99 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
             $second = $this->secondAppointment($appointment);
             $this->assertSame($tomorrow->toDateString(), $second->starts_at->toDateString());
             $this->assertSame('09:00', $second->starts_at->format('H:i'));
+        });
+    }
+
+    public function test_the_new_form_chains_again_and_the_save_closes_the_dialog(): void
+    {
+        $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 30, 'price' => 18_500]);
+        $third = $this->serviceCreated(['name' => 'Sobrancelha Dusk '.Str::random(6), 'duration_minutes' => 15, 'price' => 6_000]);
+        [$appointment, $client] = $this->openedAppointment(AppointmentStatus::Confirmed);
+
+        $this->browse(function (Browser $browser) use ($appointment, $client, $picked, $third) {
+            $this->openEditDialog($browser, $client)
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                ->waitUntil("document.getElementById('start_time').value === '09:00'");
+
+            $this->pickService($browser, $picked->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '30'")
+                // The new form offers the button again: it saves this Appointment and opens the next form.
+                ->assertPresent('//button[contains(., "+ Adicionar serviço")]')
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                // The next form: the same Client and date, starting when the second Appointment ends, with the Service blank again.
+                ->waitUntil("document.getElementById('start_time').value === '09:30'")
+                ->assertSeeIn('#client', $client)
+                ->assertInputValue('#date', Carbon::today()->toDateString())
+                ->assertSee('Marcar serviço');
+            $this->assertSame('', $browser->value('#duration_minutes'));
+
+            $this->pickService($browser, $third->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '15'")
+                // "Guardar" saves it and closes the dialog.
+                ->press('Guardar')
+                ->waitUntilMissing('[role="dialog"]');
+
+            $stored = Appointment::query()->where('client_id', $appointment->client_id)->whereKeyNot($appointment->id)->orderBy('starts_at')->get();
+            $stored->each(fn (Appointment $kept) => $this->appointmentKept($kept));
+
+            $this->assertCount(2, $stored);
+            $this->assertSame([$picked->id, $third->id], $stored->pluck('service_id')->all());
+            $this->assertSame(['09:00', '09:30'], $stored->map(fn (Appointment $kept) => $kept->starts_at->format('H:i'))->all());
+            $this->assertSame(['09:30', '09:45'], $stored->map(fn (Appointment $kept) => $kept->ends_at->format('H:i'))->all());
+            $this->assertSame([AppointmentStatus::Confirmed->value], $stored->pluck('status')->unique()->all());
+        });
+    }
+
+    public function test_a_chain_that_would_end_on_a_later_day_closes_the_dialog_and_opens_no_form(): void
+    {
+        $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 60, 'price' => 18_500]);
+        [$appointment, $client] = $this->openedAppointment(AppointmentStatus::Confirmed);
+
+        $this->browse(function (Browser $browser) use ($appointment, $client, $picked) {
+            $this->openEditDialog($browser, $client)
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                ->waitUntil("document.getElementById('start_time').value === '09:00'");
+
+            $this->pickService($browser, $picked->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '60'")
+                // Staff start it at 23:00, so an hour ends it at 24:00, on the next day. A save may end no later than that.
+                ->type('#start_time', '1100PM')
+                ->assertInputValue('#start_time', '23:00')
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                // It is saved, and the dialog closes with no form for another Appointment.
+                ->waitUntilMissing('[role="dialog"]')
+                ->assertDontSee('Marcar serviço');
+
+            $second = $this->secondAppointment($appointment);
+            $this->assertSame('23:00', $second->starts_at->format('H:i'));
+            $this->assertSame('00:00', $second->ends_at->format('H:i'));
+            $this->assertNotSame($second->starts_at->toDateString(), $second->ends_at->toDateString());
+            $this->assertSame(2, Appointment::query()->where('client_id', $appointment->client_id)->count());
+        });
+    }
+
+    public function test_a_booking_that_would_run_past_midnight_is_refused_and_nothing_is_stored(): void
+    {
+        $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 60, 'price' => 18_500]);
+        [$appointment, $client] = $this->openedAppointment(AppointmentStatus::Confirmed);
+
+        $this->browse(function (Browser $browser) use ($appointment, $client, $picked) {
+            $this->openEditDialog($browser, $client)
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                ->waitUntil("document.getElementById('start_time').value === '09:00'");
+
+            $this->pickService($browser, $picked->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '60'")
+                // Starting at 23:30, an hour would end at 00:30, past 24:00.
+                ->type('#start_time', '1130PM')
+                ->assertInputValue('#start_time', '23:30')
+                ->press('Guardar')
+                ->waitForText('A marcação tem de terminar até às 24:00.')
+                // The dialog stays on the new form, and the edited Appointment is the only one stored.
+                ->assertSee('Marcar serviço')
+                ->assertPresent('[role="dialog"]');
+
+            $this->assertSame(1, Appointment::query()->where('client_id', $appointment->client_id)->count());
         });
     }
 

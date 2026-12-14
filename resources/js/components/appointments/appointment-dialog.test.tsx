@@ -65,14 +65,14 @@ const appointment: AppointmentItem = {
     is_paid: false,
 };
 
-function renderDialog(props: { appointment?: AppointmentItem | null; clients?: ClientOption[]; clientId?: number } = {}) {
+function renderDialog(props: { appointment?: AppointmentItem | null; clients?: ClientOption[]; clientId?: number; onClose?: () => void } = {}) {
     render(
         <AppointmentDialog
             appointment={props.appointment ?? null}
             initial={{ ...initial, clientId: props.clientId }}
             clients={props.clients ?? clients}
             services={services}
-            onClose={() => undefined}
+            onClose={props.onClose ?? (() => undefined)}
         />,
     );
 }
@@ -393,12 +393,13 @@ describe('AppointmentDialog client history link', () => {
 });
 
 describe('AppointmentDialog next Appointment', () => {
-    // Saving goes through the router, which the test answers as the server would: saved, with the booked information.
-    const saveWithBooked = () => {
+    // Saving goes through the router, which the test answers as the server would: saved, with the flash it is given.
+    const saveWithFlash = (flash: object) => {
         vi.spyOn(router, 'visit').mockImplementation(((_url: unknown, options: { onSuccess?: (page: unknown) => void }) => {
-            options.onSuccess?.({ props: { flash: { booked: { client_id: 1, date: '2026-03-02', start_time: '10:45' } } } });
+            options.onSuccess?.({ props: { flash } });
         }) as typeof router.visit);
     };
+    const saveWithBooked = () => saveWithFlash({ booked: { client_id: 1, date: '2026-03-02', start_time: '10:45' } });
 
     afterEach(() => vi.restoreAllMocks());
 
@@ -414,6 +415,46 @@ describe('AppointmentDialog next Appointment', () => {
         expect(document.getElementById('client')?.textContent).toBe('Maria Silva');
         expect(screen.queryByRole('combobox', { name: 'Cliente' })).toBeNull();
         expect(screen.queryByText('+ Novo cliente')).toBeNull();
+    });
+
+    it('chains again from the new form, for the same Client, and keeps the dialog open', () => {
+        const onClose = vi.fn();
+        saveWithBooked();
+        renderDialog({ appointment, onClose });
+        fireEvent.click(screen.getByRole('button', { name: '+ Adicionar serviço' }));
+
+        pick('Serviço', 'Corte');
+        fireEvent.click(screen.getByRole('button', { name: '+ Adicionar serviço' }));
+
+        // The next form is blank again, with the Client still fixed.
+        expect(screen.getByText('Marcar serviço')).toBeTruthy();
+        expect(document.getElementById('client')?.textContent).toBe('Maria Silva');
+        expect(screen.getByRole('combobox', { name: 'Serviço' }).textContent).not.toContain('Corte');
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes the dialog when "Guardar" saves the new form', () => {
+        const onClose = vi.fn();
+        saveWithBooked();
+        renderDialog({ appointment, onClose });
+        fireEvent.click(screen.getByRole('button', { name: '+ Adicionar serviço' }));
+
+        pick('Serviço', 'Corte');
+        fireEvent.submit(document.getElementById('appointment-form') as HTMLFormElement);
+
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the dialog and opens no form when the server offers no next Appointment', () => {
+        const onClose = vi.fn();
+        // A chain that would end on a later day: the save succeeds with no booked information.
+        saveWithFlash({});
+        renderDialog({ appointment, onClose });
+
+        fireEvent.click(screen.getByRole('button', { name: '+ Adicionar serviço' }));
+
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText('Marcar serviço')).toBeNull();
     });
 });
 
