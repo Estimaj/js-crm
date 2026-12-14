@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Laravel\Dusk\Browser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DuskTestCase;
 
 /**
@@ -20,6 +21,9 @@ use Tests\DuskTestCase;
  * opens no form, and one that would run past 24:00 is refused with a message under the
  * duration and nothing stored. When the edited Appointment fails validation, the dialog
  * stays on it with its errors, no new-Appointment form opens and nothing new is stored.
+ * The button is on every status. A chain started from a Completed, Cancelled or No-show
+ * Appointment saves that Appointment's fields and leaves its status as it was, and the
+ * new Appointment is Confirmed.
  */
 class AppointmentAddServiceFromEditTest extends DuskTestCase
 {
@@ -88,6 +92,48 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
             $this->assertSame('09:00', $second->starts_at->format('H:i'));
             $this->assertSame('09:45', $second->ends_at->format('H:i'));
             $this->assertSame(22_000, $second->price);
+        });
+    }
+
+    /** @return array<string, array{0: AppointmentStatus}> */
+    public static function statusesBeyondOpenBookings(): array
+    {
+        return [
+            'completed' => [AppointmentStatus::Completed],
+            'cancelled' => [AppointmentStatus::Cancelled],
+            'no-show' => [AppointmentStatus::NoShow],
+        ];
+    }
+
+    #[DataProvider('statusesBeyondOpenBookings')]
+    public function test_a_chain_keeps_the_status_of_the_appointment_it_starts_from(AppointmentStatus $status): void
+    {
+        $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 30, 'price' => 18_500]);
+        [$appointment, $client] = $this->openedAppointment($status);
+
+        $this->browse(function (Browser $browser) use ($appointment, $client, $picked, $status) {
+            $this->openEditDialog($browser, $client)
+                // The button is there on this status, and a change made before pressing it is saved as "Guardar" saves it.
+                ->assertPresent('//button[contains(., "+ Adicionar serviço")]')
+                ->type('#notes', 'Nota alterada')
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                ->waitUntil("document.getElementById('start_time').value === '09:00'")
+                ->assertSeeIn('#client', $client)
+                ->assertSee('Marcar serviço');
+
+            $this->pickService($browser, $picked->name);
+            $browser->waitUntil("document.getElementById('duration_minutes').value === '30'")
+                ->press('Guardar')
+                ->waitUntilMissing('[role="dialog"]');
+
+            $appointment->refresh();
+            $this->assertSame($status->value, $appointment->status);
+            $this->assertSame('Nota alterada', $appointment->notes);
+
+            $second = $this->secondAppointment($appointment);
+            $this->assertSame(AppointmentStatus::Confirmed->value, $second->status);
+            $this->assertSame($picked->id, $second->service_id);
+            $this->assertSame('09:00', $second->starts_at->format('H:i'));
         });
     }
 

@@ -695,6 +695,31 @@ class AppointmentsTest extends TestCase
             ]);
     }
 
+    #[DataProvider('everyStatus')]
+    public function test_the_edit_a_chain_starts_with_leaves_the_status_as_it_was_and_offers_the_next_booking(string $status): void
+    {
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'status' => $status,
+            'starts_at' => '2026-11-23 10:00:00',
+            'ends_at' => '2026-11-23 11:00:00',
+            'duration_minutes' => 60,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['price' => '30', 'notes' => 'Nota alterada']))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('booked', [
+                'client_id' => $appointment->client_id,
+                'date' => '2026-11-23',
+                'start_time' => '11:00',
+            ]);
+
+        $appointment->refresh();
+        $this->assertSame($status, $appointment->status);
+        $this->assertSame('Nota alterada', $appointment->notes);
+    }
+
     public function test_an_edit_ending_at_midnight_answers_with_no_booked_information(): void
     {
         $appointment = Appointment::factory()->create([
