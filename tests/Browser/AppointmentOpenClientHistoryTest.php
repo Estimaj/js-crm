@@ -12,7 +12,7 @@ use Tests\DuskTestCase;
  * In the edit dialog of an existing Appointment, "Abrir ficha" is a small arrow icon
  * after the Client's name in the title. It is named "Abrir ficha" for screen readers
  * and in its tooltip, and it opens the Client's history. The bottom-left slot of the
- * dialog is left empty.
+ * dialog holds only "+ Adicionar serviço".
  */
 class AppointmentOpenClientHistoryTest extends DuskTestCase
 {
@@ -37,9 +37,10 @@ class AppointmentOpenClientHistoryTest extends DuskTestCase
                 ->assertSeeIn('[role="dialog"] h2', $client)
                 ->assertDontSee('Abrir ficha →');
 
-            // The bottom-left slot of the footer is empty.
+            // The bottom-left slot of the footer holds only "+ Adicionar serviço".
             $this->assertTrue($browser->script(
-                "return document.querySelector('button[form=\"appointment-form\"]').parentElement.parentElement.firstElementChild.childElementCount === 0;"
+                "const slot = document.querySelector('button[form=\"appointment-form\"]').parentElement.parentElement.firstElementChild;"
+                ."return slot.childElementCount === 1 && slot.firstElementChild.textContent.trim() === '+ Adicionar serviço';"
             )[0]);
 
             // The icon follows the name in the title block.

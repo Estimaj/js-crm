@@ -63,16 +63,4 @@ class AppointmentServicePickTest extends DuskTestCase
         $this->assertSame(60, $appointment->duration_minutes);
         $this->assertSame(30_000, $appointment->price);
     }
-
-    /** Opens the Serviço list, searches for the Service by its name and picks the row the search rests on. */
-    private function pickService(Browser $browser, string $name): void
-    {
-        $browser->click('#service')
-            ->waitFor('input[cmdk-input]')
-            ->type('input[cmdk-input]', $name)
-            ->waitForTextIn('[cmdk-item][aria-selected="true"]', $name)
-            ->keys('input[cmdk-input]', '{enter}')
-            ->waitUntilMissing('input[cmdk-input]')
-            ->assertSeeIn('#service', $name);
-    }
 }

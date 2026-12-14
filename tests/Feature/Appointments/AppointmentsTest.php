@@ -677,6 +677,38 @@ class AppointmentsTest extends TestCase
         $this->assertSame('2026-11-24 00:00:00', $appointment->refresh()->ends_at->toDateTimeString());
     }
 
+    public function test_an_edit_answers_with_the_booked_information_when_it_ends_the_same_day(): void
+    {
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'starts_at' => '2026-11-23 10:00:00',
+            'ends_at' => '2026-11-23 10:45:00',
+            'duration_minutes' => 45,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['duration_minutes' => '60', 'price' => '30']))
+            ->assertSessionHas('booked', [
+                'client_id' => $appointment->client_id,
+                'date' => '2026-11-23',
+                'start_time' => '11:00',
+            ]);
+    }
+
+    public function test_an_edit_ending_at_midnight_answers_with_no_booked_information(): void
+    {
+        $appointment = Appointment::factory()->create([
+            'user_id' => $this->user->id,
+            'starts_at' => '2026-11-23 23:00:00',
+            'ends_at' => '2026-11-23 23:30:00',
+            'duration_minutes' => 30,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put('/appointments/'.$appointment->id, $this->editing($appointment, ['duration_minutes' => '60', 'price' => '30']))
+            ->assertSessionMissing('booked');
+    }
+
     public function test_an_edit_that_ends_after_midnight_is_rejected_and_nothing_is_saved(): void
     {
         $appointment = Appointment::factory()->create([

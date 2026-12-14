@@ -11,6 +11,7 @@ use App\Models\ServiceCategory;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Laravel\Dusk\Browser;
 
 /**
  * Lets a browser test create the records it needs (Appointments, Services,
@@ -100,6 +101,24 @@ trait CreatesAppointments
     protected function clientCreated(array $attributes = []): Client
     {
         return $this->createdClients[] = Client::factory()->create($attributes);
+    }
+
+    /** An Appointment the app stored during the test, which is removed after the test with the ones the test created. */
+    protected function appointmentKept(Appointment $appointment): Appointment
+    {
+        return $this->createdAppointments[] = $appointment;
+    }
+
+    /** Opens the Serviço list, searches for the Service by its name and picks the row the search rests on. */
+    protected function pickService(Browser $browser, string $name): void
+    {
+        $browser->click('#service')
+            ->waitFor('input[cmdk-input]')
+            ->type('input[cmdk-input]', $name)
+            ->waitForTextIn('[cmdk-item][aria-selected="true"]', $name)
+            ->keys('input[cmdk-input]', '{enter}')
+            ->waitUntilMissing('input[cmdk-input]')
+            ->assertSeeIn('#service', $name);
     }
 
     /** A script that is true when the open searchable-select list is as wide as the field it belongs to. */
