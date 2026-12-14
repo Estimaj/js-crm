@@ -15,7 +15,7 @@ Remove the entry in the PR that pays the debt.
 
 ### Browser tests wait out the dialog's animation with a fixed pause
 
-- **Where**: the `->pause(300)` after `waitFor('#service')` (or `#client`) in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentServiceSearchTest.php`, `tests/Browser/AppointmentClientSearchTest.php` and `tests/Browser/AppointmentOpenClientHistoryTest.php` (after `waitFor` on the Abrir ficha link) and `tests/Browser/AppointmentAddServiceFromEditTest.php` (in `openEditDialog`).
+- **Where**: the `->pause(300)` after `waitFor('#service')` (or `#client`) in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentServiceSearchTest.php`, `tests/Browser/AppointmentClientSearchTest.php` and `tests/Browser/AppointmentOpenClientHistoryTest.php` (after `waitFor` on the Client link) and `tests/Browser/AppointmentAddServiceFromEditTest.php` (in `openEditDialog`).
 - **Shortcut**: The Appointment dialog animates in, and a click on a field while it is still moving can miss the field. The tests pause for 300 ms instead of waiting on a condition.
 - **Why**: Nothing on the page says the animation has ended, and a fixed pause is the shortest thing that works.
 - **Fix**: Wait on a condition, such as the dialog having no running animation, in one shared helper that the browser tests call. No issue tracks it yet.
