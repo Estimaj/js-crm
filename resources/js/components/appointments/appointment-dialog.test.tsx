@@ -357,15 +357,19 @@ describe('AppointmentDialog client pick', () => {
 });
 
 describe('AppointmentDialog client history link', () => {
-    it('puts a link named "Abrir ficha" to the Client history after the name in the edit dialog title', () => {
+    it('makes the Client name and "Ver ficha do cliente" under it one link to the Client history in the edit dialog title', () => {
         renderDialog({ appointment });
 
-        const link = screen.getByRole('link', { name: 'Abrir ficha' });
+        const link = screen.getByRole('link', { name: /Ver ficha do cliente/ });
         const title = screen.getByRole('heading', { name: 'Maria Silva' });
+        const hint = screen.getByText('Ver ficha do cliente');
 
         expect(link.getAttribute('href')).toBe('/clients/1');
-        expect(title.parentElement?.contains(link)).toBe(true);
-        expect(title.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(link.contains(title)).toBe(true);
+        expect(link.contains(hint)).toBe(true);
+        expect(title.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // The icon is decoration: the link is named by its text alone.
+        expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('puts only "+ Adicionar serviço" in the bottom-left slot of the edit dialog', () => {
@@ -375,7 +379,6 @@ describe('AppointmentDialog client history link', () => {
 
         expect(footer.firstElementChild?.childElementCount).toBe(1);
         expect(footer.firstElementChild?.contains(screen.getByRole('button', { name: '+ Adicionar serviço' }))).toBe(true);
-        expect(screen.queryByText(/Abrir ficha →/)).toBeNull();
     });
 
     it.each(['pending', 'confirmed', 'completed', 'cancelled', 'no_show'])('offers "+ Adicionar serviço" on a %s Appointment', (status) => {
@@ -384,10 +387,10 @@ describe('AppointmentDialog client history link', () => {
         expect(screen.getByRole('button', { name: '+ Adicionar serviço' })).toBeTruthy();
     });
 
-    it('shows no icon in the create dialog, which keeps "+ Adicionar serviço" bottom-left', () => {
+    it('shows no Client link in the create dialog, which keeps "+ Adicionar serviço" bottom-left', () => {
         renderDialog();
 
-        expect(screen.queryByRole('link', { name: 'Abrir ficha' })).toBeNull();
+        expect(screen.queryByRole('link', { name: /Ver ficha do cliente/ })).toBeNull();
         expect(screen.getByRole('button', { name: '+ Adicionar serviço' })).toBeTruthy();
     });
 });
