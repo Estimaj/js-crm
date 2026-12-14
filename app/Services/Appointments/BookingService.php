@@ -31,6 +31,27 @@ final class BookingService
         return Service::withTrashed()->findOrFail($serviceId)->service_category_id;
     }
 
+    /**
+     * What "+ Adicionar serviço" needs to continue for the same Client when the
+     * Appointment ends: the Client, and the date and time it ends. Null when it
+     * ends on a later day than it starts, as one ending at 24:00 does, because
+     * the grid's day has no room left to continue.
+     *
+     * @return array{client_id: int, date: string, start_time: string}|null
+     */
+    public function nextAppointment(Appointment $appointment): ?array
+    {
+        if (! $appointment->ends_at->isSameDay($appointment->starts_at)) {
+            return null;
+        }
+
+        return [
+            'client_id' => $appointment->client_id,
+            'date' => $appointment->ends_at->toDateString(),
+            'start_time' => $appointment->ends_at->format('H:i'),
+        ];
+    }
+
     public function book(
         User $by,
         Service $service,

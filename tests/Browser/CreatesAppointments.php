@@ -126,11 +126,21 @@ trait CreatesAppointments
         return $this->createdAppointments[] = $appointment;
     }
 
+    /** An Appointment the browser itself saved, so it is removed after the test like the ones the helper makes. */
+    protected function trackAppointment(Appointment $appointment): Appointment
+    {
+        return $this->createdAppointments[] = $appointment;
+    }
+
     /** Removes what this test created: its Appointments, their Clients and Services, the Clients and Services it made on its own, and extra Staff. DuskTestCase calls it before the app shuts down. */
     protected function deleteCreatedAppointments(): void
     {
+        // Every Appointment goes first: one Client can hold several of them, and it cannot be removed while any is left.
         foreach ($this->createdAppointments as $appointment) {
             $appointment->forceDelete();
+        }
+
+        foreach ($this->createdAppointments as $appointment) {
             Client::withTrashed()->whereKey($appointment->client_id)->forceDelete();
             Service::withTrashed()->whereKey($appointment->service_id)->forceDelete();
         }
