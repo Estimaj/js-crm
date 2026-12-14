@@ -69,11 +69,13 @@ export default function Configuration({ hourly_rate, client_hours }: { hourly_ra
         hours.put('/configuration/client-hours', { preserveScroll: true });
     };
 
-    const toggleDay = (iso: number, open: boolean) =>
+    const toggleDay = (iso: number, open: boolean) => {
         hours.setData(
             'operating_days',
             open ? [...hours.data.operating_days, iso].sort((a, b) => a - b) : hours.data.operating_days.filter((d) => d !== iso),
         );
+        hours.clearErrors('operating_days');
+    };
 
     const daysError = hours.errors.operating_days ?? Object.entries(hours.errors).find(([key]) => key.startsWith('operating_days.'))?.[1];
 
@@ -114,15 +116,17 @@ export default function Configuration({ hourly_rate, client_hours }: { hourly_ra
                         title="Horário de atendimento"
                         subtitle="As horas e os dias em que o salão atende clientes. O mesmo horário vale para todos os dias de atendimento."
                     >
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2 items-start gap-3">
                             {times.map(({ name, label }) => (
                                 <FormField key={name} label={label} htmlFor={name}>
                                     <Input
                                         id={name}
                                         type="time"
                                         value={hours.data[name]}
-                                        onChange={(e) => hours.setData(name, e.target.value)}
-                                        required
+                                        onChange={(e) => {
+                                            hours.setData(name, e.target.value);
+                                            hours.clearErrors(name);
+                                        }}
                                     />
                                     <InputError message={hours.errors[name]} />
                                 </FormField>
