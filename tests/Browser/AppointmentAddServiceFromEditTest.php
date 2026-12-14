@@ -15,6 +15,8 @@ use Tests\DuskTestCase;
  * new-Appointment form for the same Client, on the same date, starting when the edited
  * Appointment ends. Saving it stores a second, Confirmed Appointment with the chosen
  * Service's price and duration, with no warning when it overlaps another Appointment.
+ * When the edited Appointment fails validation, the dialog stays on it with its errors, no
+ * new-Appointment form opens and nothing new is stored.
  */
 class AppointmentAddServiceFromEditTest extends DuskTestCase
 {
@@ -140,6 +142,31 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
             $second = $this->secondAppointment($appointment);
             $this->assertSame($tomorrow->toDateString(), $second->starts_at->toDateString());
             $this->assertSame('09:00', $second->starts_at->format('H:i'));
+        });
+    }
+
+    public function test_the_edit_dialog_stays_on_the_appointment_when_its_save_fails_validation(): void
+    {
+        [$appointment, $client] = $this->openedAppointment(AppointmentStatus::Confirmed);
+        $price = $appointment->price;
+
+        $this->browse(function (Browser $browser) use ($appointment, $client, $price) {
+            $this->openEditDialog($browser, $client)
+                // An Appointment cannot be saved without a price.
+                ->clear('#price')
+                ->click('//button[contains(., "+ Adicionar serviço")]')
+                ->waitForText('O campo preço é obrigatório.')
+                // Still the edit dialog of the same Appointment, with its status buttons and the Client in the title.
+                ->assertSee('Estado: Confirmada')
+                ->assertSee($client)
+                ->assertPresent('[aria-label="Estado da marcação"]')
+                // No new-Appointment form: no fixed Client field, no "Marcar serviço" title.
+                ->assertMissing('#client')
+                ->assertDontSee('Marcar serviço');
+
+            // The change was not stored, and no second Appointment was.
+            $this->assertSame($price, $appointment->refresh()->price);
+            $this->assertSame(1, Appointment::query()->where('client_id', $appointment->client_id)->count());
         });
     }
 
