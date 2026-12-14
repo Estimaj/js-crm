@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\DuskTestCase;
 
 /**
- * "+ Adicionar serviço" in the edit dialog of a Pending or Confirmed Appointment saves
+ * "+ Adicionar serviço" in the edit dialog of any Appointment saves
  * that Appointment, whether or not it was changed, and turns the dialog into the
  * new-Appointment form for the same Client, on the same date, starting when the edited
  * Appointment ends. Saving it stores a second, Confirmed Appointment with the chosen
@@ -96,7 +96,7 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
     }
 
     /** @return array<string, array{0: AppointmentStatus}> */
-    public static function statusesBeyondOpenBookings(): array
+    public static function statusesOtherThanPendingAndConfirmed(): array
     {
         return [
             'completed' => [AppointmentStatus::Completed],
@@ -105,7 +105,7 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
         ];
     }
 
-    #[DataProvider('statusesBeyondOpenBookings')]
+    #[DataProvider('statusesOtherThanPendingAndConfirmed')]
     public function test_a_chain_keeps_the_status_of_the_appointment_it_starts_from(AppointmentStatus $status): void
     {
         $picked = $this->serviceCreated(['name' => 'Corte Dusk '.Str::random(6), 'duration_minutes' => 30, 'price' => 18_500]);

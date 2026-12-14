@@ -696,7 +696,7 @@ class AppointmentsTest extends TestCase
     }
 
     #[DataProvider('everyStatus')]
-    public function test_the_edit_a_chain_starts_with_leaves_the_status_as_it_was_and_offers_the_next_booking(string $status): void
+    public function test_an_edit_that_starts_a_chain_keeps_its_status_and_offers_the_next_appointment(string $status): void
     {
         $appointment = Appointment::factory()->create([
             'user_id' => $this->user->id,
