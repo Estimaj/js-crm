@@ -15,14 +15,14 @@ Remove the entry in the PR that pays the debt.
 
 ### Browser tests wait out the dialog's animation with a fixed pause
 
-- **Where**: the `->pause(300)` after `waitFor('#service')` (or `#client`) in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentServiceSearchTest.php` and `tests/Browser/AppointmentClientSearchTest.php`.
+- **Where**: the `->pause(300)` after `waitFor('#service')` (or `#client`) in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentServiceSearchTest.php`, `tests/Browser/AppointmentClientSearchTest.php` and `tests/Browser/AppointmentOpenClientHistoryTest.php` (after `waitFor` on the Abrir ficha link).
 - **Shortcut**: The Appointment dialog animates in, and a click on a field while it is still moving can miss the field. The tests pause for 300 ms instead of waiting on a condition.
 - **Why**: Nothing on the page says the animation has ended, and a fixed pause is the shortest thing that works.
 - **Fix**: Wait on a condition, such as the dialog having no running animation, in one shared helper that the browser tests call. No issue tracks it yet.
 
 ### Browser tests repeat the sign-in steps
 
-- **Where**: `openNewPurchaseForm` in `tests/Browser/PurchaseFormSearchTest.php`, `openNewServiceForm` in `tests/Browser/ServiceFormSearchTest.php`, and the same login steps in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentClientSearchTest.php`, `tests/Browser/AppointmentServiceSearchTest.php` and `tests/Browser/PageScreenshotsTest.php`.
+- **Where**: `openNewPurchaseForm` in `tests/Browser/PurchaseFormSearchTest.php`, `openNewServiceForm` in `tests/Browser/ServiceFormSearchTest.php`, and the same login steps in `tests/Browser/AppointmentServicePickTest.php`, `tests/Browser/AppointmentClientSearchTest.php`, `tests/Browser/AppointmentServiceSearchTest.php`, `tests/Browser/AppointmentOpenClientHistoryTest.php` and `tests/Browser/PageScreenshotsTest.php`.
 - **Shortcut**: Each test types the testing login into the sign-in screen itself, then visits its own page.
 - **Why**: Each test was written on its own and copied the steps of the one before.
 - **Fix**: Add one sign-in helper to the `CreatesAppointments` trait and have the browser tests call it. No issue tracks it yet.
