@@ -88,6 +88,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('configuration', [ConfigurationController::class, 'edit'])->name('configuration.edit');
     Route::put('configuration', [ConfigurationController::class, 'update'])->name('configuration.update');
+    Route::put('configuration/client-hours', [ConfigurationController::class, 'updateClientHours'])->name('configuration.client-hours.update');
 });
 
 require __DIR__.'/settings.php';

@@ -47,6 +47,11 @@ A period when a Staff member is unavailable for Appointments, for reasons such a
 _Avoid_: Blocked appointment, lock, unavailability
 _Portuguese_: Bloqueio de horário
 
+**Client hours**:
+The hours the salon serves Clients, set once on the Definições page and the same for every Staff member. They hold a morning opening time, a lunch start, a lunch end and a closing time, kept to the minute, and a flag for each weekday saying whether the salon operates that day. The same four times apply to every operating day. Changing them never moves, cancels or re-validates existing Appointments or Time blocks.
+_Avoid_: Opening hours, business hours, working hours, shifts
+_Portuguese_: Horário de atendimento
+
 ### Services
 
 **Service**:
