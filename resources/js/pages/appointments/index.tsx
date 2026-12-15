@@ -99,6 +99,7 @@ export default function Appointments({
     today,
     days,
     appointments,
+    grey_ranges,
     time_blocks,
     clients,
     services,
@@ -110,6 +111,8 @@ export default function Appointments({
     today: string;
     days: string[];
     appointments: AppointmentItem[];
+    /** Minutes since midnight outside Client hours, per shown day. */
+    grey_ranges: Record<string, { start: number; end: number }[]>;
     time_blocks: TimeBlockItem[];
     clients: ClientOption[];
     services: ServiceOption[];
@@ -249,6 +252,17 @@ export default function Appointments({
                                         />
                                     );
                                 })}
+
+                                {/* Time outside Client hours: a cue only, drawn under the Appointments and Time blocks and never in the way of a click. */}
+                                {(grey_ranges[day] ?? []).map((range) => (
+                                    <div
+                                        key={`grey-${range.start}`}
+                                        data-testid="grey-time"
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute inset-x-0 bg-black/[0.03]"
+                                        style={blockBox(range.start, range.end - range.start)}
+                                    />
+                                ))}
 
                                 {time_blocks
                                     .filter((block) => block.date === day)
