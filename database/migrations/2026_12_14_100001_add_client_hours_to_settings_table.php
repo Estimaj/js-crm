@@ -18,13 +18,13 @@ return new class extends Migration
             $table->string('lunch_start', 5)->default('12:00');
             $table->string('lunch_end', 5)->default('13:00');
             $table->string('closing_time', 5)->default('19:00');
-            $table->boolean('open_monday')->default(true);
-            $table->boolean('open_tuesday')->default(true);
-            $table->boolean('open_wednesday')->default(false);
-            $table->boolean('open_thursday')->default(true);
-            $table->boolean('open_friday')->default(true);
-            $table->boolean('open_saturday')->default(true);
-            $table->boolean('open_sunday')->default(false);
+            $table->boolean('operating_monday')->default(true);
+            $table->boolean('operating_tuesday')->default(true);
+            $table->boolean('operating_wednesday')->default(false);
+            $table->boolean('operating_thursday')->default(true);
+            $table->boolean('operating_friday')->default(true);
+            $table->boolean('operating_saturday')->default(true);
+            $table->boolean('operating_sunday')->default(false);
         });
     }
 
@@ -33,8 +33,8 @@ return new class extends Migration
         Schema::table('settings', function (Blueprint $table) {
             $table->dropColumn([
                 'opening_time', 'lunch_start', 'lunch_end', 'closing_time',
-                'open_monday', 'open_tuesday', 'open_wednesday', 'open_thursday',
-                'open_friday', 'open_saturday', 'open_sunday',
+                'operating_monday', 'operating_tuesday', 'operating_wednesday', 'operating_thursday',
+                'operating_friday', 'operating_saturday', 'operating_sunday',
             ]);
         });
     }

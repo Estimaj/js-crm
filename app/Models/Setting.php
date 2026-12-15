@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
  * Salon-wide configuration. The app keeps exactly one row.
  *
  * Holds the Hourly rate and the Client hours: opening_time, lunch_start,
- * lunch_end and closing_time as "HH:MM", and an open_<weekday> flag per day.
+ * lunch_end and closing_time as "HH:MM", and an operating_<weekday> flag per day.
  */
 class Setting extends Model
 {
@@ -19,13 +19,13 @@ class Setting extends Model
         'lunch_start',
         'lunch_end',
         'closing_time',
-        'open_monday',
-        'open_tuesday',
-        'open_wednesday',
-        'open_thursday',
-        'open_friday',
-        'open_saturday',
-        'open_sunday',
+        'operating_monday',
+        'operating_tuesday',
+        'operating_wednesday',
+        'operating_thursday',
+        'operating_friday',
+        'operating_saturday',
+        'operating_sunday',
     ];
 
     /** The first-run Client hours, the same as the migration's column defaults. */
@@ -34,26 +34,26 @@ class Setting extends Model
         'lunch_start' => '12:00',
         'lunch_end' => '13:00',
         'closing_time' => '19:00',
-        'open_monday' => true,
-        'open_tuesday' => true,
-        'open_wednesday' => false,
-        'open_thursday' => true,
-        'open_friday' => true,
-        'open_saturday' => true,
-        'open_sunday' => false,
+        'operating_monday' => true,
+        'operating_tuesday' => true,
+        'operating_wednesday' => false,
+        'operating_thursday' => true,
+        'operating_friday' => true,
+        'operating_saturday' => true,
+        'operating_sunday' => false,
     ];
 
     protected function casts(): array
     {
         return [
             'hourly_rate' => 'integer',
-            'open_monday' => 'boolean',
-            'open_tuesday' => 'boolean',
-            'open_wednesday' => 'boolean',
-            'open_thursday' => 'boolean',
-            'open_friday' => 'boolean',
-            'open_saturday' => 'boolean',
-            'open_sunday' => 'boolean',
+            'operating_monday' => 'boolean',
+            'operating_tuesday' => 'boolean',
+            'operating_wednesday' => 'boolean',
+            'operating_thursday' => 'boolean',
+            'operating_friday' => 'boolean',
+            'operating_saturday' => 'boolean',
+            'operating_sunday' => 'boolean',
         ];
     }
 
@@ -86,6 +86,6 @@ class Setting extends Model
     /** The column that says whether the salon operates on a weekday. */
     public static function flag(Weekday $day): string
     {
-        return 'open_'.strtolower($day->name);
+        return 'operating_'.strtolower($day->name);
     }
 }
