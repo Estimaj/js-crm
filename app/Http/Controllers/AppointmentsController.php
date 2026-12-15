@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Models\TimeBlock;
 use App\Services\Appointments\AppointmentRowService;
 use App\Services\Appointments\BookingService;
+use App\Services\Appointments\GreyTimeService;
 use App\Services\Appointments\StatusDeskService;
 use App\Support\Format;
 use App\Support\Lanes;
@@ -31,6 +32,7 @@ class AppointmentsController extends Controller
         private readonly StatusDeskService $statusDesk,
         private readonly BookingService $booking,
         private readonly AppointmentRowService $rows,
+        private readonly GreyTimeService $greyTime,
     ) {}
 
     public function index(Request $request): Response
@@ -59,12 +61,6 @@ class AppointmentsController extends Controller
             ])->all());
         }
 
-        // The grey time outside Client hours, per shown day. The page only paints it.
-        $settings = Setting::current();
-        $grey = collect(range(0, $dayCount - 1))
-            ->mapWithKeys(fn (int $offset) => [$first->addDays($offset)->toDateString() => $settings->greyRanges($first->addDays($offset))])
-            ->all();
-
         return Inertia::render('appointments/index', [
             'view' => $view,
             'date' => $date->toDateString(),
@@ -75,7 +71,8 @@ class AppointmentsController extends Controller
                 $lanes[$appointment->id]['lane'],
                 $lanes[$appointment->id]['lanes'],
             ))->values(),
-            'grey_ranges' => $grey,
+            // The grey time outside Client hours, per shown day. The page only paints it.
+            'grey_ranges' => $this->greyTime->forDays(Setting::current(), $first, $dayCount),
             'time_blocks' => $this->timeBlocks($request->user()->id, $first, $dayCount),
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
             'services' => $this->services(),

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\Weekday;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -82,38 +81,6 @@ class Setting extends Model
         }
 
         return $days;
-    }
-
-    /**
-     * The time outside Client hours on one day, as minute ranges since midnight:
-     * before opening, over the lunch break and after closing, or the whole day
-     * when the salon is closed. The Agenda only paints them.
-     *
-     * @return list<array{start: int, end: int}>
-     */
-    public function greyRanges(CarbonInterface $day): array
-    {
-        if (! $this->getAttribute(self::flag(Weekday::from($day->isoWeekday())))) {
-            return [['start' => 0, 'end' => 1440]];
-        }
-
-        $opening = self::minutes($this->opening_time);
-        $lunchStart = self::minutes($this->lunch_start);
-        $lunchEnd = self::minutes($this->lunch_end);
-        $closing = self::minutes($this->closing_time);
-
-        return array_values(array_filter([
-            ['start' => 0, 'end' => $opening],
-            ['start' => $lunchStart, 'end' => $lunchEnd],
-            ['start' => $closing, 'end' => 1440],
-        ], fn (array $range) => $range['end'] > $range['start']));
-    }
-
-    private static function minutes(string $time): int
-    {
-        [$hours, $minutes] = array_map('intval', explode(':', $time));
-
-        return $hours * 60 + $minutes;
     }
 
     /** The column that says whether the salon operates on a weekday. */

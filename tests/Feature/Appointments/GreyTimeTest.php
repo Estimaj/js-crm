@@ -113,7 +113,7 @@ class GreyTimeTest extends TestCase
                 ->has('time_blocks', 1));
     }
 
-    public function test_booking_in_grey_time_on_a_closed_day_is_not_blocked(): void
+    public function test_an_appointment_in_grey_time_on_a_closed_day_is_not_blocked(): void
     {
         $client = Client::factory()->create();
         $service = Service::factory()->create();
