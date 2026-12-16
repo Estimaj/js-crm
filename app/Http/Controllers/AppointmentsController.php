@@ -75,13 +75,10 @@ class AppointmentsController extends Controller
                 $lanes[$appointment->id]['lanes'],
             ))->values(),
             // Minutes since midnight where the grid starts. Every day ends at midnight.
-            'grid_start' => $this->gridStart->start([
-                ...$appointments->map(fn (Appointment $appointment) => $this->minutes($appointment->starts_at))->all(),
-                ...collect($timeBlocks)
-                    ->reject(fn (array $block) => $block['all_day'] || $block['duration_minutes'] >= 24 * 60)
-                    ->pluck('start')
-                    ->all(),
-            ]),
+            'grid_start' => $this->gridStart->start(
+                $appointments->map(fn (Appointment $appointment) => $this->minutes($appointment->starts_at))->all(),
+                $timeBlocks,
+            ),
             // The grey time outside Client hours, per shown day. The page only paints it.
             'grey_ranges' => $this->greyTime->forDays($first, $dayCount),
             'time_blocks' => $timeBlocks,

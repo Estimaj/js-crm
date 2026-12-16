@@ -110,7 +110,7 @@ export default function Appointments({
     today: string;
     days: string[];
     appointments: AppointmentItem[];
-    /** Minutes since midnight where the grid starts: the earlier of morning opening and the earliest item. It ends at midnight. */
+    /** Minutes since midnight where the grid starts: the earlier of morning opening and the earliest counted item. It ends at midnight. */
     grid_start: number;
     /** Minutes since midnight outside Client hours, per shown day. */
     grey_ranges: Record<string, { start: number; end: number }[]>;
