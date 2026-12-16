@@ -469,7 +469,6 @@ export default function AppointmentDialog({
                     <Input
                         id="start_time"
                         type="time"
-                        min="05:00"
                         step={60}
                         value={data.start_time}
                         onChange={(e) => setData('start_time', e.target.value)}

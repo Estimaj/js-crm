@@ -8,6 +8,7 @@ use App\Http\Requests\AppointmentStatusRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Models\TimeBlock;
 use App\Services\Appointments\AppointmentRowService;
 use App\Services\Appointments\BookingService;
@@ -79,6 +80,8 @@ class AppointmentsController extends Controller
                 $appointments->map(fn (Appointment $appointment) => $this->minutes($appointment->starts_at))->all(),
                 $timeBlocks,
             ),
+            // A new booking starts at morning opening.
+            'default_start_time' => Setting::current()->opening_time,
             // The grey time outside Client hours, per shown day. The page only paints it.
             'grey_ranges' => $this->greyTime->forDays($first, $dayCount),
             'time_blocks' => $timeBlocks,
