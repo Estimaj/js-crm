@@ -204,6 +204,22 @@ class TimeBlocksTest extends TestCase
         $this->assertSame('2026-11-23 16:00:00', $block->ends_at->toDateTimeString());
     }
 
+    public function test_an_end_date_before_the_date_does_not_refuse_a_timed_block(): void
+    {
+        $this->create(['date' => '2026-11-25', 'end_date' => '2026-11-23', 'start_time' => '10:00', 'end_time' => '11:00'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('2026-11-25 11:00:00', TimeBlock::query()->sole()->ends_at->toDateTimeString());
+    }
+
+    public function test_a_timed_block_from_midnight_to_midnight_is_refused_as_a_whole_day(): void
+    {
+        $this->create(['start_time' => '00:00', 'end_time' => '24:00'])
+            ->assertSessionHasErrors(['end_time' => 'Das 00:00 às 24:00 é o dia inteiro: use Dia inteiro.']);
+
+        $this->assertSame(0, TimeBlock::query()->count());
+    }
+
     public function test_a_timed_block_edited_with_an_end_date_stays_on_one_day(): void
     {
         $block = TimeBlock::factory()->create(['user_id' => $this->user->id]);

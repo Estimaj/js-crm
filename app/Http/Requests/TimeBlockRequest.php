@@ -39,7 +39,8 @@ class TimeBlockRequest extends FormRequest
         return [
             'all_day' => ['boolean'],
             'date' => ['required', 'date_format:Y-m-d'],
-            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
+            // Only a whole-day block has an end date: a timed block's is never read, so it never refuses the save.
+            'end_date' => $timed ? [] : ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
             'start_time' => [$timed ? 'required' : 'nullable', 'date_format:H:i'],
             // A timed block ends by midnight, so 24:00 is allowed and nothing later.
             'end_time' => [$timed ? 'required' : 'nullable', $timed ? $this->timedEnd(...) : 'date_format:H:i'],
@@ -73,6 +74,13 @@ class TimeBlockRequest extends FormRequest
 
             if ($this->endsAt() <= $this->startsAt()) {
                 $validator->errors()->add('end_time', 'O fim tem de ser depois do início.');
+
+                return;
+            }
+
+            // Midnight to midnight is stored as a whole-day block, so a timed one would reopen as Dia inteiro.
+            if (! $this->boolean('all_day') && $this->startsAt()->isStartOfDay() && $this->endsAt()->isStartOfDay()) {
+                $validator->errors()->add('end_time', 'Das 00:00 às 24:00 é o dia inteiro: use Dia inteiro.');
             }
         }];
     }

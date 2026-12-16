@@ -197,7 +197,7 @@ class AppointmentsController extends Controller
                     'start_date' => $starts->toDateString(),
                     'start_time' => $starts->format('H:i'),
                     // A whole-day block ends at midnight: the last day is the one before.
-                    'end_date' => ($block->isWholeDay() || $endsAtMidnight ? $ends->subDay() : $ends)->toDateString(),
+                    'end_date' => (($block->isWholeDay() || $endsAtMidnight) ? $ends->subDay() : $ends)->toDateString(),
                     'end_time' => $endsAtMidnight ? '24:00' : $ends->format('H:i'),
                 ];
             }

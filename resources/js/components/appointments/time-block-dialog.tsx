@@ -3,6 +3,7 @@ import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { clock, DAY_END } from '@/lib/appointment-grid';
 import { router, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
@@ -21,7 +22,7 @@ export interface TimeBlockItem {
 }
 
 // A timed block ends by midnight: the end 24:00 is the midnight that closes its day.
-const MIDNIGHT = '24:00';
+const MIDNIGHT = clock(DAY_END);
 
 export default function TimeBlockDialog({
     block,
@@ -32,7 +33,7 @@ export default function TimeBlockDialog({
     initial: { date: string; time: string };
     onClose: () => void;
 }) {
-    const { data, setData, post, put, errors, processing } = useForm({
+    const { data, setData, transform, post, put, errors, processing } = useForm({
         all_day: block?.all_day ?? false,
         date: block?.start_date ?? initial.date,
         end_date: block?.end_date ?? initial.date,
@@ -44,13 +45,14 @@ export default function TimeBlockDialog({
     // A time input stops at 23:59, so a block that runs until midnight is ticked: its end is 24:00.
     const untilMidnight = data.end_time === MIDNIGHT;
 
+    // Only an all-day block has an end date, so a timed block does not send one.
+    transform(({ end_date, ...rest }) => (rest.all_day ? { ...rest, end_date } : rest));
+
     // An all-day block has no times, so ticking Dia inteiro drops a Fim that was typed before.
-    // Only an all-day block has an end date, so it starts at the date: a timed block's is never read.
     const toggleAllDay = (allDay: boolean) =>
         setData((current) => ({
             ...current,
             all_day: allDay,
-            end_date: allDay ? current.date : current.end_date,
             end_time: allDay ? '' : current.end_time,
         }));
 

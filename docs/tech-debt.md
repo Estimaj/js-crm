@@ -75,3 +75,10 @@ Remove the entry in the PR that pays the debt.
 - **Shortcut**: `@typescript-eslint/typescript-estree` is overridden to take `@typescript/native` as `npm:typescript@7.0.2`, the same build the root `@typescript/native` resolves to. Nothing selects the native backend, so the override only decides which build npm records for that optional peer.
 - **Why**: `@typescript-eslint/typescript-estree` 8.75.0 declares `@typescript/native` as an optional peer whose range starts at `7.1.0-dev.20261009.1`. The stable 7.0.2 is outside it, so without the override npm nested a nightly build under each of four copies of the package: 32 lock entries. The `7.1.0-dev` text still appears once in the lock, as that declared range.
 - **Fix**: Drop the `overrides` entry once a typescript-eslint release accepts a stable TypeScript 7 in its peer range. Run `npm dedupe` on Node 22 and check that no `@typescript/native` is installed outside the root. Remove this entry in that PR. No issue tracks it yet.
+
+### The Agenda's Time block shaping sits in the controller
+
+- **Where**: `AppointmentsController::timeBlocks()` in `app/Http/Controllers/AppointmentsController.php`, with `services()`, `date()` and `minutes()` beside it.
+- **Shortcut**: The controller clips each Time block to the days it covers, shapes the rows the page reads and maps a timed block that ends at midnight to `end_time` 24:00 on its own day.
+- **Why**: The method was already there when #462 added the 24:00 mapping, and moving it would have widened that ticket past its acceptance criteria.
+- **Fix**: Move `timeBlocks()` into a service in `app/Services/Appointments/` beside `GridStartService`, keep `tests/Feature/Appointments/TimeBlocksTest.php` as its tests, and have the controller call it. No issue tracks it yet.

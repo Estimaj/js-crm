@@ -127,8 +127,20 @@ describe('TimeBlockDialog save', () => {
         expect(sent()).toMatchObject({
             url: '/appointments/time-blocks',
             method: 'post',
-            data: { all_day: false, date: '2026-03-02', end_date: '2026-03-02', start_time: '10:00', end_time: '12:30' },
+            data: { all_day: false, date: '2026-03-02', start_time: '10:00', end_time: '12:30' },
         });
+        expect(sent().data).not.toHaveProperty('end_date');
+    });
+
+    it('keeps the Até ao dia a staff member typed when Dia inteiro is unticked and ticked again', () => {
+        renderDialog();
+
+        fireEvent.click(screen.getByLabelText('Dia inteiro'));
+        setField('Até ao dia', '2026-03-04');
+        fireEvent.click(screen.getByLabelText('Dia inteiro'));
+        fireEvent.click(screen.getByLabelText('Dia inteiro'));
+
+        expect(field('Até ao dia').value).toBe('2026-03-04');
     });
 
     it('sends no end time for an all-day block', () => {
@@ -189,7 +201,8 @@ describe('TimeBlockDialog save', () => {
         expect(sent()).toMatchObject({
             url: '/appointments/time-blocks/7',
             method: 'put',
-            data: { all_day: false, start_time: '10:00', end_time: '12:00', end_date: '2026-03-03', reason: 'Formação' },
+            data: { all_day: false, start_time: '10:00', end_time: '12:00', reason: 'Formação' },
         });
+        expect(sent().data).not.toHaveProperty('end_date');
     });
 });
