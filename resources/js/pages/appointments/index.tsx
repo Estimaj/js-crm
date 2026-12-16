@@ -30,8 +30,8 @@ const STATUS_CLASSES: Record<string, string> = {
     pending: 'border-[#b7842a] bg-[#f3dfb0] text-[#5c3f12] shadow-[inset_0_0_0_1px_#dcae5e]',
     confirmed: 'border-[#a08268] bg-[#f4eee8] text-[#72573f]',
     completed: 'border-[#899b7f] bg-[#eff3eb] text-[#4f6b4e]',
-    cancelled: 'border-[#b3aaa2] bg-[#f5f3f1] text-[#5f564f] line-through',
-    no_show: 'border-[#b3aaa2] bg-[#f5f3f1] text-[#5f564f] line-through',
+    cancelled: 'border-[#8f857c] bg-[#e8e3de] text-[#5f564f] shadow-[inset_0_0_0_1px_#b3aaa2] line-through',
+    no_show: 'border-[#8f857c] bg-[#e8e3de] text-[#5f564f] shadow-[inset_0_0_0_1px_#b3aaa2] line-through',
 };
 
 const STATUS_LABELS: Record<string, string> = {

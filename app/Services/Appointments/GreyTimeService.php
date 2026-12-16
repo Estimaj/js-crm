@@ -17,8 +17,9 @@ final class GreyTimeService
      *
      * @return array<string, list<array{start: int, end: int}>>
      */
-    public function forDays(Setting $settings, CarbonInterface $first, int $dayCount): array
+    public function forDays(CarbonInterface $first, int $dayCount): array
     {
+        $settings = Setting::current();
         $days = [];
 
         for ($offset = 0; $offset < $dayCount; $offset++) {
@@ -36,7 +37,7 @@ final class GreyTimeService
      *
      * @return list<array{start: int, end: int}>
      */
-    public function forDay(Setting $settings, CarbonInterface $day): array
+    private function forDay(Setting $settings, CarbonInterface $day): array
     {
         if (! $settings->getAttribute(Setting::flag(Weekday::from($day->isoWeekday())))) {
             return [['start' => 0, 'end' => 1440]];

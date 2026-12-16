@@ -8,7 +8,6 @@ use App\Http\Requests\AppointmentStatusRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\Service;
-use App\Models\Setting;
 use App\Models\TimeBlock;
 use App\Services\Appointments\AppointmentRowService;
 use App\Services\Appointments\BookingService;
@@ -72,7 +71,7 @@ class AppointmentsController extends Controller
                 $lanes[$appointment->id]['lanes'],
             ))->values(),
             // The grey time outside Client hours, per shown day. The page only paints it.
-            'grey_ranges' => $this->greyTime->forDays(Setting::current(), $first, $dayCount),
+            'grey_ranges' => $this->greyTime->forDays($first, $dayCount),
             'time_blocks' => $this->timeBlocks($request->user()->id, $first, $dayCount),
             'clients' => Client::query()->orderBy('name')->orderBy('id')->get(['id', 'name', 'phone', 'colour_formula']),
             'services' => $this->services(),
