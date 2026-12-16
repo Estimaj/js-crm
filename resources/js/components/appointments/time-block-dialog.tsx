@@ -20,6 +20,9 @@ export interface TimeBlockItem {
     end_time: string;
 }
 
+// A timed block ends by midnight: the end 24:00 is the midnight that closes its day.
+const MIDNIGHT = '24:00';
+
 export default function TimeBlockDialog({
     block,
     initial,
@@ -38,8 +41,20 @@ export default function TimeBlockDialog({
         reason: block?.reason ?? '',
     });
 
+    // A time input stops at 23:59, so a block that runs until midnight is ticked: its end is 24:00.
+    const untilMidnight = data.end_time === MIDNIGHT;
+
     // An all-day block has no times, so ticking Dia inteiro drops a Fim that was typed before.
-    const toggleAllDay = (allDay: boolean) => setData((current) => ({ ...current, all_day: allDay, end_time: allDay ? '' : current.end_time }));
+    // Only an all-day block has an end date, so it starts at the date: a timed block's is never read.
+    const toggleAllDay = (allDay: boolean) =>
+        setData((current) => ({
+            ...current,
+            all_day: allDay,
+            end_date: allDay ? current.date : current.end_date,
+            end_time: allDay ? '' : current.end_time,
+        }));
+
+    const toggleUntilMidnight = (checked: boolean) => setData('end_time', checked ? MIDNIGHT : '');
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -93,19 +108,30 @@ export default function TimeBlockDialog({
                         <Input id="block_date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} />
                         <InputError message={errors.date} />
                     </FormField>
-                    <FormField label={data.all_day ? 'Até ao dia' : 'Data de fim'} htmlFor="block_end_date">
-                        <Input id="block_end_date" type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />
-                        <InputError message={errors.end_date} />
-                    </FormField>
-                    {!data.all_day && (
+                    {data.all_day ? (
+                        <FormField label="Até ao dia" htmlFor="block_end_date">
+                            <Input id="block_end_date" type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />
+                            <InputError message={errors.end_date} />
+                        </FormField>
+                    ) : (
                         <>
                             <FormField label="Início" htmlFor="block_start">
                                 <Input id="block_start" type="time" value={data.start_time} onChange={(e) => setData('start_time', e.target.value)} />
                                 <InputError message={errors.start_time} />
                             </FormField>
                             <FormField label="Fim" htmlFor="block_end">
-                                <Input id="block_end" type="time" value={data.end_time} onChange={(e) => setData('end_time', e.target.value)} />
+                                <Input
+                                    id="block_end"
+                                    type="time"
+                                    value={untilMidnight ? '' : data.end_time}
+                                    disabled={untilMidnight}
+                                    onChange={(e) => setData('end_time', e.target.value)}
+                                />
                                 <InputError message={errors.end_time} />
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input type="checkbox" checked={untilMidnight} onChange={(e) => toggleUntilMidnight(e.target.checked)} />
+                                    Até à meia-noite
+                                </label>
                             </FormField>
                         </>
                     )}

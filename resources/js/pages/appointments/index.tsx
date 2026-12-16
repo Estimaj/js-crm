@@ -327,7 +327,7 @@ export default function Appointments({
                     <Button
                         variant="outline"
                         className="ml-auto"
-                        onClick={() => setDialog({ type: 'block', date: view === 'day' ? date : today, time: '09:00' })}
+                        onClick={() => setDialog({ type: 'block', date: view === 'day' ? date : today, time: default_start_time })}
                     >
                         Bloquear horário
                     </Button>

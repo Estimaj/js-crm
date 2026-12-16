@@ -54,11 +54,40 @@ function sent() {
 }
 
 describe('TimeBlockDialog fields', () => {
-    it('starts the end date as the start date on a new Time block', () => {
+    it('has no end date on a timed Time block, which stays on one day', () => {
         renderDialog();
 
         expect(field('Data').value).toBe('2026-03-02');
-        expect(field('Data de fim').value).toBe('2026-03-02');
+        expect(queryField('Data de fim')).toBeNull();
+        expect(queryField('Até ao dia')).toBeNull();
+    });
+
+    it('ends a timed block at 24:00 when Até à meia-noite is ticked', () => {
+        renderDialog();
+
+        fireEvent.click(screen.getByLabelText('Até à meia-noite'));
+
+        expect(field('Fim').disabled).toBe(true);
+
+        save();
+
+        expect(sent()).toMatchObject({ data: { all_day: false, start_time: '10:00', end_time: '24:00' } });
+    });
+
+    it('opens a block ending at midnight with Até à meia-noite ticked', () => {
+        renderDialog({ ...timedBlock, end_date: '2026-03-02', end_time: '24:00' });
+
+        expect(field('Até à meia-noite').checked).toBe(true);
+    });
+
+    it('clears the Fim when Até à meia-noite is unticked again', () => {
+        renderDialog();
+
+        fireEvent.click(screen.getByLabelText('Até à meia-noite'));
+        fireEvent.click(screen.getByLabelText('Até à meia-noite'));
+
+        expect(field('Fim').value).toBe('');
+        expect(field('Fim').disabled).toBe(false);
     });
 
     it('shows the start and end time when the block is timed', () => {

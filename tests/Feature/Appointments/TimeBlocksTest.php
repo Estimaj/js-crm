@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Appointments;
 
+use App\Models\Setting;
 use App\Models\TimeBlock;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -171,6 +172,78 @@ class TimeBlocksTest extends TestCase
                 ->where('time_blocks.0.duration_minutes', 1440)
                 ->where('time_blocks.1.date', '2026-11-24')
                 ->where('time_blocks.1.duration_minutes', 540));
+    }
+
+    public function test_a_timed_block_can_end_at_midnight(): void
+    {
+        $this->create(['start_time' => '22:00', 'end_time' => '24:00'])->assertSessionHasNoErrors();
+
+        $block = TimeBlock::query()->sole();
+        $this->assertSame('2026-11-23 22:00:00', $block->starts_at->toDateTimeString());
+        $this->assertSame('2026-11-24 00:00:00', $block->ends_at->toDateTimeString());
+        $this->assertFalse($block->isWholeDay());
+    }
+
+    public function test_a_timed_block_cannot_end_after_midnight(): void
+    {
+        $this->create(['start_time' => '22:00', 'end_time' => '24:01'])
+            ->assertSessionHasErrors(['end_time' => 'O fim não pode passar da meia-noite.']);
+        $this->create(['start_time' => '22:00', 'end_time' => '25:30'])
+            ->assertSessionHasErrors(['end_time' => 'O fim não pode passar da meia-noite.']);
+        $this->create(['start_time' => '22:00', 'end_time' => 'abc'])->assertSessionHasErrors('end_time');
+
+        $this->assertSame(0, TimeBlock::query()->count());
+    }
+
+    public function test_a_timed_block_never_spans_two_days(): void
+    {
+        $this->create(['start_time' => '14:00', 'end_time' => '16:00', 'end_date' => '2026-11-25'])->assertSessionHasNoErrors();
+
+        $block = TimeBlock::query()->sole();
+        $this->assertSame('2026-11-23 14:00:00', $block->starts_at->toDateTimeString());
+        $this->assertSame('2026-11-23 16:00:00', $block->ends_at->toDateTimeString());
+    }
+
+    public function test_a_timed_block_edited_with_an_end_date_stays_on_one_day(): void
+    {
+        $block = TimeBlock::factory()->create(['user_id' => $this->user->id]);
+
+        $this->actingAs($this->user)->put('/appointments/time-blocks/'.$block->id, [
+            'date' => '2026-11-24', 'end_date' => '2026-11-27', 'start_time' => '09:00', 'end_time' => '24:00',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('2026-11-25 00:00:00', $block->fresh()->ends_at->toDateTimeString());
+    }
+
+    public function test_a_block_starting_before_five_is_accepted_and_shown_in_the_agenda(): void
+    {
+        $this->create(['start_time' => '03:00', 'end_time' => '04:00'])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->user)->get('/appointments?view=day&date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('time_blocks', 1)
+                ->where('time_blocks.0.start', 3 * 60)
+                ->where('grid_start', 3 * 60));
+    }
+
+    public function test_a_block_ending_at_midnight_is_reported_as_ending_at_24_00_on_its_day(): void
+    {
+        $this->create(['start_time' => '22:00', 'end_time' => '24:00']);
+
+        $this->actingAs($this->user)->get('/appointments?view=day&date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('time_blocks.0.duration_minutes', 120)
+                ->where('time_blocks.0.all_day', false)
+                ->where('time_blocks.0.end_date', '2026-11-23')
+                ->where('time_blocks.0.end_time', '24:00'));
+    }
+
+    public function test_the_page_carries_morning_opening_as_the_default_start_time(): void
+    {
+        Setting::current()->update(['opening_time' => '08:30']);
+
+        $this->actingAs($this->user)->get('/appointments?view=day&date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page->where('default_start_time', '08:30'));
     }
 
     public function test_a_whole_day_block_reports_its_last_day(): void
