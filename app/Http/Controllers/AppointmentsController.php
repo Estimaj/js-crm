@@ -152,7 +152,7 @@ class AppointmentsController extends Controller
      * The Staff member's Time blocks, one entry per visible day they cover,
      * clipped to that day. A block over several days appears on each.
      *
-     * @return list<array<string, mixed>>
+     * @return list<array{id: int, date: string, start: int, duration_minutes: int, reason: string|null, all_day: bool, start_date: string, start_time: string, end_date: string, end_time: string}>
      */
     private function timeBlocks(int $userId, CarbonImmutable $first, int $dayCount): array
     {

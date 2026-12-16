@@ -107,11 +107,11 @@ describe('shiftDate', () => {
 });
 
 describe('appointmentBox', () => {
-    it('puts an Appointment at the first hour at the top of the grid', () => {
+    it('puts an Appointment at the grid start at the top of the grid', () => {
         expect(appointmentBox(FIRST_MINUTE, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
     });
 
-    it('takes the top from the minutes after the first hour', () => {
+    it('takes the top from the minutes after the grid start', () => {
         expect(appointmentBox(FIRST_MINUTE + 90, 45, FIRST_MINUTE).top).toBe(90 * PX_PER_MINUTE);
     });
 
@@ -127,19 +127,19 @@ describe('blockBox', () => {
         expect(blockBox(FIRST_MINUTE, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
     });
 
-    it('clips a time block that starts before the first hour to the top of the grid', () => {
+    it('clips a time block that starts before the grid start to the top of the grid', () => {
         expect(blockBox(FIRST_MINUTE - 60, 180, FIRST_MINUTE)).toEqual({ top: 0, height: 120 * PX_PER_MINUTE });
     });
 
-    it('keeps only the part of a time block that ends after the first hour', () => {
+    it('keeps only the part of a time block that ends after the grid start', () => {
         expect(blockBox(FIRST_MINUTE - 30, 45, FIRST_MINUTE).height).toBe(15 * PX_PER_MINUTE);
     });
 
-    it('gives a time block that ends exactly at the first hour no height', () => {
+    it('gives a time block that ends exactly at the grid start no height', () => {
         expect(blockBox(FIRST_MINUTE - 60, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 0 });
     });
 
-    it('gives a time block wholly before the first hour no height', () => {
+    it('gives a time block wholly before the grid start no height', () => {
         expect(blockBox(0, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 0 });
         expect(blockBox(FIRST_MINUTE - 120, 30, FIRST_MINUTE)).toEqual({ top: 0, height: 0 });
     });
