@@ -1,7 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_HOUR, PX_PER_MINUTE, appointmentBox, blockBox, clock, duration, readSlot, shiftDate } from './appointment-grid';
+import { DAY_END, PX_PER_MINUTE, appointmentBox, blockBox, clock, duration, gridHours, gridMinutes, readSlot, shiftDate } from './appointment-grid';
 
-const FIRST_MINUTE = FIRST_HOUR * 60;
+// A grid start the server could send: the day's earliest item at 06:00.
+const FIRST_MINUTE = 6 * 60;
+
+describe('gridMinutes', () => {
+    it('runs from the start to midnight', () => {
+        expect(gridMinutes(9 * 60)).toBe(15 * 60);
+        expect(gridMinutes(5 * 60)).toBe(19 * 60);
+        expect(gridMinutes(0)).toBe(DAY_END);
+    });
+});
+
+describe('gridHours', () => {
+    it('labels each whole hour after the start, up to 23:00', () => {
+        expect(gridHours(9 * 60)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
+        expect(gridHours(22 * 60)).toEqual([23]);
+    });
+
+    it('skips the hour at the top edge but keeps the next one when the start is between hours', () => {
+        expect(gridHours(9 * 60 + 30)[0]).toBe(10);
+        expect(gridHours(5 * 60)[0]).toBe(6);
+    });
+
+    it('labels nothing when the grid starts in the last hour', () => {
+        expect(gridHours(23 * 60)).toEqual([]);
+        expect(gridHours(23 * 60 + 30)).toEqual([]);
+    });
+});
 
 describe('clock', () => {
     it('writes minutes since midnight as hh:mm', () => {
@@ -82,39 +108,39 @@ describe('shiftDate', () => {
 
 describe('appointmentBox', () => {
     it('puts an Appointment at the first hour at the top of the grid', () => {
-        expect(appointmentBox(FIRST_MINUTE, 60)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
+        expect(appointmentBox(FIRST_MINUTE, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
     });
 
     it('takes the top from the minutes after the first hour', () => {
-        expect(appointmentBox(FIRST_MINUTE + 90, 45).top).toBe(90 * PX_PER_MINUTE);
+        expect(appointmentBox(FIRST_MINUTE + 90, 45, FIRST_MINUTE).top).toBe(90 * PX_PER_MINUTE);
     });
 
     it('takes the height from the duration', () => {
-        expect(appointmentBox(FIRST_MINUTE + 30, 15).height).toBe(15 * PX_PER_MINUTE);
-        expect(appointmentBox(FIRST_MINUTE + 30, 120).height).toBe(120 * PX_PER_MINUTE);
+        expect(appointmentBox(FIRST_MINUTE + 30, 15, FIRST_MINUTE).height).toBe(15 * PX_PER_MINUTE);
+        expect(appointmentBox(FIRST_MINUTE + 30, 120, FIRST_MINUTE).height).toBe(120 * PX_PER_MINUTE);
     });
 });
 
 describe('blockBox', () => {
     it('puts a time block that starts inside the grid where an Appointment would sit', () => {
-        expect(blockBox(FIRST_MINUTE + 90, 45)).toEqual(appointmentBox(FIRST_MINUTE + 90, 45));
-        expect(blockBox(FIRST_MINUTE, 60)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
+        expect(blockBox(FIRST_MINUTE + 90, 45, FIRST_MINUTE)).toEqual(appointmentBox(FIRST_MINUTE + 90, 45, FIRST_MINUTE));
+        expect(blockBox(FIRST_MINUTE, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 60 * PX_PER_MINUTE });
     });
 
     it('clips a time block that starts before the first hour to the top of the grid', () => {
-        expect(blockBox(FIRST_MINUTE - 60, 180)).toEqual({ top: 0, height: 120 * PX_PER_MINUTE });
+        expect(blockBox(FIRST_MINUTE - 60, 180, FIRST_MINUTE)).toEqual({ top: 0, height: 120 * PX_PER_MINUTE });
     });
 
     it('keeps only the part of a time block that ends after the first hour', () => {
-        expect(blockBox(FIRST_MINUTE - 30, 45).height).toBe(15 * PX_PER_MINUTE);
+        expect(blockBox(FIRST_MINUTE - 30, 45, FIRST_MINUTE).height).toBe(15 * PX_PER_MINUTE);
     });
 
     it('gives a time block that ends exactly at the first hour no height', () => {
-        expect(blockBox(FIRST_MINUTE - 60, 60)).toEqual({ top: 0, height: 0 });
+        expect(blockBox(FIRST_MINUTE - 60, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 0 });
     });
 
     it('gives a time block wholly before the first hour no height', () => {
-        expect(blockBox(0, 60)).toEqual({ top: 0, height: 0 });
-        expect(blockBox(FIRST_MINUTE - 120, 30)).toEqual({ top: 0, height: 0 });
+        expect(blockBox(0, 60, FIRST_MINUTE)).toEqual({ top: 0, height: 0 });
+        expect(blockBox(FIRST_MINUTE - 120, 30, FIRST_MINUTE)).toEqual({ top: 0, height: 0 });
     });
 });

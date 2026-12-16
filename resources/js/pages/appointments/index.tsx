@@ -4,17 +4,17 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import {
-    FIRST_HOUR,
-    LAST_HOUR,
-    PX_PER_MINUTE,
-    SLOT_KEY,
-    SLOT_SIZES,
     appointmentBox,
     blockBox,
     clock,
     duration,
+    gridHours,
+    gridMinutes,
+    PX_PER_MINUTE,
     readSlot,
     shiftDate,
+    SLOT_KEY,
+    SLOT_SIZES,
 } from '@/lib/appointment-grid';
 import { type BreadcrumbItem, type ClientOption } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -22,8 +22,6 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Agenda', href: '/appointments' }];
-
-const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => FIRST_HOUR + i);
 
 // v0's calendar-event colours: cream cards with a coloured left edge. Text is darkened where v0's own falls below AA contrast.
 const STATUS_CLASSES: Record<string, string> = {
@@ -99,6 +97,7 @@ export default function Appointments({
     today,
     days,
     appointments,
+    grid_start,
     grey_ranges,
     time_blocks,
     clients,
@@ -111,6 +110,8 @@ export default function Appointments({
     today: string;
     days: string[];
     appointments: AppointmentItem[];
+    /** Minutes since midnight where the grid starts: the earlier of morning opening and the earliest item. It ends at midnight. */
+    grid_start: number;
     /** Minutes since midnight outside Client hours, per shown day. */
     grey_ranges: Record<string, { start: number; end: number }[]>;
     time_blocks: TimeBlockItem[];
@@ -141,7 +142,7 @@ export default function Appointments({
     };
 
     const step = view === 'week' ? 7 : 1;
-    const slotsPerDay = ((LAST_HOUR - FIRST_HOUR) * 60) / slot;
+    const slotsPerDay = Math.ceil(gridMinutes(grid_start) / slot);
     const found = dialog?.type === 'view' ? (appointments.find((a) => a.id === dialog.id) ?? null) : null;
     // Saving can move the Appointment to a date outside the grid being shown, so the page stops listing it. "+ Adicionar serviço" still has to
     // open the next Appointment's form from that save, so the dialog keeps the Appointment it last saw until it closes.
@@ -224,22 +225,22 @@ export default function Appointments({
                             </div>
                         ))}
 
-                        <div className="relative" style={{ height: (LAST_HOUR - FIRST_HOUR) * 60 * PX_PER_MINUTE }}>
-                            {hours.map((hour) => (
+                        <div className="relative" style={{ height: gridMinutes(grid_start) * PX_PER_MINUTE }}>
+                            {gridHours(grid_start).map((hour) => (
                                 <div
                                     key={hour}
                                     className="text-muted-foreground absolute right-1 -translate-y-2 text-xs"
-                                    style={{ top: (hour - FIRST_HOUR) * 60 * PX_PER_MINUTE }}
+                                    style={{ top: (hour * 60 - grid_start) * PX_PER_MINUTE }}
                                 >
-                                    {hour === FIRST_HOUR ? '' : clock(hour * 60)}
+                                    {clock(hour * 60)}
                                 </div>
                             ))}
                         </div>
 
                         {days.map((day) => (
-                            <div key={day} className="relative border-l" style={{ height: (LAST_HOUR - FIRST_HOUR) * 60 * PX_PER_MINUTE }}>
+                            <div key={day} className="relative overflow-hidden border-l" style={{ height: gridMinutes(grid_start) * PX_PER_MINUTE }}>
                                 {Array.from({ length: slotsPerDay }, (_, index) => {
-                                    const minutes = FIRST_HOUR * 60 + index * slot;
+                                    const minutes = grid_start + index * slot;
 
                                     return (
                                         <button
@@ -260,7 +261,7 @@ export default function Appointments({
                                         data-testid="grey-time"
                                         aria-hidden="true"
                                         className="pointer-events-none absolute inset-x-0 bg-black/[0.03]"
-                                        style={blockBox(range.start, range.end - range.start)}
+                                        style={blockBox(range.start, range.end - range.start, grid_start)}
                                     />
                                 ))}
 
@@ -273,7 +274,7 @@ export default function Appointments({
                                             aria-label={`Bloqueio de horário${block.reason ? `: ${block.reason}` : ''}`}
                                             onClick={() => setDialog({ type: 'block-view', id: block.id, date: block.date })}
                                             className={`absolute inset-x-0 overflow-hidden border-l-2 border-[#a79a8e] px-1.5 py-1 text-left text-xs text-[#5f5349] ${STRIPES}`}
-                                            style={blockBox(block.start, block.duration_minutes)}
+                                            style={blockBox(block.start, block.duration_minutes, grid_start)}
                                         >
                                             <span className="block font-medium">
                                                 {block.all_day
@@ -293,7 +294,7 @@ export default function Appointments({
                                             onClick={() => setDialog({ type: 'view', id: appointment.id })}
                                             className={`absolute overflow-hidden rounded-[4px] border-l-[3px] px-1.5 py-1 text-left text-xs leading-snug ${STATUS_CLASSES[appointment.status] ?? ''}`}
                                             style={{
-                                                ...appointmentBox(appointment.start, appointment.duration_minutes),
+                                                ...appointmentBox(appointment.start, appointment.duration_minutes, grid_start),
                                                 left: `${(appointment.lane / appointment.lanes) * 100}%`,
                                                 width: `${100 / appointment.lanes}%`,
                                             }}

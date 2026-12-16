@@ -1,5 +1,5 @@
-export const FIRST_HOUR = 5;
-export const LAST_HOUR = 24;
+/** Every day ends at midnight, whatever its start. */
+export const DAY_END = 24 * 60;
 export const PX_PER_MINUTE = 1.2;
 export const SLOT_SIZES = [15, 30, 60];
 export const SLOT_KEY = 'appointments.slot-minutes';
@@ -36,18 +36,30 @@ export function readSlot(read: () => string | null): number {
     }
 }
 
-// Unclipped because `AppointmentRequest` rejects starts before 05:00, so update both if `FIRST_HOUR` changes.
-export function appointmentBox(start: number, durationMinutes: number): { top: number; height: number } {
+/** The minutes a grid shows, from its start (sent by the server) to midnight. */
+export function gridMinutes(gridStart: number): number {
+    return DAY_END - gridStart;
+}
+
+/** The whole hours a grid labels: each one after its start, up to 23:00. */
+export function gridHours(gridStart: number): number[] {
+    const first = Math.floor(gridStart / 60) + 1;
+
+    return Array.from({ length: Math.max(0, 24 - first) }, (_, i) => first + i);
+}
+
+// Unclipped because the server starts the grid at or before every Appointment.
+export function appointmentBox(start: number, durationMinutes: number, gridStart: number): { top: number; height: number } {
     return {
-        top: (start - FIRST_HOUR * 60) * PX_PER_MINUTE,
+        top: (start - gridStart) * PX_PER_MINUTE,
         height: durationMinutes * PX_PER_MINUTE,
     };
 }
 
-/** A time block's box in pixels, clipped to the first hour of the grid. */
-export function blockBox(start: number, durationMinutes: number): { top: number; height: number } {
+/** A time block's box in pixels, clipped to the start of the grid. */
+export function blockBox(start: number, durationMinutes: number, gridStart: number): { top: number; height: number } {
     return {
-        top: Math.max(0, start - FIRST_HOUR * 60) * PX_PER_MINUTE,
-        height: Math.max(0, durationMinutes - Math.max(0, FIRST_HOUR * 60 - start)) * PX_PER_MINUTE,
+        top: Math.max(0, start - gridStart) * PX_PER_MINUTE,
+        height: Math.max(0, durationMinutes - Math.max(0, gridStart - start)) * PX_PER_MINUTE,
     };
 }
