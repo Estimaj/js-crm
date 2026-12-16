@@ -4,9 +4,8 @@ namespace App\Http\Requests;
 
 use App\Concerns\TrimsToNull;
 use App\Models\TimeBlock;
-use App\Support\Clock;
+use App\Rules\TimedEnd;
 use Carbon\CarbonImmutable;
-use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -43,7 +42,7 @@ class TimeBlockRequest extends FormRequest
             'end_date' => $timed ? [] : ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
             'start_time' => [$timed ? 'required' : 'nullable', 'date_format:H:i'],
             // A timed block ends by midnight, so 24:00 is allowed and nothing later.
-            'end_time' => [$timed ? 'required' : 'nullable', $timed ? $this->timedEnd(...) : 'date_format:H:i'],
+            'end_time' => [$timed ? 'required' : 'nullable', $timed ? new TimedEnd : 'date_format:H:i'],
             'reason' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -73,7 +72,11 @@ class TimeBlockRequest extends FormRequest
             }
 
             if ($this->endsAt() <= $this->startsAt()) {
-                $validator->errors()->add('end_time', 'O fim tem de ser depois do início.');
+                // The form cannot enter a time past midnight, so a timed end before its start is often an attempt at one.
+                $message = ! $this->boolean('all_day') && $this->endsAt() < $this->startsAt()
+                    ? 'O fim tem de ser depois do início. Um bloqueio não pode passar da meia-noite.'
+                    : 'O fim tem de ser depois do início.';
+                $validator->errors()->add('end_time', $message);
 
                 return;
             }
@@ -83,20 +86,6 @@ class TimeBlockRequest extends FormRequest
                 $validator->errors()->add('end_time', 'Das 00:00 às 24:00 é o dia inteiro: use Dia inteiro.');
             }
         }];
-    }
-
-    /** A timed end is a time of day, or 24:00 (midnight at the end of the block's day). */
-    private function timedEnd(string $attribute, mixed $value, Closure $fail): void
-    {
-        if (! is_string($value) || preg_match('/^\d{2}:[0-5]\d$/', $value) !== 1) {
-            $fail('A hora de fim não é válida.');
-
-            return;
-        }
-
-        if (Clock::minutes($value) > Clock::MINUTES_PER_DAY) {
-            $fail('O fim não pode passar da meia-noite.');
-        }
     }
 
     public function timeBlock(): ?TimeBlock

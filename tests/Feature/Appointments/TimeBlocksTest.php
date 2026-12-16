@@ -195,6 +195,16 @@ class TimeBlocksTest extends TestCase
         $this->assertSame(0, TimeBlock::query()->count());
     }
 
+    public function test_a_timed_end_before_its_start_says_a_block_cannot_pass_midnight(): void
+    {
+        $this->create(['start_time' => '23:00', 'end_time' => '00:30'])
+            ->assertSessionHasErrors(['end_time' => 'O fim tem de ser depois do início. Um bloqueio não pode passar da meia-noite.']);
+        $this->create(['start_time' => '23:00', 'end_time' => '23:00'])
+            ->assertSessionHasErrors(['end_time' => 'O fim tem de ser depois do início.']);
+
+        $this->assertSame(0, TimeBlock::query()->count());
+    }
+
     public function test_a_timed_block_never_spans_two_days(): void
     {
         $this->create(['start_time' => '14:00', 'end_time' => '16:00', 'end_date' => '2026-11-25'])->assertSessionHasNoErrors();

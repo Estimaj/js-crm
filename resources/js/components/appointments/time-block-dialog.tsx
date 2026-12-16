@@ -105,18 +105,24 @@ export default function TimeBlockDialog({
                     Dia inteiro
                 </label>
 
-                <div className="grid grid-cols-2 gap-3">
-                    <FormField label={data.all_day ? 'Do dia' : 'Data'} htmlFor="block_date">
-                        <Input id="block_date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} />
-                        <InputError message={errors.date} />
-                    </FormField>
-                    {data.all_day ? (
+                {data.all_day ? (
+                    <div className="grid grid-cols-2 gap-3">
+                        <FormField label="Do dia" htmlFor="block_date">
+                            <Input id="block_date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} />
+                            <InputError message={errors.date} />
+                        </FormField>
                         <FormField label="Até ao dia" htmlFor="block_end_date">
                             <Input id="block_end_date" type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />
                             <InputError message={errors.end_date} />
                         </FormField>
-                    ) : (
-                        <>
+                    </div>
+                ) : (
+                    <>
+                        <FormField label="Data" htmlFor="block_date">
+                            <Input id="block_date" type="date" value={data.date} onChange={(e) => setData('date', e.target.value)} />
+                            <InputError message={errors.date} />
+                        </FormField>
+                        <div className="grid grid-cols-2 gap-3">
                             <FormField label="Início" htmlFor="block_start">
                                 <Input id="block_start" type="time" value={data.start_time} onChange={(e) => setData('start_time', e.target.value)} />
                                 <InputError message={errors.start_time} />
@@ -135,9 +141,9 @@ export default function TimeBlockDialog({
                                     Até à meia-noite
                                 </label>
                             </FormField>
-                        </>
-                    )}
-                </div>
+                        </div>
+                    </>
+                )}
 
                 <FormField label="Motivo (opcional)" htmlFor="block_reason">
                     <Input id="block_reason" value={data.reason} onChange={(e) => setData('reason', e.target.value)} />

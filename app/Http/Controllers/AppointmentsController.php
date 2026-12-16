@@ -172,7 +172,7 @@ class AppointmentsController extends Controller
         foreach ($blocks as $block) {
             $starts = CarbonImmutable::instance($block->starts_at);
             $ends = CarbonImmutable::instance($block->ends_at);
-            // A timed block ending at midnight is edited as ending at 24:00 on its own day.
+            // A timed block ending at midnight is reported as ending at 24:00 on its own day.
             $endsAtMidnight = ! $block->isWholeDay() && $ends->isStartOfDay();
 
             for ($offset = 0; $offset < $dayCount; $offset++) {
