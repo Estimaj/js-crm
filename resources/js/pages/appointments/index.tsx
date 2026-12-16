@@ -10,6 +10,7 @@ import {
     duration,
     gridHours,
     gridMinutes,
+    gridSlots,
     PX_PER_MINUTE,
     readSlot,
     shiftDate,
@@ -142,7 +143,7 @@ export default function Appointments({
     };
 
     const step = view === 'week' ? 7 : 1;
-    const slotsPerDay = Math.ceil(gridMinutes(grid_start) / slot);
+    const slots = gridSlots(grid_start, slot);
     const found = dialog?.type === 'view' ? (appointments.find((a) => a.id === dialog.id) ?? null) : null;
     // Saving can move the Appointment to a date outside the grid being shown, so the page stops listing it. "+ Adicionar serviço" still has to
     // open the next Appointment's form from that save, so the dialog keeps the Appointment it last saw until it closes.
@@ -239,20 +240,16 @@ export default function Appointments({
 
                         {days.map((day) => (
                             <div key={day} className="relative overflow-hidden border-l" style={{ height: gridMinutes(grid_start) * PX_PER_MINUTE }}>
-                                {Array.from({ length: slotsPerDay }, (_, index) => {
-                                    const minutes = grid_start + index * slot;
-
-                                    return (
-                                        <button
-                                            key={minutes}
-                                            type="button"
-                                            aria-label={`Marcar ${dayLabel(day)} às ${clock(minutes)}`}
-                                            className={`block w-full border-t hover:bg-[#f7f4f0] ${minutes % 60 === 0 ? 'border-[#e3ddd6]' : 'border-[#f1ede8]'}`}
-                                            style={{ height: slot * PX_PER_MINUTE }}
-                                            onClick={() => setDialog({ type: 'book', date: day, time: clock(minutes) })}
-                                        />
-                                    );
-                                })}
+                                {slots.map(({ start, minutes }) => (
+                                    <button
+                                        key={start}
+                                        type="button"
+                                        aria-label={`Marcar ${dayLabel(day)} às ${clock(start)}`}
+                                        className={`block w-full border-t hover:bg-[#f7f4f0] ${start % 60 === 0 ? 'border-[#e3ddd6]' : 'border-[#f1ede8]'}`}
+                                        style={{ height: minutes * PX_PER_MINUTE }}
+                                        onClick={() => setDialog({ type: 'book', date: day, time: clock(start) })}
+                                    />
+                                ))}
 
                                 {/* Time outside Client hours: a cue only, drawn under the Appointments and Time blocks and never in the way of a click. */}
                                 {(grey_ranges[day] ?? []).map((range) => (

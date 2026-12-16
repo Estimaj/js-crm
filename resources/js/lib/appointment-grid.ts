@@ -45,7 +45,21 @@ export function gridMinutes(gridStart: number): number {
 export function gridHours(gridStart: number): number[] {
     const first = Math.floor(gridStart / 60) + 1;
 
-    return Array.from({ length: Math.max(0, 24 - first) }, (_, i) => first + i);
+    return Array.from({ length: Math.max(0, DAY_END / 60 - first) }, (_, i) => first + i);
+}
+
+/**
+ * The click targets of a grid: the first one starts at the grid's start, and every later one on a multiple of the slot, so times and hour
+ * lines stay aligned when the start falls between slots (the first target is then shorter than a slot).
+ */
+export function gridSlots(gridStart: number, slot: number): { start: number; minutes: number }[] {
+    const slots: { start: number; minutes: number }[] = [];
+
+    for (let start = gridStart; start < DAY_END; start = (Math.floor(start / slot) + 1) * slot) {
+        slots.push({ start, minutes: (Math.floor(start / slot) + 1) * slot - start });
+    }
+
+    return slots;
 }
 
 // Unclipped because the server starts the grid at or before every Appointment.

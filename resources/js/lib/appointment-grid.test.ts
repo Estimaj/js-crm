@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_END, PX_PER_MINUTE, appointmentBox, blockBox, clock, duration, gridHours, gridMinutes, readSlot, shiftDate } from './appointment-grid';
+import {
+    DAY_END,
+    PX_PER_MINUTE,
+    appointmentBox,
+    blockBox,
+    clock,
+    duration,
+    gridHours,
+    gridMinutes,
+    gridSlots,
+    readSlot,
+    shiftDate,
+} from './appointment-grid';
 
 // A grid start the server could send: the day's earliest item at 06:00.
 const FIRST_MINUTE = 6 * 60;
@@ -26,6 +38,32 @@ describe('gridHours', () => {
     it('labels nothing when the grid starts in the last hour', () => {
         expect(gridHours(23 * 60)).toEqual([]);
         expect(gridHours(23 * 60 + 30)).toEqual([]);
+    });
+});
+
+describe('gridSlots', () => {
+    it('steps from an aligned start by the slot, up to midnight', () => {
+        expect(gridSlots(23 * 60, 30)).toEqual([
+            { start: 23 * 60, minutes: 30 },
+            { start: 23 * 60 + 30, minutes: 30 },
+        ]);
+        expect(gridSlots(9 * 60, 60)).toHaveLength(15);
+    });
+
+    it('makes the first slot short and aligns the rest when the start falls between slots', () => {
+        const slots = gridSlots(8 * 60 + 30, 60);
+
+        expect(slots[0]).toEqual({ start: 8 * 60 + 30, minutes: 30 });
+        expect(slots[1]).toEqual({ start: 9 * 60, minutes: 60 });
+        expect(slots.slice(1).every((s) => s.start % 60 === 0)).toBe(true);
+    });
+
+    it('covers the grid exactly, whatever the start and slot', () => {
+        for (const slot of [15, 30, 60]) {
+            for (const start of [0, 5 * 60 + 50, 8 * 60 + 30, 12 * 60 + 7, 23 * 60 + 59]) {
+                expect(gridSlots(start, slot).reduce((sum, s) => sum + s.minutes, 0)).toBe(gridMinutes(start));
+            }
+        }
     });
 });
 
