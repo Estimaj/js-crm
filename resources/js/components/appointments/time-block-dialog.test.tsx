@@ -153,6 +153,15 @@ describe('TimeBlockDialog save', () => {
         expect(field('Até ao dia').value).toBe('2026-03-05');
     });
 
+    it('starts Até ao dia at Data when Dia inteiro is ticked after Data moved earlier', () => {
+        renderDialog();
+
+        setField('Data', '2026-02-27');
+        fireEvent.click(screen.getByLabelText('Dia inteiro'));
+
+        expect(field('Até ao dia').value).toBe('2026-02-27');
+    });
+
     it('sends no end time for an all-day block', () => {
         renderDialog();
 

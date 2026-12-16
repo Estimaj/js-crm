@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Concerns\TrimsToNull;
 use App\Models\TimeBlock;
 use App\Rules\TimedEnd;
+use App\Support\Clock;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -115,7 +116,7 @@ class TimeBlockRequest extends FormRequest
         // A timed block stays on its day, so end_date is not read. 24:00 is the next midnight.
         $end = $this->string('end_time')->toString();
 
-        return $end === '24:00' ? $this->moment($date, '00:00')->addDay() : $this->moment($date, $end);
+        return Clock::minutes($end) === Clock::MINUTES_PER_DAY ? $this->moment($date, '00:00')->addDay() : $this->moment($date, $end);
     }
 
     public function reason(): ?string

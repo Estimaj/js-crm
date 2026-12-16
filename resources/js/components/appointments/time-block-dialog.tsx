@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { clock, DAY_END } from '@/lib/appointment-grid';
 import { router, useForm } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import { FormEventHandler, useState } from 'react';
 
 // One Time block as drawn on a single day of the grid, plus what the form needs to edit the whole block.
 export interface TimeBlockItem {
@@ -42,6 +42,10 @@ export default function TimeBlockDialog({
         reason: block?.reason ?? '',
     });
 
+    // Até ao dia is only on screen for an all-day block, so a timed form carries a date nobody chose.
+    // It counts as typed only once someone edited it, or when the block was already all day.
+    const [endDateTyped, setEndDateTyped] = useState(block?.all_day ?? false);
+
     // A time input stops at 23:59, so a block that runs until midnight is ticked: its end is 24:00.
     const untilMidnight = data.end_time === MIDNIGHT;
 
@@ -49,12 +53,12 @@ export default function TimeBlockDialog({
     transform(({ end_date, ...rest }) => (rest.all_day ? { ...rest, end_date } : rest));
 
     // An all-day block has no times, so ticking Dia inteiro drops a Fim that was typed before.
-    // Até ao dia keeps what was typed, unless it is before Data: then it starts at Data again.
+    // Até ao dia starts at Data, unless someone typed it: then it keeps that, unless it is before Data.
     const toggleAllDay = (allDay: boolean) =>
         setData((current) => ({
             ...current,
             all_day: allDay,
-            end_date: allDay && current.end_date < current.date ? current.date : current.end_date,
+            end_date: allDay && !(endDateTyped && current.end_date >= current.date) ? current.date : current.end_date,
             end_time: allDay ? '' : current.end_time,
         }));
 
@@ -114,7 +118,15 @@ export default function TimeBlockDialog({
                             <InputError message={errors.date} />
                         </FormField>
                         <FormField label="Até ao dia" htmlFor="block_end_date">
-                            <Input id="block_end_date" type="date" value={data.end_date} onChange={(e) => setData('end_date', e.target.value)} />
+                            <Input
+                                id="block_end_date"
+                                type="date"
+                                value={data.end_date}
+                                onChange={(e) => {
+                                    setEndDateTyped(true);
+                                    setData('end_date', e.target.value);
+                                }}
+                            />
                             <InputError message={errors.end_date} />
                         </FormField>
                     </div>
