@@ -49,10 +49,12 @@ export default function TimeBlockDialog({
     transform(({ end_date, ...rest }) => (rest.all_day ? { ...rest, end_date } : rest));
 
     // An all-day block has no times, so ticking Dia inteiro drops a Fim that was typed before.
+    // Até ao dia keeps what was typed, unless it is before Data: then it starts at Data again.
     const toggleAllDay = (allDay: boolean) =>
         setData((current) => ({
             ...current,
             all_day: allDay,
+            end_date: allDay && current.end_date < current.date ? current.date : current.end_date,
             end_time: allDay ? '' : current.end_time,
         }));
 
@@ -123,11 +125,11 @@ export default function TimeBlockDialog({
                             <InputError message={errors.date} />
                         </FormField>
                         <div className="grid grid-cols-2 gap-3">
-                            <FormField label="Início" htmlFor="block_start">
+                            <FormField label="Início" htmlFor="block_start" className="content-start">
                                 <Input id="block_start" type="time" value={data.start_time} onChange={(e) => setData('start_time', e.target.value)} />
                                 <InputError message={errors.start_time} />
                             </FormField>
-                            <FormField label="Fim" htmlFor="block_end">
+                            <FormField label="Fim" htmlFor="block_end" className="content-start">
                                 <Input
                                     id="block_end"
                                     type="time"
