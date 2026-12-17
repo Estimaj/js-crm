@@ -113,10 +113,11 @@ JS)[0];
                     ->keys('body', '{escape}')
                     ->waitUntilMissing('[role="dialog"]');
 
-                // Back to Semana: it scrolls sideways inside its card again, with the page still still.
+                // Back to Semana: it scrolls sideways inside its card again, with the page still.
+                // Semana has seven day headers and seven day columns, Dia one of each, so wait for more than seven cells.
                 $browser->click('[role="group"][aria-label="Vista"] button:last-child')
                     ->waitUntil("new URL(window.location.href).searchParams.get('view') === 'week'")
-                    ->waitUntil("document.querySelectorAll('[data-testid=\"appointments-grid\"] > div > div.border-l').length > 1");
+                    ->waitUntil("document.querySelectorAll('[data-testid=\"appointments-grid\"] > div > div.border-l').length > 7");
 
                 $backToWeek = $browser->script(self::MEASURE)[0];
                 $this->assertGreaterThan(0, $backToWeek['card'], 'Semana stopped scrolling sideways after switching back from Dia.');
