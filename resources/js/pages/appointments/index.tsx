@@ -18,6 +18,7 @@ import {
     SLOT_KEY,
     SLOT_SIZES,
 } from '@/lib/appointment-grid';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type ClientOption } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
@@ -220,11 +221,11 @@ export default function Appointments({
 
                 {/* Semana keeps its 640 px minimum and scrolls sideways on a phone. Dia drops it below 768 px, so the day fits the window. */}
                 <div
-                    data-testid="agenda-grid"
+                    data-testid="appointments-grid"
                     className="bg-card overflow-x-auto rounded-xl border border-[#ece7e1] shadow-[0_2px_6px_rgba(55,35,21,0.02)]"
                 >
                     <div
-                        className={`grid ${view === 'week' ? 'min-w-[640px]' : 'md:min-w-[640px]'}`}
+                        className={cn('grid', view === 'week' ? 'min-w-[640px]' : 'md:min-w-[640px]')}
                         style={{ gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` }}
                     >
                         <div className="border-b" />
@@ -284,10 +285,10 @@ export default function Appointments({
                                             className={`absolute inset-x-0 overflow-hidden border-l-2 border-[#a79a8e] px-1.5 py-1 text-left text-xs text-[#5f5349] ${STRIPES}`}
                                             style={blockBox(block.start, block.duration_minutes, grid_start)}
                                         >
-                                            <span className="block font-medium max-md:truncate">
+                                            <span className={cn('block font-medium', view === 'day' && 'max-md:truncate')}>
                                                 {block.all_day ? 'Dia inteiro' : blockRange(block.start, block.duration_minutes)}
                                             </span>
-                                            {block.reason && <span className="block max-md:truncate">{block.reason}</span>}
+                                            {block.reason && <span className={cn('block', view === 'day' && 'max-md:truncate')}>{block.reason}</span>}
                                         </button>
                                     ))}
 

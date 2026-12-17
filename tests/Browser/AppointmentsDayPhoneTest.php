@@ -2,6 +2,7 @@
 
 namespace Tests\Browser;
 
+use App\Models\Appointment;
 use App\Models\TimeBlock;
 use Illuminate\Support\Carbon;
 use Laravel\Dusk\Browser;
@@ -12,11 +13,11 @@ use Tests\DuskTestCase;
  * show with no sideways scroll in the card or the page. Semana still scrolls sideways inside
  * its card, and switching back to Dia shows the day from its left edge.
  */
-class AgendaDayPhoneTest extends DuskTestCase
+class AppointmentsDayPhoneTest extends DuskTestCase
 {
     /** The card's and the page's horizontal overflow, in pixels (zero or less means none). */
     private const MEASURE = <<<'JS'
-const card = document.querySelector('[data-testid="agenda-grid"]');
+const card = document.querySelector('[data-testid="appointments-grid"]');
 const root = document.documentElement;
 const grid = card.firstElementChild.getBoundingClientRect();
 return {
@@ -29,12 +30,26 @@ return {
 };
 JS;
 
-    public function test_dia_fits_a_phone_and_semana_still_scrolls_sideways(): void
+    private function signIn(Browser $browser): Browser
+    {
+        return $browser->visit('/login')
+            ->type('#email', 'test@example.com')
+            ->type('#password', 'password')
+            ->press('button[type="submit"]')
+            ->waitUntil("window.location.pathname !== '/login'", 15);
+    }
+
+    public function test_day_view_fits_a_phone_and_week_view_still_scrolls_sideways(): void
     {
         $day = Carbon::today();
-        $client = $this->clientCreated(['name' => 'Cliente com um nome muito muito comprido para caber na coluna do dia']);
-        $appointment = $this->appointmentOn($day);
-        $appointment->update(['client_id' => $client->id]);
+        $start = $day->copy()->setTime(9, 0);
+        $this->appointmentKept(Appointment::factory()->create([
+            'client_id' => $this->clientCreated(['name' => 'Cliente com um nome muito muito comprido para caber na coluna do dia'])->id,
+            'user_id' => $this->signedInStaff()->id,
+            'service_id' => $this->serviceCreated()->id,
+            'starts_at' => $start,
+            'ends_at' => $start->copy()->addHour(),
+        ]));
         $block = TimeBlock::factory()->create([
             'user_id' => $this->signedInStaff()->id,
             'starts_at' => $day->copy()->setTime(14, 0),
@@ -44,15 +59,10 @@ JS;
 
         try {
             $this->browse(function (Browser $browser) use ($day) {
-                $browser->resize(390, 844)
-                    ->visit('/login')
-                    ->type('#email', 'test@example.com')
-                    ->type('#password', 'password')
-                    ->press('button[type="submit"]')
-                    ->waitUntil("window.location.pathname !== '/login'", 15)
+                $this->signIn($browser->resize(390, 844))
                     // No view in the URL: the Agenda opens on Semana.
                     ->visit('/appointments')
-                    ->waitFor('[data-testid="agenda-grid"]')
+                    ->waitFor('[data-testid="appointments-grid"]')
                     ->assertSeeIn('[role="group"][aria-label="Vista"] button[aria-pressed="true"]', 'Semana');
 
                 $week = $browser->script(self::MEASURE)[0];
@@ -60,7 +70,7 @@ JS;
                 $this->assertLessThanOrEqual(0, $week['page'], 'Semana should not scroll the page sideways.');
 
                 // Scroll Semana sideways, then switch to Dia: the day shows from its left edge.
-                $browser->script("document.querySelector('[data-testid=\"agenda-grid\"]').scrollLeft = 200");
+                $browser->script("document.querySelector('[data-testid=\"appointments-grid\"]').scrollLeft = 200");
                 $browser->click('[role="group"][aria-label="Vista"] button:first-child')
                     ->waitFor('[role="group"][aria-label="Vista"] button[aria-pressed="true"]')
                     ->waitUntil("new URL(window.location.href).searchParams.get('view') === 'day'")
@@ -75,7 +85,7 @@ JS;
 
                 // Long text is cut off inside its box instead of widening the day column.
                 $overflowing = $browser->script(<<<'JS'
-return [...document.querySelectorAll('[data-testid="agenda-grid"] button.absolute')]
+return [...document.querySelectorAll('[data-testid="appointments-grid"] button.absolute')]
     .filter((button) => button.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length;
 JS)[0];
                 $this->assertSame(0, $overflowing, 'An Appointment or a Time block runs past the window.');
@@ -106,7 +116,7 @@ JS)[0];
                 // Back to Semana: it scrolls sideways inside its card again, with the page still still.
                 $browser->click('[role="group"][aria-label="Vista"] button:last-child')
                     ->waitUntil("new URL(window.location.href).searchParams.get('view') === 'week'")
-                    ->waitUntil("document.querySelectorAll('[data-testid=\"agenda-grid\"] > div > div.border-l').length > 1");
+                    ->waitUntil("document.querySelectorAll('[data-testid=\"appointments-grid\"] > div > div.border-l').length > 1");
 
                 $backToWeek = $browser->script(self::MEASURE)[0];
                 $this->assertGreaterThan(0, $backToWeek['card'], 'Semana stopped scrolling sideways after switching back from Dia.');
@@ -117,23 +127,18 @@ JS)[0];
         }
     }
 
-    public function test_dia_and_semana_do_not_scroll_sideways_on_desktop(): void
+    public function test_day_and_week_views_do_not_scroll_sideways_on_desktop(): void
     {
         $this->browse(function (Browser $browser) {
-            $browser->resize(1280, 800)
-                ->visit('/login')
-                ->type('#email', 'test@example.com')
-                ->type('#password', 'password')
-                ->press('button[type="submit"]')
-                ->waitUntil("window.location.pathname !== '/login'", 15)
+            $this->signIn($browser->resize(1280, 800))
                 ->visit('/appointments?view=week')
-                ->waitFor('[data-testid="agenda-grid"]');
+                ->waitFor('[data-testid="appointments-grid"]');
 
             $week = $browser->script(self::MEASURE)[0];
             $this->assertLessThanOrEqual(0, $week['card'], 'Semana scrolls sideways on desktop.');
             $this->assertLessThanOrEqual(0, $week['page'], 'Semana scrolls the page sideways on desktop.');
 
-            $browser->visit('/appointments?view=day')->waitFor('[data-testid="agenda-grid"]');
+            $browser->visit('/appointments?view=day')->waitFor('[data-testid="appointments-grid"]');
 
             $day = $browser->script(self::MEASURE)[0];
             $this->assertLessThanOrEqual(0, $day['card'], 'Dia scrolls sideways on desktop.');
