@@ -7,8 +7,8 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
- * The end of a timed Time block: a time of day, or 24:00 (the midnight that
- * closes the block's day). Nothing later, since a timed block stays on one day.
+ * The end of a timed Time block: a time of day before midnight. A timed block
+ * stays on one day, so 24:00, the midnight itself, is refused as well.
  */
 class TimedEnd implements ValidationRule
 {
@@ -20,7 +20,7 @@ class TimedEnd implements ValidationRule
             return;
         }
 
-        if (Clock::minutes($value) > Clock::MINUTES_PER_DAY) {
+        if (Clock::minutes($value) >= Clock::MINUTES_PER_DAY) {
             $fail('O fim não pode passar da meia-noite.');
         }
     }

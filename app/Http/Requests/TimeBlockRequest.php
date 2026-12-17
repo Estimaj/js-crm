@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Concerns\TrimsToNull;
 use App\Models\TimeBlock;
 use App\Rules\TimedEnd;
-use App\Support\Clock;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -42,7 +41,7 @@ class TimeBlockRequest extends FormRequest
             // Only a whole-day block has an end date: a timed block's is never read, so it never refuses the save.
             'end_date' => $timed ? [] : ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
             'start_time' => [$timed ? 'required' : 'nullable', 'date_format:H:i'],
-            // A timed block ends by midnight, so 24:00 is allowed and nothing later.
+            // A timed block ends before midnight: 23:59 at the latest.
             'end_time' => [$timed ? 'required' : 'nullable', $timed ? new TimedEnd : 'date_format:H:i'],
             'reason' => ['nullable', 'string', 'max:255'],
         ];
@@ -78,13 +77,6 @@ class TimeBlockRequest extends FormRequest
                     ? 'O fim tem de ser depois do início. Um bloqueio não pode passar da meia-noite.'
                     : 'O fim tem de ser depois do início.';
                 $validator->errors()->add('end_time', $message);
-
-                return;
-            }
-
-            // Midnight to midnight is stored as a whole-day block, so a timed one would reopen as Dia inteiro.
-            if (! $this->boolean('all_day') && $this->startsAt()->isStartOfDay() && $this->endsAt()->isStartOfDay()) {
-                $validator->errors()->add('end_time', 'Das 00:00 às 24:00 é o dia inteiro: use Dia inteiro.');
             }
         }];
     }
@@ -113,10 +105,8 @@ class TimeBlockRequest extends FormRequest
             return $this->moment($last, '00:00')->addDay();
         }
 
-        // A timed block stays on its day, so end_date is not read. 24:00 is the next midnight.
-        $end = $this->string('end_time')->toString();
-
-        return Clock::minutes($end) === Clock::MINUTES_PER_DAY ? $this->moment($date, '00:00')->addDay() : $this->moment($date, $end);
+        // A timed block stays on its day, so end_date is not read.
+        return $this->moment($date, $this->string('end_time')->toString());
     }
 
     public function reason(): ?string
