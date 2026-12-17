@@ -4,6 +4,7 @@ namespace App\Services\Appointments;
 
 use App\Enums\Weekday;
 use App\Models\Setting;
+use App\Support\Clock;
 use Carbon\CarbonInterface;
 
 /**
@@ -40,20 +41,13 @@ final class GreyTimeService
     private function forDay(Setting $settings, CarbonInterface $day): array
     {
         if (! $settings->getAttribute(Setting::flag(Weekday::from($day->isoWeekday())))) {
-            return [['start' => 0, 'end' => 1440]];
+            return [['start' => 0, 'end' => Clock::MINUTES_PER_DAY]];
         }
 
         return array_values(array_filter([
-            ['start' => 0, 'end' => $this->minutes($settings->opening_time)],
-            ['start' => $this->minutes($settings->lunch_start), 'end' => $this->minutes($settings->lunch_end)],
-            ['start' => $this->minutes($settings->closing_time), 'end' => 1440],
+            ['start' => 0, 'end' => Clock::minutes($settings->opening_time)],
+            ['start' => Clock::minutes($settings->lunch_start), 'end' => Clock::minutes($settings->lunch_end)],
+            ['start' => Clock::minutes($settings->closing_time), 'end' => Clock::MINUTES_PER_DAY],
         ], fn (array $range) => $range['end'] > $range['start']));
-    }
-
-    private function minutes(string $time): int
-    {
-        [$hours, $minutes] = array_map('intval', explode(':', $time));
-
-        return $hours * 60 + $minutes;
     }
 }
