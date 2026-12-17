@@ -79,6 +79,6 @@ Remove the entry in the PR that pays the debt.
 ### The Agenda's Time block shaping sits in the controller
 
 - **Where**: `AppointmentsController::timeBlocks()` in `app/Http/Controllers/AppointmentsController.php`, with `services()`, `date()` and `minutes()` beside it.
-- **Shortcut**: The controller clips each Time block to the days it covers, shapes the rows the page reads and maps a timed block that ends at midnight to `end_time` 24:00 on its own day.
-- **Why**: The method was already there when #462 added the 24:00 mapping, and moving it would have widened that ticket past its acceptance criteria.
+- **Shortcut**: The controller clips each Time block to the days it covers, shapes the rows the page reads and maps a timed block that ends at midnight to `end_time` 23:59 on its own day.
+- **Why**: The method was already there when #462 added the midnight mapping, and moving it would have widened that ticket past its acceptance criteria.
 - **Fix**: Move `timeBlocks()` into a service in `app/Services/Appointments/` beside `GridStartService`, keep `tests/Feature/Appointments/TimeBlocksTest.php` as its tests, and have the controller call it. No issue tracks it yet.

@@ -62,32 +62,10 @@ describe('TimeBlockDialog fields', () => {
         expect(queryField('Até ao dia')).toBeNull();
     });
 
-    it('ends a timed block at 24:00 when Até à meia-noite is ticked', () => {
+    it('has no Até à meia-noite tick, since a timed Fim stops at 23:59', () => {
         renderDialog();
 
-        fireEvent.click(screen.getByLabelText('Até à meia-noite'));
-
-        expect(field('Fim').disabled).toBe(true);
-
-        save();
-
-        expect(sent()).toMatchObject({ data: { all_day: false, start_time: '10:00', end_time: '24:00' } });
-    });
-
-    it('opens a block ending at midnight with Até à meia-noite ticked', () => {
-        renderDialog({ ...timedBlock, end_date: '2026-03-02', end_time: '24:00' });
-
-        expect(field('Até à meia-noite').checked).toBe(true);
-    });
-
-    it('clears the Fim when Até à meia-noite is unticked again', () => {
-        renderDialog();
-
-        fireEvent.click(screen.getByLabelText('Até à meia-noite'));
-        fireEvent.click(screen.getByLabelText('Até à meia-noite'));
-
-        expect(field('Fim').value).toBe('');
-        expect(field('Fim').disabled).toBe(false);
+        expect(screen.queryByLabelText('Até à meia-noite')).toBeNull();
     });
 
     it('shows the start and end time when the block is timed', () => {
@@ -95,6 +73,13 @@ describe('TimeBlockDialog fields', () => {
 
         expect(field('Início').value).toBe('10:00');
         expect(field('Fim').value).toBe('');
+        expect(field('Fim').disabled).toBe(false);
+    });
+
+    it('opens a block that ends at 23:59 with that Fim', () => {
+        renderDialog({ ...timedBlock, end_date: '2026-03-02', end_time: '23:59' });
+
+        expect(field('Fim').value).toBe('23:59');
     });
 
     it('labels the end date "Até ao dia" and hides the times when the block is all day', () => {
@@ -130,6 +115,19 @@ describe('TimeBlockDialog save', () => {
             data: { all_day: false, date: '2026-03-02', start_time: '10:00', end_time: '12:30' },
         });
         expect(sent().data).not.toHaveProperty('end_date');
+    });
+
+    it('sends a Fim of 23:59 for a block that runs to the end of the day', () => {
+        renderDialog();
+
+        setField('Fim', '23:59');
+        save();
+
+        expect(sent()).toMatchObject({
+            url: '/appointments/time-blocks',
+            method: 'post',
+            data: { all_day: false, start_time: '10:00', end_time: '23:59' },
+        });
     });
 
     it('keeps the Até ao dia a staff member typed when Dia inteiro is unticked and ticked again', () => {

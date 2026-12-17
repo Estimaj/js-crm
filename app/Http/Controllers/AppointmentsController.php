@@ -172,7 +172,8 @@ class AppointmentsController extends Controller
         foreach ($blocks as $block) {
             $starts = CarbonImmutable::instance($block->starts_at);
             $ends = CarbonImmutable::instance($block->ends_at);
-            // A timed block ending at midnight is reported as ending at 24:00 on its own day.
+            // A timed block ending at midnight is reported as ending at 23:59 on its own day, the latest time the form can hold.
+            // The grid still draws it to midnight, from its real end.
             $endsAtMidnight = ! $block->isWholeDay() && $ends->isStartOfDay();
 
             for ($offset = 0; $offset < $dayCount; $offset++) {
@@ -198,7 +199,7 @@ class AppointmentsController extends Controller
                     'start_time' => $starts->format('H:i'),
                     // A whole-day block ends at midnight: the last day is the one before.
                     'end_date' => (($block->isWholeDay() || $endsAtMidnight) ? $ends->subDay() : $ends)->toDateString(),
-                    'end_time' => $endsAtMidnight ? '24:00' : $ends->format('H:i'),
+                    'end_time' => $endsAtMidnight ? '23:59' : $ends->format('H:i'),
                 ];
             }
         }

@@ -4,6 +4,7 @@ import {
     PX_PER_MINUTE,
     appointmentBox,
     blockBox,
+    blockRange,
     clock,
     duration,
     gridHours,
@@ -76,6 +77,21 @@ describe('clock', () => {
 
     it('writes the end of the day as 24:00', () => {
         expect(clock(24 * 60)).toBe('24:00');
+    });
+});
+
+describe('blockRange', () => {
+    it('labels a block that runs to midnight as ending at 23:59, the Fim the form holds', () => {
+        expect(blockRange(22 * 60, 120)).toBe('22:00–23:59');
+    });
+
+    it('labels a block that already ends at 23:59 the same way', () => {
+        expect(blockRange(18 * 60, 23 * 60 + 59 - 18 * 60)).toBe('18:00–23:59');
+    });
+
+    it('labels a block that ends before midnight as it is', () => {
+        expect(blockRange(9 * 60, 90)).toBe('09:00–10:30');
+        expect(blockRange(23 * 60, 58)).toBe('23:00–23:58');
     });
 });
 
