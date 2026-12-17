@@ -4,6 +4,8 @@ namespace App\Http\Requests;
 
 use App\Concerns\TrimsToNull;
 use App\Models\TimeBlock;
+use App\Rules\TimedEnd;
+use App\Support\Clock;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,8 +13,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 
 /**
- * Creates or edits a Time block: a start and an end, or whole days (the date
- * up to and including end_date).
+ * Creates or edits a Time block: a start and an end on one day, or whole days
+ * (the date up to and including end_date). The end date applies only to
+ * whole days: a timed block never spans two days.
  */
 class TimeBlockRequest extends FormRequest
 {
@@ -36,9 +39,11 @@ class TimeBlockRequest extends FormRequest
         return [
             'all_day' => ['boolean'],
             'date' => ['required', 'date_format:Y-m-d'],
-            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
+            // Only a whole-day block has an end date: a timed block's is never read, so it never refuses the save.
+            'end_date' => $timed ? [] : ['nullable', 'date_format:Y-m-d', 'after_or_equal:date'],
             'start_time' => [$timed ? 'required' : 'nullable', 'date_format:H:i'],
-            'end_time' => [$timed ? 'required' : 'nullable', 'date_format:H:i'],
+            // A timed block ends by midnight, so 24:00 is allowed and nothing later.
+            'end_time' => [$timed ? 'required' : 'nullable', $timed ? new TimedEnd : 'date_format:H:i'],
             'reason' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -68,7 +73,18 @@ class TimeBlockRequest extends FormRequest
             }
 
             if ($this->endsAt() <= $this->startsAt()) {
-                $validator->errors()->add('end_time', 'O fim tem de ser depois do início.');
+                // The form cannot enter a time past midnight, so a timed end before its start is often an attempt at one.
+                $message = ! $this->boolean('all_day') && $this->endsAt() < $this->startsAt()
+                    ? 'O fim tem de ser depois do início. Um bloqueio não pode passar da meia-noite.'
+                    : 'O fim tem de ser depois do início.';
+                $validator->errors()->add('end_time', $message);
+
+                return;
+            }
+
+            // Midnight to midnight is stored as a whole-day block, so a timed one would reopen as Dia inteiro.
+            if (! $this->boolean('all_day') && $this->startsAt()->isStartOfDay() && $this->endsAt()->isStartOfDay()) {
+                $validator->errors()->add('end_time', 'Das 00:00 às 24:00 é o dia inteiro: use Dia inteiro.');
             }
         }];
     }
@@ -89,13 +105,18 @@ class TimeBlockRequest extends FormRequest
 
     public function endsAt(): CarbonImmutable
     {
-        $day = $this->filled('end_date') ? $this->string('end_date')->toString() : $this->string('date')->toString();
+        $date = $this->string('date')->toString();
 
         if ($this->boolean('all_day')) {
-            return $this->moment($day, '00:00')->addDay();
+            $last = $this->filled('end_date') ? $this->string('end_date')->toString() : $date;
+
+            return $this->moment($last, '00:00')->addDay();
         }
 
-        return $this->moment($day, $this->string('end_time')->toString());
+        // A timed block stays on its day, so end_date is not read. 24:00 is the next midnight.
+        $end = $this->string('end_time')->toString();
+
+        return Clock::minutes($end) === Clock::MINUTES_PER_DAY ? $this->moment($date, '00:00')->addDay() : $this->moment($date, $end);
     }
 
     public function reason(): ?string
