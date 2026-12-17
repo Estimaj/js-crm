@@ -77,3 +77,11 @@ export function blockBox(start: number, durationMinutes: number, gridStart: numb
         height: Math.max(0, durationMinutes - Math.max(0, gridStart - start)) * PX_PER_MINUTE,
     };
 }
+
+/**
+ * A time block's range as its label shows it. A block that runs to midnight ends at 23:59, the latest time the form can hold,
+ * so the label matches the Fim in the form. Its box still reaches the bottom of the grid.
+ */
+export function blockRange(start: number, durationMinutes: number): string {
+    return `${clock(start)}–${clock(Math.min(start + durationMinutes, DAY_END - 1))}`;
+}

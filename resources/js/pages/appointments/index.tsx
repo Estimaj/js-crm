@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/app-layout';
 import {
     appointmentBox,
     blockBox,
+    blockRange,
     clock,
     duration,
     gridHours,
@@ -277,9 +278,7 @@ export default function Appointments({
                                             style={blockBox(block.start, block.duration_minutes, grid_start)}
                                         >
                                             <span className="block font-medium">
-                                                {block.all_day
-                                                    ? 'Dia inteiro'
-                                                    : `${clock(block.start)}–${clock(block.start + block.duration_minutes)}`}
+                                                {block.all_day ? 'Dia inteiro' : blockRange(block.start, block.duration_minutes)}
                                             </span>
                                             {block.reason && <span className="block">{block.reason}</span>}
                                         </button>
