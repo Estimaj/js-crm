@@ -99,6 +99,7 @@ export default function Appointments({
     days,
     appointments,
     grid_start,
+    default_start_time,
     grey_ranges,
     time_blocks,
     clients,
@@ -113,6 +114,8 @@ export default function Appointments({
     appointments: AppointmentItem[];
     /** Minutes since midnight where the grid starts: the earlier of morning opening and the earliest counted item. It ends at midnight. */
     grid_start: number;
+    /** HH:MM a new Appointment starts at: morning opening. */
+    default_start_time: string;
     /** Minutes since midnight outside Client hours, per shown day. */
     grey_ranges: Record<string, { start: number; end: number }[]>;
     time_blocks: TimeBlockItem[];
@@ -126,7 +129,7 @@ export default function Appointments({
         // Coming from a client history's or the Dashboard's "Nova marcação": booking is already open (for that Client, if any).
         book_client === null && !book_new
             ? null
-            : { type: 'book', date: view === 'day' ? date : today, time: '09:00', clientId: book_client ?? undefined },
+            : { type: 'book', date: view === 'day' ? date : today, time: default_start_time, clientId: book_client ?? undefined },
     );
 
     const go = (params: { view?: string; date?: string }) =>
@@ -162,7 +165,7 @@ export default function Appointments({
 
             <div>
                 <PageHeader label="Marcações e disponibilidade" title="Agenda" subtitle={longDate(date)}>
-                    <Button onClick={() => setDialog({ type: 'book', date: view === 'day' ? date : today, time: '09:00' })}>
+                    <Button onClick={() => setDialog({ type: 'book', date: view === 'day' ? date : today, time: default_start_time })}>
                         <Plus /> Nova marcação
                     </Button>
                 </PageHeader>

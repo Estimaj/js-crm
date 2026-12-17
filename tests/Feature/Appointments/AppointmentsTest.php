@@ -390,12 +390,69 @@ class AppointmentsTest extends TestCase
         $post(['client_id' => $gone->id])->assertSessionHasErrors('client_id');
         $post(['date' => 'amanhã'])->assertSessionHasErrors('date');
         $post(['start_time' => '4:59'])->assertSessionHasErrors('start_time');
-        $post(['start_time' => '04:45'])->assertSessionHasErrors('start_time');
         $post(['start_time' => '23:30'])->assertSessionHasErrors('duration_minutes');
         $post(['duration_minutes' => '0'])->assertSessionHasErrors('duration_minutes');
         $post(['price' => 'barato'])->assertSessionHasErrors('price');
 
         $this->assertSame(0, Appointment::query()->count());
+    }
+
+    public function test_an_appointment_may_start_at_four_in_the_morning_or_at_midnight(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 60]);
+
+        foreach (['04:00', '00:00'] as $time) {
+            $this->actingAs($this->user)
+                ->post('/appointments', $this->booking($client, $service, ['start_time' => $time]))
+                ->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(
+            ['2026-11-23 00:00:00', '2026-11-23 04:00:00'],
+            Appointment::query()->orderBy('starts_at')->pluck('starts_at')->map->toDateTimeString()->all(),
+        );
+    }
+
+    public function test_an_early_appointment_shows_in_the_agenda_and_the_day_starts_at_or_before_it(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 60]);
+
+        $this->actingAs($this->user)
+            ->post('/appointments', $this->booking($client, $service, ['start_time' => '04:00']))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->user)
+            ->get('/appointments?view=day&date=2026-11-23')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('appointments', 1)
+                ->where('grid_start', 4 * 60));
+    }
+
+    public function test_an_appointment_that_would_end_after_midnight_is_refused(): void
+    {
+        $client = Client::factory()->create();
+        $service = Service::factory()->create(['duration_minutes' => 60]);
+
+        $this->actingAs($this->user)
+            ->post('/appointments', $this->booking($client, $service, ['start_time' => '23:30']))
+            ->assertSessionHasErrors(['duration_minutes' => 'A marcação tem de terminar até às 24:00.']);
+
+        $this->assertSame(0, Appointment::query()->count());
+    }
+
+    public function test_the_default_start_time_is_morning_opening_and_follows_a_change(): void
+    {
+        $this->actingAs($this->user)
+            ->get('/appointments')
+            ->assertInertia(fn (Assert $page) => $page->where('default_start_time', '09:00'));
+
+        Setting::current()->update(['opening_time' => '08:30']);
+
+        $this->actingAs($this->user)
+            ->get('/appointments')
+            ->assertInertia(fn (Assert $page) => $page->where('default_start_time', '08:30'));
     }
 
     public function test_an_appointment_may_end_exactly_at_midnight(): void

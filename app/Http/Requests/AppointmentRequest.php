@@ -23,8 +23,6 @@ class AppointmentRequest extends FormRequest
 {
     use TrimsToNull;
 
-    public const DAY_START = '05:00';
-
     /** Only the Staff member who booked an Appointment can edit it. */
     public function authorize(): bool
     {
@@ -50,7 +48,7 @@ class AppointmentRequest extends FormRequest
             // An Appointment keeps its own archived Service.
             'service_id' => ['required', 'integer', Service::selectableExists($appointment?->service_id)],
             'date' => ['required', 'date_format:Y-m-d'],
-            'start_time' => ['required', 'date_format:H:i', 'after_or_equal:'.self::DAY_START],
+            'start_time' => ['required', 'date_format:H:i'],
             'duration_minutes' => [$required, 'integer', 'min:1', 'max:1440'],
             'price' => [$required, 'string', new MoneyFormat],
             'colour_formula' => ['nullable', 'string', 'max:5000'],
@@ -83,7 +81,6 @@ class AppointmentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'start_time.after_or_equal' => 'A agenda começa às 05:00.',
             'client_id.required_without' => 'Escolha um cliente ou indique o nome de um novo.',
             'new_client_name.required_without' => 'Escolha um cliente ou indique o nome de um novo.',
         ];
