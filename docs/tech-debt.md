@@ -27,6 +27,13 @@ Remove the entry in the PR that pays the debt.
 - **Why**: Each test was written on its own and copied the steps of the one before.
 - **Fix**: Add one sign-in helper to the `CreatesAppointments` trait and have the browser tests call it. No issue tracks it yet.
 
+### Saving a Service takes no lock on its category
+
+- **Where**: `ServiceCategoryService::delete` in `app/Services/Services/ServiceCategoryService.php`, and `create` and `update` in `app/Services/Services/ServiceDeskService.php`.
+- **Shortcut**: Archiving a category checks for active Services and archives it in one transaction that locks the category row. Saving a Service takes no lock on that row, so a Service saved into the category while it is being archived can land after the check and leave an active Service in an archived category.
+- **Why**: The window is a few milliseconds in a one-salon install, and locking the category on every Service save is more than #477 set out to change.
+- **Fix**: Lock the category row (`lockForUpdate`) in `ServiceDeskService::create` and `update` too, and have them refuse an archived category. No issue tracks it yet.
+
 ### Client search rules have no unit tests
 
 - **Where**: `resources/js/lib/option-search.ts` (the shared select's matching, with the phone-digit rule), `resources/js/components/searchable-select.tsx` (the list's highlight and the keyboard), `resources/js/components/appointments/client-field.tsx` (the Cliente field's "+ Novo cliente" pick), `resources/js/components/appointments/appointment-dialog.tsx` (`pickNewClient`, which fills Telefone or Nome from the search text) and `tests/Browser/AppointmentClientSearchTest.php`.
