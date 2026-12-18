@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Services\Services\ServiceDeskService;
 use App\Services\Services\ServiceFiguresService;
 use App\Support\Format;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,24 +22,30 @@ use Inertia\Response;
 class ServicesController extends Controller
 {
     /**
-     * The `category` filter narrows the list to one active Service category.
+     * The `category` filter narrows the list to one active Service category: an
+     * archived or unknown one shows every Service. The `search` filter keeps the
+     * Services whose name contains the text, ignoring case. The two combine.
      */
     public function index(Request $request, ServiceFiguresService $figures): Response
     {
         $hourlyRate = Setting::current()->hourly_rate;
-        $category = $request->integer('category') ?: null;
+        $categories = $this->activeCategories();
+        $category = $categories->contains('id', $request->integer('category')) ? $request->integer('category') : null;
+        $search = trim($request->string('search')->toString());
 
         $services = Service::query()
             ->with(['serviceProducts.product', 'category'])
             ->when($category, fn ($query, int $id) => $query->where('service_category_id', $id))
+            ->when($search !== '', fn ($query) => $query->whereRaw("name LIKE ? ESCAPE '!'", [Like::contains($search)]))
             ->orderBy('name')
             ->get()
             ->map(fn (Service $service): array => $figures->row($service, $hourlyRate));
 
         return Inertia::render('services/index', [
             'services' => $services,
-            'categories' => $this->activeCategories(),
+            'categories' => $categories,
             'category' => $category,
+            'search' => $search,
         ]);
     }
 

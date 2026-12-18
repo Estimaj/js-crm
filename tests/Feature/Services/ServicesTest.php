@@ -136,6 +136,118 @@ class ServicesTest extends TestCase
                 ->where('category', null));
     }
 
+    public function test_the_name_search_finds_services_by_part_of_their_name_ignoring_case(): void
+    {
+        Service::factory()->create(['name' => 'Corte de Cabelo']);
+        Service::factory()->create(['name' => 'Manicure']);
+
+        $this->actingAs($this->user)
+            ->get('/services?search=CABELO')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 1)
+                ->where('services.0.name', 'Corte de Cabelo')
+                ->where('search', 'CABELO'));
+
+        $this->actingAs($this->user)
+            ->get('/services?search=+nicu+')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 1)
+                ->where('services.0.name', 'Manicure')
+                ->where('search', 'nicu'));
+
+        $this->actingAs($this->user)
+            ->get('/services?search=zzz')
+            ->assertInertia(fn (Assert $page) => $page->has('services', 0));
+
+        $this->actingAs($this->user)
+            ->get('/services')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 2)
+                ->where('search', ''));
+    }
+
+    public function test_the_name_search_treats_wildcards_as_plain_text(): void
+    {
+        Service::factory()->create(['name' => 'Corte 100% bio']);
+        Service::factory()->create(['name' => 'Corte normal']);
+
+        $this->actingAs($this->user)
+            ->get('/services?search=100%25')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 1)
+                ->where('services.0.name', 'Corte 100% bio'));
+
+        $this->actingAs($this->user)
+            ->get('/services?search=%25')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 1)
+                ->where('services.0.name', 'Corte 100% bio'));
+    }
+
+    public function test_the_category_and_the_name_search_combine(): void
+    {
+        $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
+        Service::factory()->create(['name' => 'Corte', 'service_category_id' => $hair->id]);
+        Service::factory()->create(['name' => 'Corte de unhas', 'service_category_id' => $nails->id]);
+        Service::factory()->create(['name' => 'Manicure', 'service_category_id' => $nails->id]);
+
+        $this->actingAs($this->user)
+            ->get('/services?category='.$nails->id.'&search=corte')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 1)
+                ->where('services.0.name', 'Corte de unhas')
+                ->where('category', $nails->id)
+                ->where('search', 'corte'));
+
+        $this->actingAs($this->user)
+            ->get('/services?category='.$hair->id.'&search=manicure')
+            ->assertInertia(fn (Assert $page) => $page->has('services', 0));
+    }
+
+    public function test_an_archived_category_in_the_address_shows_all_services(): void
+    {
+        $archived = ServiceCategory::factory()->create(['name' => 'Antiga']);
+        $active = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        Service::factory()->create(['name' => 'Corte', 'service_category_id' => $archived->id]);
+        Service::factory()->create(['name' => 'Brushing', 'service_category_id' => $active->id]);
+        $archived->delete();
+
+        $this->actingAs($this->user)
+            ->get('/services?category='.$archived->id)
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 2)
+                ->where('category', null));
+
+        $this->actingAs($this->user)
+            ->get('/services?category=9999')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 2)
+                ->where('category', null));
+    }
+
+    public function test_the_list_is_sorted_by_service_name_with_or_without_filters(): void
+    {
+        $category = ServiceCategory::factory()->create();
+        foreach (['Tinta', 'Brushing', 'Corte'] as $name) {
+            Service::factory()->create(['name' => $name, 'service_category_id' => $category->id]);
+        }
+
+        $this->actingAs($this->user)
+            ->get('/services')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('services.0.name', 'Brushing')
+                ->where('services.1.name', 'Corte')
+                ->where('services.2.name', 'Tinta'));
+
+        $this->actingAs($this->user)
+            ->get('/services?category='.$category->id.'&search=r')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('services', 2)
+                ->where('services.0.name', 'Brushing')
+                ->where('services.1.name', 'Corte'));
+    }
+
     public function test_the_category_filter_offers_only_active_categories(): void
     {
         ServiceCategory::factory()->create(['name' => 'Cabelo']);
