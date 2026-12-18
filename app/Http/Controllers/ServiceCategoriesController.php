@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ServiceCategoryDeleteRequest;
 use App\Http\Requests\ServiceCategoryRequest;
 use App\Http\Requests\ServiceCategoryRestoreRequest;
 use App\Models\ServiceCategory;
@@ -40,7 +39,7 @@ class ServiceCategoriesController extends Controller
      * Refuses a category with active Services. Otherwise removes an unused category; one that only archived
      * Services or Appointments hold is archived instead (they keep it) and the page says so.
      */
-    public function destroy(ServiceCategoryDeleteRequest $request, ServiceCategory $category): RedirectResponse
+    public function destroy(ServiceCategory $category): RedirectResponse
     {
         $removed = $this->categories->delete($category);
 

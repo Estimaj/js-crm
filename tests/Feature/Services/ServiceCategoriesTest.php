@@ -88,7 +88,7 @@ class ServiceCategoriesTest extends TestCase
         Service::factory()->count(2)->create(['service_category_id' => $category->id]);
         Service::factory()->create(['service_category_id' => $category->id])->delete();
 
-        $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
+        $this->actingAs($this->user)->from('/service-categories')->delete('/service-categories/'.$category->id)
             ->assertRedirect('/service-categories')
             ->assertSessionHasErrors(['category' => 'Não é possível eliminar "Cabelo": tem 2 serviços ativos.'])
             ->assertSessionMissing('notice');
@@ -101,7 +101,7 @@ class ServiceCategoriesTest extends TestCase
         $category = ServiceCategory::factory()->create(['name' => 'Unhas']);
         Service::factory()->create(['service_category_id' => $category->id]);
 
-        $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
+        $this->actingAs($this->user)->from('/service-categories')->delete('/service-categories/'.$category->id)
             ->assertSessionHasErrors(['category' => 'Não é possível eliminar "Unhas": tem 1 serviço ativo.']);
     }
 
