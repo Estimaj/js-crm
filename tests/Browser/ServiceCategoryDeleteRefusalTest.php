@@ -19,8 +19,10 @@ class ServiceCategoryDeleteRefusalTest extends DuskTestCase
         $this->serviceCreated(['service_category_id' => $category->id]);
         $this->serviceCreated(['service_category_id' => $category->id]);
         $button = 'button[aria-label="Eliminar '.$category->name.'"]';
+        $row = '//tr[.//button[@aria-label="Eliminar '.$category->name.'"]]';
+        $refusal = 'Não é possível eliminar "'.$category->name.'": tem 2 serviços ativos.';
 
-        $this->browse(function (Browser $browser) use ($category, $button) {
+        $this->browse(function (Browser $browser) use ($button, $row, $refusal) {
             $browser->resize(1280, 800)
                 ->visit('/login')
                 ->type('#email', 'test@example.com')
@@ -34,8 +36,8 @@ class ServiceCategoryDeleteRefusalTest extends DuskTestCase
                 ->assertSeeIn('[role="dialog"]', 'Uma categoria com serviços ativos não pode ser eliminada.')
                 ->click('//*[@role="dialog"]//button[normalize-space()="Eliminar"]')
                 ->waitUntilMissing('[role="dialog"]')
-                ->waitForText('Não é possível eliminar "'.$category->name.'": tem 2 serviços ativos.')
-                ->assertSee($category->name);
+                ->waitForText($refusal)
+                ->assertSeeIn($row, $refusal);
         });
 
         $this->assertNull(ServiceCategory::withTrashed()->findOrFail($category->id)->deleted_at);
