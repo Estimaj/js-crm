@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ServiceCategoryReplaceRequest;
 use App\Http\Requests\ServiceCategoryRequest;
 use App\Http\Requests\ServiceCategoryRestoreRequest;
 use App\Models\ServiceCategory;
@@ -37,11 +36,19 @@ class ServiceCategoriesController extends Controller
     }
 
     /**
-     * Removes an unused category; a used one is archived instead (its Services
-     * and Appointments keep it) and the page says so.
+     * Refuses a category with active Services. Otherwise removes an unused category; one that only archived
+     * Services or Appointments hold is archived instead (they keep it) and the page says so.
      */
     public function destroy(ServiceCategory $category): RedirectResponse
     {
+        $active = $this->categories->activeServiceCount($category);
+
+        if ($active > 0) {
+            return to_route('service-categories.index')->withErrors([
+                'category' => sprintf('Não é possível eliminar "%s": tem %d %s.', $category->name, $active, $active === 1 ? 'serviço ativo' : 'serviços ativos'),
+            ]);
+        }
+
         $removed = $this->categories->delete($category);
 
         return to_route('service-categories.index')->with('notice', $removed
@@ -57,22 +64,5 @@ class ServiceCategoriesController extends Controller
         $this->categories->restore($category);
 
         return to_route('service-categories.index');
-    }
-
-    /**
-     * Moves every Service of this category (archived ones too) to another
-     * active category. Appointments keep the category they were booked with.
-     */
-    public function replace(ServiceCategoryReplaceRequest $request, ServiceCategory $category): RedirectResponse
-    {
-        $target = $request->target();
-        $moved = $this->categories->replace($category, $target);
-
-        return to_route('service-categories.index')->with('notice', sprintf(
-            '%d %s para "%s".',
-            $moved,
-            $moved === 1 ? 'serviço movido' : 'serviços movidos',
-            $target->name,
-        ));
     }
 }

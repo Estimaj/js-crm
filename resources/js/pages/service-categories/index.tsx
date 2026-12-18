@@ -1,16 +1,14 @@
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
-import SearchableSelect from '@/components/searchable-select';
 import { TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
-import { type SelectOption } from '@/lib/option-search';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { FormEventHandler, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Serviços e Preços', href: '/services' },
@@ -74,72 +72,9 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
     );
 }
 
-function ReplaceForm({ category, targets, onDone }: { category: CategoryRow; targets: CategoryRow[]; onDone: () => void }) {
-    const { data, setData, post, errors, processing, clearErrors } = useForm({ target_id: '' });
-    const selectId = useId();
-    const targetOptions: SelectOption[] = targets.map((target) => ({ value: String(target.id), label: target.name }));
-
-    // A chosen target that is archived or deleted while the form is open drops out of the list: forget it.
-    useEffect(() => {
-        if (data.target_id !== '' && !targets.some((t) => String(t.id) === data.target_id)) {
-            setData('target_id', '');
-            clearErrors();
-        }
-    }, [targets, data.target_id, setData, clearErrors]);
-
-    // A refusal from the server sets the error while the list refreshes (processing); any other change to the
-    // list, such as a category restored elsewhere, makes an old target error stale.
-    const targetsKey = targets.map((t) => t.id).join(',');
-    const processingRef = useRef(processing);
-    processingRef.current = processing;
-    useEffect(() => {
-        if (!processingRef.current) {
-            clearErrors('target_id');
-        }
-    }, [targetsKey, clearErrors]);
-
-    const submit: FormEventHandler = (e) => {
-        e.preventDefault();
-        post(`/service-categories/${category.id}/replace`, { preserveScroll: true, onSuccess: onDone });
-    };
-
-    return (
-        <form onSubmit={submit} className="flex flex-wrap items-start gap-2">
-            <FormField label={`Mover os serviços de ${category.name} para:`} htmlFor={selectId} className="min-w-0 flex-1 basis-full sm:basis-48">
-                <SearchableSelect
-                    id={selectId}
-                    options={targetOptions}
-                    value={data.target_id}
-                    onChange={(value) => {
-                        setData('target_id', value);
-                        clearErrors('target_id');
-                    }}
-                    placeholder="Escolha uma categoria…"
-                    emptyText="Nenhuma categoria encontrada."
-                    label={`Mover os serviços de ${category.name} para:`}
-                />
-                {/* With no active target left, the "choose another" error would contradict the line below it. */}
-                <InputError message={targets.length === 0 ? undefined : errors.target_id} />
-                {targets.length === 0 && (
-                    <p className="text-muted-foreground text-sm break-words whitespace-normal">
-                        Não há outra categoria ativa para receber os serviços.
-                    </p>
-                )}
-            </FormField>
-            <Button type="submit" disabled={processing || targets.length === 0}>
-                Substituir
-            </Button>
-            <Button type="button" variant="outline" onClick={onDone}>
-                Cancelar
-            </Button>
-        </form>
-    );
-}
-
 export default function ServiceCategoriesIndex({ categories }: { categories: CategoryRow[] }) {
-    // One inline form at a time: rename or replace, on a single row.
-    const [open, setOpen] = useState<{ kind: 'rename' | 'replace'; id: number } | null>(null);
-    const activeIds = useMemo(() => categories.filter((c) => !c.archived).map((c) => c.id), [categories]);
+    // One rename form at a time, on a single row.
+    const [open, setOpen] = useState<{ kind: 'rename'; id: number } | null>(null);
     const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
 
     const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
@@ -152,7 +87,8 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
             key: category.id,
             label: 'Eliminar categoria',
             title: `Eliminar "${category.name}"?`,
-            description: 'Se já foi usada por um serviço ou marcação, é arquivada em vez de eliminada.',
+            description:
+                'Uma categoria com serviços ativos não pode ser eliminada. Se já foi usada por um serviço arquivado ou por uma marcação, é arquivada em vez de eliminada.',
             confirmLabel: 'Eliminar',
             run: (callbacks) => router.delete(`/service-categories/${category.id}`, { ...callbacks, preserveScroll: true }),
         });
@@ -211,14 +147,6 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                         <td colSpan={3} className={phoneFullWidthCell}>
                                             <RenameForm category={category} onDone={() => setOpen(null)} />
                                         </td>
-                                    ) : open?.kind === 'replace' && open.id === category.id ? (
-                                        <td colSpan={3} className={phoneFullWidthCell}>
-                                            <ReplaceForm
-                                                category={category}
-                                                targets={categories.filter((c) => !c.archived && c.id !== category.id)}
-                                                onDone={() => setOpen(null)}
-                                            />
-                                        </td>
                                     ) : (
                                         <>
                                             <td className={`min-w-0 flex-1 break-words whitespace-normal ${phoneCell}`}>
@@ -258,17 +186,6 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                             >
                                                                 Renomear
                                                             </Button>
-                                                            {activeIds.some((id) => id !== category.id) && (
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    aria-label={`Substituir ${category.name}`}
-                                                                    onClick={() => setOpen({ kind: 'replace', id: category.id })}
-                                                                >
-                                                                    Substituir
-                                                                </Button>
-                                                            )}
                                                             <Button
                                                                 type="button"
                                                                 variant="outline"
