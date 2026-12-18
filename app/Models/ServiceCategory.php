@@ -21,7 +21,7 @@ class ServiceCategory extends Model
     use HasSelectable;
     use SoftDeletes;
 
-    protected $fillable = ['name', 'background_colour', 'text_colour'];
+    protected $fillable = ['name'];
 
     /** @return HasMany<Service, $this> */
     public function services(): HasMany
