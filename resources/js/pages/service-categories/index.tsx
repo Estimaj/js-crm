@@ -74,7 +74,7 @@ function RenameForm({ category, onDone }: { category: CategoryRow; onDone: () =>
 
 export default function ServiceCategoriesIndex({ categories }: { categories: CategoryRow[] }) {
     // One rename form at a time, on a single row.
-    const [open, setOpen] = useState<{ kind: 'rename'; id: number } | null>(null);
+    const [renamingId, setRenamingId] = useState<number | null>(null);
     const [restoreError, setRestoreError] = useState<{ id: number; message: string } | null>(null);
 
     const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
@@ -143,9 +143,9 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                     key={category.id}
                                     className="flex flex-wrap items-center max-sm:border-t max-sm:border-[#f1eeea] max-sm:py-2 first:max-sm:border-t-0 sm:table-row"
                                 >
-                                    {open?.kind === 'rename' && open.id === category.id ? (
+                                    {renamingId === category.id ? (
                                         <td colSpan={3} className={phoneFullWidthCell}>
-                                            <RenameForm category={category} onDone={() => setOpen(null)} />
+                                            <RenameForm category={category} onDone={() => setRenamingId(null)} />
                                         </td>
                                     ) : (
                                         <>
@@ -182,7 +182,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                                 variant="outline"
                                                                 size="sm"
                                                                 aria-label={`Renomear ${category.name}`}
-                                                                onClick={() => setOpen({ kind: 'rename', id: category.id })}
+                                                                onClick={() => setRenamingId(category.id)}
                                                             >
                                                                 Renomear
                                                             </Button>

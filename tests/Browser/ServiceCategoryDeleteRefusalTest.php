@@ -13,7 +13,7 @@ use Tests\DuskTestCase;
  */
 class ServiceCategoryDeleteRefusalTest extends DuskTestCase
 {
-    public function test_archiving_a_category_with_active_services_shows_the_refusal_on_its_row(): void
+    public function test_eliminating_a_category_with_active_services_shows_the_refusal_on_its_row(): void
     {
         $category = $this->serviceCategoryCreated(['name' => 'Cabelo Dusk '.Str::random(6)]);
         $this->serviceCreated(['service_category_id' => $category->id]);

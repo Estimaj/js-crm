@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ServiceCategoryDeleteRequest;
 use App\Http\Requests\ServiceCategoryRequest;
 use App\Http\Requests\ServiceCategoryRestoreRequest;
 use App\Models\ServiceCategory;
@@ -39,16 +40,8 @@ class ServiceCategoriesController extends Controller
      * Refuses a category with active Services. Otherwise removes an unused category; one that only archived
      * Services or Appointments hold is archived instead (they keep it) and the page says so.
      */
-    public function destroy(ServiceCategory $category): RedirectResponse
+    public function destroy(ServiceCategoryDeleteRequest $request, ServiceCategory $category): RedirectResponse
     {
-        $active = $this->categories->activeServiceCount($category);
-
-        if ($active > 0) {
-            return to_route('service-categories.index')->withErrors([
-                'category' => sprintf('Não é possível eliminar "%s": tem %d %s.', $category->name, $active, $active === 1 ? 'serviço ativo' : 'serviços ativos'),
-            ]);
-        }
-
         $removed = $this->categories->delete($category);
 
         return to_route('service-categories.index')->with('notice', $removed

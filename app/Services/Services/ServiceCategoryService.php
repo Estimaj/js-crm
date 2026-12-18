@@ -8,10 +8,11 @@ use App\Models\ServiceCategory;
 use Illuminate\Support\Collection;
 
 /**
- * Archiving and restoring Service categories, and the rows the Categorias page shows.
- * An archived category keeps its Services and Appointments. Whether a restore
- * is allowed (no active category with the same name) is checked by
- * `ServiceCategoryRestoreRequest` before this runs.
+ * Removing, archiving and restoring Service categories, and the rows the Categorias page shows.
+ * An unused category is removed; a used one is archived and keeps its Services and Appointments.
+ * Whether a removal is allowed (no active Service holds the category) is checked by
+ * `ServiceCategoryDeleteRequest`, and whether a restore is allowed (no active category with the same name)
+ * by `ServiceCategoryRestoreRequest`, before this runs.
  */
 final class ServiceCategoryService
 {
@@ -43,14 +44,6 @@ final class ServiceCategoryService
     {
         return Service::withTrashed()->where('service_category_id', $category->id)->exists()
             || Appointment::withTrashed()->where('service_category_id', $category->id)->exists();
-    }
-
-    /**
-     * How many active (not archived) Services hold this category. A category with any cannot be removed or archived.
-     */
-    public function activeServiceCount(ServiceCategory $category): int
-    {
-        return $category->services()->count();
     }
 
     /**
