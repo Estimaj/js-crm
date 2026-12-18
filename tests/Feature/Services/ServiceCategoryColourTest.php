@@ -95,7 +95,7 @@ class ServiceCategoryColourTest extends TestCase
         $this->assertSame($this->paletteColour(40), $this->colourOf($next));
     }
 
-    public function test_an_archived_categorys_colour_counts_as_used(): void
+    public function test_archived_category_colour_counts_as_used(): void
     {
         $archived = ServiceCategory::factory()->create(['name' => 'Antiga']);
         $archived->delete();
@@ -153,7 +153,7 @@ class ServiceCategoryColourTest extends TestCase
         $this->assertSame($this->paletteColour(1), $this->colourOf($category));
     }
 
-    public function test_the_services_page_sends_each_row_its_categorys_name_and_colours(): void
+    public function test_services_page_sends_each_row_its_category_name_and_colours(): void
     {
         $hair = ServiceCategory::factory()->create(['name' => 'Cabelo']);
         $nails = ServiceCategory::factory()->create(['name' => 'Unhas']);
@@ -176,7 +176,7 @@ class ServiceCategoryColourTest extends TestCase
                 ->where('services.1.category_text', $second['text']));
     }
 
-    public function test_a_service_in_an_archived_category_keeps_that_categorys_name_and_colours(): void
+    public function test_service_in_archived_category_keeps_its_category_name_and_colours(): void
     {
         $category = ServiceCategory::factory()->create(['name' => 'Antiga']);
         Service::factory()->create(['service_category_id' => $category->id]);

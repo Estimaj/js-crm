@@ -34,6 +34,13 @@ Remove the entry in the PR that pays the debt.
 - **Why**: The window is a few milliseconds in a one-salon install, and locking the category on every Service save is more than #477 set out to change.
 - **Fix**: Lock the category row (`lockForUpdate`) in `ServiceDeskService::create` and `update` too, and have them refuse an archived category. No issue tracks it yet.
 
+### Two categories created at once can take the same colour
+
+- **Where**: `ServiceCategoryService::create` and `assignColour` in `app/Services/Services/ServiceCategoryService.php`, and `ServiceCategoryFactory::store`.
+- **Shortcut**: `assignColour` reads the colours in use and the category is saved afterwards, with no lock or transaction around the two. Two categories created at the same moment can both read the same free colour and both take it.
+- **Why**: The window is a few milliseconds in a one-salon install where one person creates categories by hand, the colour is cosmetic, and a table lock to serialise creates is more than #478 set out to change. The next create prefers the colour the fewest categories use, so a shared colour does not spread.
+- **Fix**: Serialise the create, for example a named lock or a lock on a one-row table taken inside a transaction that covers `assignColour` and the save. Or record the race as accepted in the spec. No issue tracks it yet.
+
 ### Client search rules have no unit tests
 
 - **Where**: `resources/js/lib/option-search.ts` (the shared select's matching, with the phone-digit rule), `resources/js/components/searchable-select.tsx` (the list's highlight and the keyboard), `resources/js/components/appointments/client-field.tsx` (the Cliente field's "+ Novo cliente" pick), `resources/js/components/appointments/appointment-dialog.tsx` (`pickNewClient`, which fills Telefone or Nome from the search text) and `tests/Browser/AppointmentClientSearchTest.php`.

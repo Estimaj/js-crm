@@ -20,12 +20,14 @@ final class ServiceFiguresService
      */
     public function row(Service $service, int $hourlyRate): array
     {
+        $category = $service->category;
+
         return [
             'id' => $service->id,
             'name' => $service->name,
-            'category_name' => $service->category->name,
-            'category_background' => $service->category->background_colour,
-            'category_text' => $service->category->text_colour,
+            'category_name' => $category->name,
+            'category_background' => $category->background_colour,
+            'category_text' => $category->text_colour,
             'duration' => Format::duration($service->duration_minutes),
             'price' => Format::money($service->price),
             'cost' => Format::money($service->cost($hourlyRate)),

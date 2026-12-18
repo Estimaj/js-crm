@@ -39,6 +39,10 @@ final class ServiceCategoryService
      * Gives an unsaved category the next colour of the palette: the first no category uses, archived ones included,
      * and once all are used the one the fewest use, ties to the earlier colour. A category that already has both
      * colours (a test setting them on purpose) keeps them.
+     *
+     * The read and the later save take no lock, so two categories created at the same moment can take the same
+     * colour. This is the accepted risk, recorded in docs/tech-debt.md: the colour is cosmetic and the rule's next
+     * create already prefers the least used one.
      */
     public function assignColour(ServiceCategory $category): void
     {
