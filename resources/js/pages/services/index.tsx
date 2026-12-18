@@ -15,6 +15,9 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Serviços e Preços', href: '/s
 interface ServiceRow {
     id: number;
     name: string;
+    category_name: string;
+    category_background: string;
+    category_text: string;
     duration: string;
     price: string;
     cost: string;

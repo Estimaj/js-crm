@@ -29,7 +29,7 @@ class ServicesController extends Controller
         $category = $request->integer('category') ?: null;
 
         $services = Service::query()
-            ->with('serviceProducts.product')
+            ->with(['serviceProducts.product', 'category'])
             ->when($category, fn ($query, int $id) => $query->where('service_category_id', $id))
             ->orderBy('name')
             ->get()
