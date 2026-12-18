@@ -1,5 +1,5 @@
-import DialogShell from '@/components/appointments/dialog-shell';
 import DeleteLinkedExpenseDialog from '@/components/delete-linked-expense-dialog';
+import DialogShell from '@/components/dialog-shell';
 import { FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import LinkedExpenseOfferDialog, { type LinkedExpenseOffer, offerFrom } from '@/components/linked-expense-offer-dialog';

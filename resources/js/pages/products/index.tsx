@@ -1,7 +1,9 @@
+import InputError from '@/components/input-error';
 import { StatusPill } from '@/components/status-pill';
 import { StockHeader, type StockSummaryData } from '@/components/stock-header';
 import { RowMenu, TableCard } from '@/components/table-card';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginator } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
@@ -40,11 +42,17 @@ export default function ProductsIndex({ products, search, summary }: { products:
         return () => clearTimeout(timer);
     }, [query]);
 
-    const archive = (product: ProductRow) => {
-        if (window.confirm(`Arquivar "${product.name}"? Deixa de aparecer na lista, mas o histórico é mantido.`)) {
-            router.delete(`/products/${product.id}`, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const archive = (product: ProductRow) =>
+        ask({
+            key: product.id,
+            label: 'Arquivar produto',
+            title: `Arquivar "${product.name}"?`,
+            description: 'Deixa de aparecer na lista, mas o histórico é mantido.',
+            confirmLabel: 'Arquivar',
+            run: (callbacks) => router.delete(`/products/${product.id}`, { ...callbacks, preserveScroll: true }),
+        });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -83,6 +91,7 @@ export default function ProductsIndex({ products, search, summary }: { products:
                                             </span>
                                             <strong>{product.name}</strong>
                                         </Link>
+                                        <InputError message={errorFor(product.id)} className="mt-1" />
                                     </td>
                                     <td>{product.cost_per_unit}</td>
                                     <td>{product.stock}</td>
@@ -108,6 +117,8 @@ export default function ProductsIndex({ products, search, summary }: { products:
                     </table>
                 )}
             </TableCard>
+
+            {dialog}
         </AppLayout>
     );
 }

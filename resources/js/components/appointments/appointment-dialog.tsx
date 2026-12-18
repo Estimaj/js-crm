@@ -1,10 +1,11 @@
 import ClientField from '@/components/appointments/client-field';
-import DialogShell from '@/components/appointments/dialog-shell';
+import DialogShell from '@/components/dialog-shell';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import SearchableSelect from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
 import { isPhoneSearch, type SelectOption } from '@/lib/option-search';
 import { selectClass } from '@/lib/select-class';
@@ -68,6 +69,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
     const { data, setData, post, errors, processing, reset } = useForm({ amount: '', method: 'cash', received_on: today() });
     const [open, setOpen] = useState(false);
+    const { ask, errorFor, dialog } = useConfirmation();
 
     const record: FormEventHandler = (e) => {
         e.preventDefault();
@@ -92,7 +94,7 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
             ) : (
                 <ul className="divide-y text-sm">
                     {appointment.payments.map((payment) => (
-                        <li key={payment.id} className="flex items-center justify-between gap-2 py-1">
+                        <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
                             <span>
                                 {payment.amount_label} · {METHOD_LABELS[payment.method] ?? payment.method} · {payment.received_on}
                                 <span className="text-muted-foreground"> ({payment.recorded_by})</span>
@@ -101,14 +103,23 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => {
-                                    if (window.confirm('Remover este pagamento?')) {
-                                        router.delete(`/appointments/${appointment.id}/payments/${payment.id}`, { preserveScroll: true });
-                                    }
-                                }}
+                                onClick={() =>
+                                    ask({
+                                        key: payment.id,
+                                        label: 'Remover pagamento',
+                                        title: 'Remover este pagamento?',
+                                        confirmLabel: 'Remover',
+                                        run: (callbacks) =>
+                                            router.delete(`/appointments/${appointment.id}/payments/${payment.id}`, {
+                                                ...callbacks,
+                                                preserveScroll: true,
+                                            }),
+                                    })
+                                }
                             >
                                 Remover
                             </Button>
+                            <InputError message={errorFor(payment.id)} className="basis-full" />
                         </li>
                     ))}
                 </ul>
@@ -175,6 +186,8 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                         Registar pagamento
                     </Button>
                 ))}
+
+            {dialog}
         </section>
     );
 }

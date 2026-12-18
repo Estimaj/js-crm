@@ -1,11 +1,13 @@
 import { DateRangePicker } from '@/components/date-range-picker';
 import ExpenseDialog, { type EditableExpense } from '@/components/expense-dialog';
+import InputError from '@/components/input-error';
 import { NumberCard } from '@/components/number-card';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
 import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type DateRange } from '@/lib/date-range';
 import { type BreadcrumbItem } from '@/types';
@@ -46,11 +48,17 @@ export default function Finance({
 
     const markPaid = (expense: ExpenseRow) => router.post(`/finance/expenses/${expense.id}/pay`, {}, { preserveScroll: true });
 
-    const remove = (expense: ExpenseRow) => {
-        if (window.confirm(`Apagar a despesa "${expense.description}"? Esta ação não pode ser desfeita.`)) {
-            router.delete(`/finance/expenses/${expense.id}`, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const remove = (expense: ExpenseRow) =>
+        ask({
+            key: expense.id,
+            label: 'Apagar despesa',
+            title: `Apagar a despesa "${expense.description}"?`,
+            description: 'Esta ação não pode ser desfeita.',
+            confirmLabel: 'Apagar',
+            run: (callbacks) => router.delete(`/finance/expenses/${expense.id}`, { ...callbacks, preserveScroll: true }),
+        });
 
     const pick = (next: DateRange) => {
         router.get('/finance', { start: next.from, end: next.to }, { preserveScroll: true, preserveState: true });
@@ -103,6 +111,7 @@ export default function Finance({
                                 <tr key={`expense-${expense.id}`}>
                                     <td>
                                         <strong>{expense.description}</strong>
+                                        <InputError message={errorFor(expense.id)} className="mt-1" />
                                     </td>
                                     <td>{expense.kind}</td>
                                     <td className="text-right">{expense.amount}</td>
@@ -144,6 +153,7 @@ export default function Finance({
 
             {recording && <ExpenseDialog today={today} onClose={() => setRecording(false)} />}
             {editing && <ExpenseDialog key={editing.id} today={today} expense={editing} onClose={() => setEditing(null)} />}
+            {dialog}
         </AppLayout>
     );
 }

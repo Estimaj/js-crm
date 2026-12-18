@@ -1,4 +1,5 @@
 import DeleteLinkedExpenseDialog from '@/components/delete-linked-expense-dialog';
+import InputError from '@/components/input-error';
 import LinkedExpenseOfferDialog, { type LinkedExpenseOffer, offerFrom } from '@/components/linked-expense-offer-dialog';
 import { NumberCard } from '@/components/number-card';
 import ObligationDialog, { type EditableObligation } from '@/components/obligation-dialog';
@@ -8,6 +9,7 @@ import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -82,20 +84,33 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
     // An Obligation with a Linked expense asks whether to delete the Expense too; keep is the default.
     const [deleting, setDeleting] = useState<ObligationRow | null>(null);
 
+    const { ask, errorFor, dialog } = useConfirmation();
+
     const remove = (obligation: ObligationRow, deleteExpense = false) => {
-        if (obligation.has_expense && deleting === null) {
+        if (!obligation.has_expense) {
+            ask({
+                key: obligation.id,
+                label: 'Apagar obrigação',
+                title: `Apagar a obrigação "${obligation.description}"?`,
+                description: 'Esta ação não pode ser desfeita.',
+                confirmLabel: 'Apagar',
+                run: (callbacks) => router.delete(`/obligations/${obligation.id}`, { ...callbacks, preserveScroll: true }),
+            });
+            return;
+        }
+
+        if (deleting === null) {
             setDeleting(obligation);
             return;
         }
-        if (obligation.has_expense || window.confirm(`Apagar a obrigação "${obligation.description}"? Esta ação não pode ser desfeita.`)) {
-            router.delete(`/obligations/${obligation.id}`, {
-                data: deleteExpense ? { delete_expense: true } : {},
-                preserveScroll: true,
-                onStart: () => setSaving(true),
-                onFinish: () => setSaving(false),
-                onSuccess: () => setDeleting(null),
-            });
-        }
+
+        router.delete(`/obligations/${obligation.id}`, {
+            data: deleteExpense ? { delete_expense: true } : {},
+            preserveScroll: true,
+            onStart: () => setSaving(true),
+            onFinish: () => setSaving(false),
+            onSuccess: () => setDeleting(null),
+        });
     };
 
     return (
@@ -134,6 +149,7 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
                                     <td>{obligation.type}</td>
                                     <td>
                                         <strong>{obligation.description}</strong>
+                                        <InputError message={errorFor(obligation.id)} className="mt-1" />
                                     </td>
                                     <td>{obligation.due_date}</td>
                                     <td className="text-right">{obligation.amount}</td>
@@ -201,6 +217,7 @@ export default function Obligations({ cards, obligations, today }: { cards: Card
             )}
             {adding && <ObligationDialog today={today} onClose={() => setAdding(false)} />}
             {editing && <ObligationDialog key={editing.id} today={today} obligation={editing} onClose={() => setEditing(null)} />}
+            {dialog}
         </AppLayout>
     );
 }
