@@ -12,7 +12,6 @@ use App\Models\Setting;
 use App\Services\Services\ServiceDeskService;
 use App\Services\Services\ServiceFiguresService;
 use App\Support\Format;
-use App\Support\Like;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,19 +29,12 @@ class ServicesController extends Controller
     {
         $hourlyRate = Setting::current()->hourly_rate;
         $categories = $this->activeCategories();
-        $category = $categories->contains('id', $request->integer('category')) ? $request->integer('category') : null;
+        $requested = $request->integer('category');
+        $category = $categories->contains('id', $requested) ? $requested : null;
         $search = trim($request->string('search')->toString());
 
-        $services = Service::query()
-            ->with(['serviceProducts.product', 'category'])
-            ->when($category, fn ($query, int $id) => $query->where('service_category_id', $id))
-            ->when($search !== '', fn ($query) => $query->whereRaw("name LIKE ? ESCAPE '!'", [Like::contains($search)]))
-            ->orderBy('name')
-            ->get()
-            ->map(fn (Service $service): array => $figures->row($service, $hourlyRate));
-
         return Inertia::render('services/index', [
-            'services' => $services,
+            'services' => $figures->rows($hourlyRate, $category, $search),
             'categories' => $categories,
             'category' => $category,
             'search' => $search,
