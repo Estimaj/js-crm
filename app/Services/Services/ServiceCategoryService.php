@@ -12,9 +12,11 @@ use Illuminate\Validation\ValidationException;
 /**
  * Removing, archiving and restoring Service categories, and the rows the Categorias page shows.
  * An unused category is removed; a used one is archived and keeps its Services and Appointments.
- * A category that any active (not archived) Service holds is refused, in the same transaction that locks the
- * category, so a Service added meanwhile cannot slip past the check. Whether a restore is allowed (no active
- * category with the same name) is checked by `ServiceCategoryRestoreRequest`, before this runs.
+ * A category that any active (not archived) Service holds is refused. The check and the remove or archive run in one
+ * transaction that locks the category row. Saving a Service takes no lock on that row, so a Service saved while the
+ * category is being archived can still land after it: this is the accepted risk. Closing it would mean locking the
+ * category in the Service save path too. Whether a restore is allowed (no active category with the same name) is
+ * checked by `ServiceCategoryRestoreRequest`, before this runs.
  */
 final class ServiceCategoryService
 {
