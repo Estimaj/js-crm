@@ -146,8 +146,9 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
 
     const { ask, errorFor, dialog } = useConfirmation();
 
-    const remove = (category: CategoryRow) =>
+    const remove = (category: CategoryRow, opener: HTMLElement) =>
         ask({
+            opener,
             key: category.id,
             label: 'Eliminar categoria',
             title: `Eliminar "${category.name}"?`,
@@ -273,7 +274,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                                 variant="outline"
                                                                 size="sm"
                                                                 aria-label={`Eliminar ${category.name}`}
-                                                                onClick={() => remove(category)}
+                                                                onClick={(event) => remove(category, event.currentTarget)}
                                                             >
                                                                 Eliminar
                                                             </Button>

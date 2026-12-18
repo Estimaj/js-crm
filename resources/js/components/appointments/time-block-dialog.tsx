@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useConfirmation } from '@/hooks/use-confirmation';
 import { router, useForm } from '@inertiajs/react';
-import { FormEventHandler, useState } from 'react';
+import { FormEventHandler, type MouseEvent, useState } from 'react';
 
 // One Time block as drawn on a single day of the grid, plus what the form needs to edit the whole block.
 export interface TimeBlockItem {
@@ -69,9 +69,10 @@ export default function TimeBlockDialog({
 
     const { ask, errorFor, dialog } = useConfirmation();
 
-    const remove = () => {
+    const remove = (event: MouseEvent<HTMLButtonElement>) => {
         if (block) {
             ask({
+                opener: event.currentTarget,
                 key: block.id,
                 label: 'Remover bloqueio',
                 title: 'Remover este bloqueio de horário?',

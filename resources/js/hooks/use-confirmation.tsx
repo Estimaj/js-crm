@@ -15,12 +15,14 @@ export interface Confirmation {
     description?: string;
     confirmLabel: string;
     tone?: 'destructive' | 'neutral';
+    /** The clicked control, for a plain button: Safari does not focus a button on click, so the page cannot say which one it was. A row menu's item needs none. */
+    opener?: HTMLElement | null;
     /** Sends the request: `router.delete(url, { ...callbacks, preserveScroll: true })`. */
     run: (callbacks: ConfirmationCallbacks) => void;
 }
 
 /**
- * Where focus goes when the dialog closes: the control that opened it. A control inside a row menu is gone by then,
+ * Where focus goes when the dialog closes: the control that opened it. A plain button passes itself as `opener`; otherwise it is read from the page. A control inside a row menu is gone by then,
  * so that case goes back to the menu's own button, which Radix names in the menu's `aria-labelledby`.
  */
 function openerOf(): HTMLElement | null {
@@ -51,7 +53,7 @@ export function useConfirmation(): {
 
     const ask = (confirmation: Confirmation) => {
         setError(null);
-        setOpen({ confirmation, opener: openerOf() });
+        setOpen({ confirmation, opener: confirmation.opener ?? openerOf() });
     };
 
     const confirm = () => {

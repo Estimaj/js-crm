@@ -203,7 +203,6 @@ export default function ProductsShow({
                                             <td>
                                                 {typeLabels[movement.type]}
                                                 {movement.reason && <span className="text-muted-foreground block text-xs">{movement.reason}</span>}
-                                                <InputError message={errorFor(movement.id)} className="mt-1" />
                                                 {Boolean(movement.reverses_movement_id) && (
                                                     <span className="text-muted-foreground block text-xs">
                                                         Reverte o movimento #{movement.reverses_movement_id}
@@ -221,6 +220,8 @@ export default function ProductsShow({
                                                         <DropdownMenuItem onSelect={() => reverse(movement)}>Reverter</DropdownMenuItem>
                                                     </RowMenu>
                                                 )}
+                                                {/* In the last cell, so a phone's scrolled table still shows the reason. */}
+                                                <InputError message={errorFor(movement.id)} className="mt-1 ml-auto max-w-48" />
                                             </td>
                                         </tr>
                                     ))}

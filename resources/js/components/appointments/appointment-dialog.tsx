@@ -103,8 +103,9 @@ function PaymentsSection({ appointment }: { appointment: AppointmentItem }) {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                onClick={() =>
+                                onClick={(event) =>
                                     ask({
+                                        opener: event.currentTarget,
                                         key: payment.id,
                                         label: 'Remover pagamento',
                                         title: 'Remover este pagamento?',

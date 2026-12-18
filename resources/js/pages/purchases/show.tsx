@@ -7,6 +7,7 @@ import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
+import { type MouseEvent } from 'react';
 
 interface PurchaseDetail {
     id: number;
@@ -35,8 +36,9 @@ export default function PurchasesShow({ purchase }: { purchase: PurchaseDetail }
 
     const { ask, errorFor, dialog } = useConfirmation();
 
-    const confirm = () =>
+    const confirm = (event: MouseEvent<HTMLButtonElement>) =>
         ask({
+            opener: event.currentTarget,
             key: purchase.id,
             label: 'Confirmar compra',
             title: 'Confirmar esta compra?',
@@ -46,8 +48,9 @@ export default function PurchasesShow({ purchase }: { purchase: PurchaseDetail }
             run: (callbacks) => router.post(`/purchases/${purchase.id}/confirm`, {}, { ...callbacks, preserveScroll: true }),
         });
 
-    const remove = () =>
+    const remove = (event: MouseEvent<HTMLButtonElement>) =>
         ask({
+            opener: event.currentTarget,
             key: purchase.id,
             label: 'Apagar compra',
             title: 'Apagar esta compra?',

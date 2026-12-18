@@ -230,8 +230,9 @@ function ClientFiles({ clientId, files, readOnly }: { clientId: number; files: C
 
     const { ask, errorFor, dialog } = useConfirmation();
 
-    const remove = (file: ClientFileItem) =>
+    const remove = (file: ClientFileItem, opener: HTMLElement) =>
         ask({
+            opener,
             key: file.id,
             label: 'Remover ficheiro',
             title: `Remover o ficheiro "${file.name}"?`,
@@ -274,7 +275,7 @@ function ClientFiles({ clientId, files, readOnly }: { clientId: number; files: C
                                 </span>
                             </div>
                             {!readOnly && (
-                                <Button type="button" variant="ghost" size="sm" onClick={() => remove(file)}>
+                                <Button type="button" variant="ghost" size="sm" onClick={(event) => remove(file, event.currentTarget)}>
                                     Remover
                                 </Button>
                             )}

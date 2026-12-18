@@ -1,5 +1,6 @@
 import DialogShell from '@/components/dialog-shell';
 import { Button } from '@/components/ui/button';
+import { useRef } from 'react';
 
 /**
  * The one confirmation for deleting, archiving or otherwise changing a record: the title names the record, the description says what will happen.
@@ -28,6 +29,8 @@ export default function ConfirmDialog({
     onCloseAutoFocus?: (event: Event) => void;
 }) {
     const destructive = tone === 'destructive';
+    const cancelRef = useRef<HTMLButtonElement>(null);
+    const confirmRef = useRef<HTMLButtonElement>(null);
 
     return (
         <DialogShell
@@ -36,18 +39,23 @@ export default function ConfirmDialog({
             description={description ?? label}
             showDescription={description !== undefined}
             onClose={() => !processing && onCancel()}
+            onOpenAutoFocus={(event) => {
+                // Set here, not with `autoFocus`: opened from a row menu, the menu's own focus handling would otherwise leave it on the first button.
+                event.preventDefault();
+                (destructive ? cancelRef : confirmRef).current?.focus();
+            }}
             onCloseAutoFocus={onCloseAutoFocus}
             end={
                 <>
-                    <Button type="button" variant="outline" disabled={processing} onClick={onCancel} autoFocus={destructive}>
+                    <Button ref={cancelRef} type="button" variant="outline" disabled={processing} onClick={onCancel}>
                         Cancelar
                     </Button>
                     <Button
+                        ref={confirmRef}
                         type="button"
                         variant={destructive ? 'destructive' : 'default'}
                         disabled={processing}
                         onClick={onConfirm}
-                        autoFocus={!destructive}
                     >
                         {confirmLabel}
                     </Button>

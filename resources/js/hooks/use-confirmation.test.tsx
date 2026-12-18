@@ -129,4 +129,41 @@ describe('useConfirmation', () => {
 
         await vi.waitFor(() => expect(document.activeElement).toBe(opener));
     });
+
+    it('returns focus to the clicked button even when the click did not focus it, as in Safari', async () => {
+        function SafariHarness() {
+            const { ask, dialog } = useConfirmation();
+
+            return (
+                <div>
+                    <button
+                        type="button"
+                        onClick={(event) =>
+                            ask({
+                                key: 1,
+                                label: 'Apagar compra',
+                                title: 'Apagar esta compra?',
+                                confirmLabel: 'Apagar',
+                                opener: event.currentTarget,
+                                run: (callbacks) => router.delete('/purchases/1', callbacks),
+                            })
+                        }
+                    >
+                        Apagar
+                    </button>
+                    {dialog}
+                </div>
+            );
+        }
+
+        render(<SafariHarness />);
+
+        // A mouse click on a button in Safari leaves focus on the page body.
+        const opener = screen.getByRole('button', { name: 'Apagar' });
+        (document.activeElement as HTMLElement | null)?.blur();
+        fireEvent.click(opener);
+        fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+        await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+    });
 });
