@@ -74,11 +74,11 @@ class ServiceCategoryColourTest extends TestCase
         ServiceCategory::factory()->count(40)->create();
         $this->assertSame(40, ServiceCategory::query()->distinct()->count('background_colour'));
 
-        $forty_first = ServiceCategory::factory()->create();
-        $this->assertSame($this->paletteColour(1), $this->colourOf($forty_first));
+        $fortyFirst = ServiceCategory::factory()->create();
+        $this->assertSame($this->paletteColour(1), $this->colourOf($fortyFirst));
 
-        $forty_second = ServiceCategory::factory()->create();
-        $this->assertSame($this->paletteColour(2), $this->colourOf($forty_second));
+        $fortySecond = ServiceCategory::factory()->create();
+        $this->assertSame($this->paletteColour(2), $this->colourOf($fortySecond));
     }
 
     public function test_the_least_used_colour_is_taken_even_when_it_is_late_in_the_palette(): void

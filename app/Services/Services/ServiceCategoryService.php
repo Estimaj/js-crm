@@ -5,12 +5,15 @@ namespace App\Services\Services;
 use App\Models\Appointment;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Support\CategoryPalette;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Removing, archiving and restoring Service categories, and the rows the Categorias page shows.
+ * Creating, removing, archiving and restoring Service categories, and the rows the Categorias page shows.
+ * A new category takes its colour here, from the palette, counting archived categories as used. No one chooses it, and
+ * renaming or restoring leaves it alone. Every create goes through `create` or `assignColour`, so none saves without one.
  * An unused category is removed; a used one is archived and keeps its Services and Appointments.
  * A category that any active (not archived) Service holds is refused. The check and the remove or archive run in one
  * transaction that locks the category row. Saving a Service takes no lock on that row, so a Service saved while the
@@ -20,6 +23,37 @@ use Illuminate\Validation\ValidationException;
  */
 final class ServiceCategoryService
 {
+    /**
+     * Creates a category with the next colour of the palette.
+     */
+    public function create(string $name): ServiceCategory
+    {
+        $category = new ServiceCategory(['name' => $name]);
+        $this->assignColour($category);
+        $category->save();
+
+        return $category;
+    }
+
+    /**
+     * Gives an unsaved category the next colour of the palette: the first no category uses, archived ones included,
+     * and once all are used the one the fewest use, ties to the earlier colour. A category that already has both
+     * colours (a test setting them on purpose) keeps them.
+     */
+    public function assignColour(ServiceCategory $category): void
+    {
+        if ($category->getAttribute('background_colour') !== null && $category->getAttribute('text_colour') !== null) {
+            return;
+        }
+
+        $colour = CategoryPalette::next(
+            ServiceCategory::query()->withTrashed()->pluck('background_colour')->all(),
+        );
+
+        $category->background_colour = $colour['background'];
+        $category->text_colour = $colour['text'];
+    }
+
     /**
      * Active categories first, then archived ones, each by name.
      *
