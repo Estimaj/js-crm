@@ -79,6 +79,8 @@ trait RunnerSandbox
             // Only a run whose command line holds this word counts as running (scripts/runner-lib.sh runner_pids).
             // No test starts such a run, so the sandbox never sees another run on the machine.
             'RUNNER_PIDS_MARKER' => 'lint-sandbox',
+            // Lets the runner's settle wait go down to 0 (scripts/runner-paths.sh runner_settle_seconds). Only the tests set it.
+            'RUNNER_TEST_SEAMS' => '1',
             // Copies of the template have no user.name or user.email in their config, so commits get the identity here.
             'GIT_AUTHOR_NAME' => 't',
             'GIT_AUTHOR_EMAIL' => 't@t',

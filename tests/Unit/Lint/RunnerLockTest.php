@@ -257,6 +257,48 @@ SH);
         $this->assertSame("rc=0\n", $p->getOutput());
     }
 
+    public function test_outside_the_tests_the_settle_wait_is_at_least_one_second(): void
+    {
+        // The Lint sandbox sets RUNNER_TEST_SEAMS, and production never does, so this clears it first.
+        $p = $this->lib(<<<'SH'
+unset RUNNER_TEST_SEAMS
+for v in 0 -1 soon 0.5 2 1.5; do echo "$v=$(RUNNER_LOCK_SETTLE_SECONDS=$v runner_settle_seconds)"; done
+echo "unset=$(unset RUNNER_LOCK_SETTLE_SECONDS; runner_settle_seconds)"
+SH);
+
+        $this->assertSame("0=1\n-1=1\nsoon=1\n0.5=1\n2=2\n1.5=1.5\nunset=1\n", $p->getOutput(), $p->getErrorOutput());
+    }
+
+    public function test_in_the_tests_the_settle_wait_takes_the_zero_the_tests_set(): void
+    {
+        $p = $this->lib('for v in 0 0.5; do echo "$v=$(RUNNER_LOCK_SETTLE_SECONDS=$v runner_settle_seconds)"; done');
+
+        $this->assertSame("0=0\n0.5=0.5\n", $p->getOutput(), $p->getErrorOutput());
+    }
+
+    public function test_outside_the_tests_a_folder_without_a_pid_still_waits_a_second_when_told_zero(): void
+    {
+        mkdir($this->state.'/run.lock', 0777, true);
+
+        $started = microtime(true);
+        $p = $this->lib('unset RUNNER_TEST_SEAMS; runner_lock_state', 'runner-paths.sh', ['RUNNER_LOCK_SETTLE_SECONDS' => '0']);
+        $waited = microtime(true) - $started;
+
+        $this->assertSame("stale unknown\n", $p->getOutput(), $p->getErrorOutput());
+        $this->assertGreaterThanOrEqual(1.0, $waited, 'the settle wait was skipped');
+    }
+
+    public function test_the_reap_pause_keeps_its_default_and_takes_only_a_positive_number(): void
+    {
+        // The reap pause has no floor and ignores the test switch, so these are the values production gets too.
+        $p = $this->lib(<<<'SH'
+for v in 0 -1 soon 0.01 0.5; do echo "$v=$(RUNNER_LOCK_REAP_PAUSE_SECONDS=$v runner_reap_pause_seconds)"; done
+echo "unset=$(unset RUNNER_LOCK_REAP_PAUSE_SECONDS; runner_reap_pause_seconds)"
+SH);
+
+        $this->assertSame("0=0.1\n-1=0.1\nsoon=0.1\n0.01=0.01\n0.5=0.5\nunset=0.1\n", $p->getOutput(), $p->getErrorOutput());
+    }
+
     public function test_the_lock_is_released_when_the_process_exits_after_die_and_after_a_clean_exit(): void
     {
         foreach (['exit 0', 'die "boom"'] as $ending) {

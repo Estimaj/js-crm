@@ -90,18 +90,44 @@ runner_lock_pid() { # lock-dir
     esac
 }
 
+# The two waits the tests shorten. RUNNER_TEST_SEAMS is set only by the Lint suite's sandbox
+# (tests/Unit/Lint/Concerns/RunnerSandbox.php), so production always gets the floor on the settle wait,
+# and a 0 or a negative value in the environment cannot skip it. The reap pause has no floor: its default
+# is 0.1 s, and a floor of a second would slow every retry in production.
+
+# Prints the seconds runner_lock_state waits before it calls a folder without a pid stale
+# (RUNNER_LOCK_SETTLE_SECONDS, default 1). Outside the tests the value must be at least 1: a smaller,
+# negative or malformed one gives 1. In the tests any plain number from 0 up is used as given. awk does the
+# comparison in the C locale, so "0.5" means the same in every locale.
+runner_settle_seconds() {
+    local floor=1
+    [ -z "${RUNNER_TEST_SEAMS:-}" ] || floor=0
+    LC_ALL=C awk -v v="${RUNNER_LOCK_SETTLE_SECONDS:-1}" -v floor="$floor" 'BEGIN {
+        if (v ~ /^[0-9]+([.][0-9]+)?$/ && v + 0 >= floor) print v
+        else print 1
+    }'
+}
+
+# Prints the seconds runner_lock_reap pauses for (RUNNER_LOCK_REAP_PAUSE_SECONDS, default 0.1). A value
+# that is not a positive plain number, such as 0, a negative one or text, gives the default.
+runner_reap_pause_seconds() {
+    LC_ALL=C awk -v v="${RUNNER_LOCK_REAP_PAUSE_SECONDS:-0.1}" 'BEGIN {
+        if (v ~ /^[0-9]+([.][0-9]+)?$/ && v + 0 > 0) print v
+        else print "0.1"
+    }'
+}
+
 # Prints "free", "held <pid>" or "stale <pid>" (the pid is "unknown" for a folder with no usable pid).
 # It reads only. A lock is renamed into place whole, so a folder without a pid is not one being written:
 # it is a leftover from an earlier version of this script or a bare mkdir. Wait a second before calling
-# it stale anyway, in case such an older run is still writing it. RUNNER_LOCK_SETTLE_SECONDS sets that wait
-# (default 1); the tests shorten it, and nothing in production sets it.
+# it stale anyway, in case such an older run is still writing it (runner_settle_seconds gives that wait).
 runner_lock_state() {
     local dir pid started
     dir=$(runner_lock_dir)
     [ -d "$dir" ] || { echo free; return 0; }
     pid=$(runner_lock_pid "$dir")
     if [ "$pid" = unknown ]; then
-        sleep "${RUNNER_LOCK_SETTLE_SECONDS:-1}"
+        sleep "$(runner_settle_seconds)"
         pid=$(runner_lock_pid "$dir")
         [ "$pid" != unknown ] || { echo "stale unknown"; return 0; }
     fi
@@ -151,8 +177,7 @@ runner_lock_reap() {
     aside="$dir.stale.$$"
     if ! mkdir "$guard" 2>/dev/null; then
         find "$guard" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null || true
-        # RUNNER_LOCK_REAP_PAUSE_SECONDS sets this pause (default 0.1); only the tests shorten it.
-        sleep "${RUNNER_LOCK_REAP_PAUSE_SECONDS:-0.1}"
+        sleep "$(runner_reap_pause_seconds)"
         return 0
     fi
     case "$(runner_lock_state)" in
