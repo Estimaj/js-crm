@@ -21,24 +21,23 @@ use Inertia\Response;
 class ServicesController extends Controller
 {
     /**
-     * The `category` filter narrows the list to one active Service category.
+     * The `category` filter narrows the list to one active Service category: an
+     * archived or unknown one shows every Service. The `search` filter keeps the
+     * Services whose name contains the text, ignoring case. The two combine.
      */
     public function index(Request $request, ServiceFiguresService $figures): Response
     {
         $hourlyRate = Setting::current()->hourly_rate;
-        $category = $request->integer('category') ?: null;
-
-        $services = Service::query()
-            ->with(['serviceProducts.product', 'category'])
-            ->when($category, fn ($query, int $id) => $query->where('service_category_id', $id))
-            ->orderBy('name')
-            ->get()
-            ->map(fn (Service $service): array => $figures->row($service, $hourlyRate));
+        $categories = $this->activeCategories();
+        $requested = $request->integer('category');
+        $category = $categories->contains('id', $requested) ? $requested : null;
+        $search = trim($request->string('search')->toString());
 
         return Inertia::render('services/index', [
-            'services' => $services,
-            'categories' => $this->activeCategories(),
+            'services' => $figures->rows($hourlyRate, $category, $search),
+            'categories' => $categories,
             'category' => $category,
+            'search' => $search,
         ]);
     }
 

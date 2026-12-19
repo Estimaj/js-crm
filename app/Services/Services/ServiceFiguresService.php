@@ -4,7 +4,9 @@ namespace App\Services\Services;
 
 use App\Models\Service;
 use App\Support\Format;
+use App\Support\Like;
 use App\Support\Rounding;
+use Illuminate\Support\Collection;
 
 /**
  * The cost and estimated margin of a Service, as the Services page shows them.
@@ -12,6 +14,23 @@ use App\Support\Rounding;
  */
 final class ServiceFiguresService
 {
+    /**
+     * The rows of the Services list by name, narrowed to one Service category when `$categoryId` is given, and to the
+     * Services whose name contains `$search` (ignoring case) when it is not empty. The two combine.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function rows(int $hourlyRate, ?int $categoryId, string $search): Collection
+    {
+        return Service::query()
+            ->with(['serviceProducts.product', 'category'])
+            ->when($categoryId, fn ($query, int $id) => $query->where('service_category_id', $id))
+            ->when($search !== '', fn ($query) => $query->whereRaw("name LIKE ? ESCAPE '!'", [Like::contains($search)]))
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Service $service): array => $this->row($service, $hourlyRate));
+    }
+
     /**
      * Needs `serviceProducts.product` and `category` loaded. The category's name and its two stored colours go with
      * the row, so the page holds no palette of its own.

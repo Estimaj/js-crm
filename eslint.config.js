@@ -50,8 +50,8 @@ export default [
             // Breadcrumbs, the report and the purchase and service forms have no row ids: their lines are a fixed trail
             // or controlled by state.
             '@eslint-react/no-array-index-key': 'off',
-            // Both uses sync state from outside React on purpose (the media query, and closing the mobile menu on
-            // navigation); moving them changes timing.
+            // These uses sync state from outside React on purpose (the media query, closing the mobile menu on
+            // navigation, and the Services search box following the address after Back); moving them changes timing.
             '@eslint-react/set-state-in-effect': 'off',
             // useInitials returns a formatter and calls no hooks; it keeps its name because two screens call it.
             '@eslint-react/no-unnecessary-use-prefix': 'off',
