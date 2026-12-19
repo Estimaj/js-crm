@@ -16,7 +16,7 @@ final class DocsIndexCheckTest extends TestCase
     {
         [$code, $output] = $this->check('passing');
 
-        $this->assertSame(1, $code, $output);
+        $this->assertSame(0, $code, $output);
     }
 
     public function test_unlinked_docs_file_fails_and_is_named(): void
