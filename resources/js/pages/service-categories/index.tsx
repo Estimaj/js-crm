@@ -35,15 +35,18 @@ function CreateForm() {
         post('/service-categories', { preserveScroll: true, onSuccess: () => reset() });
     };
 
+    // The input and the button share one row, so their tops and heights match without offsetting the button by the label's height.
     return (
-        <form onSubmit={submit} className="mb-4 flex max-w-xl items-start gap-2">
-            <FormField label="Nova categoria" htmlFor="new-category" className="flex-1">
-                <Input id="new-category" value={data.name} onChange={(e) => setData('name', e.target.value)} />
+        <form onSubmit={submit} className="mb-4 max-w-xl">
+            <FormField label="Nova categoria" htmlFor="new-category">
+                <div className="flex gap-2">
+                    <Input id="new-category" className="flex-1" value={data.name} onChange={(e) => setData('name', e.target.value)} />
+                    <Button type="submit" disabled={processing}>
+                        Criar categoria
+                    </Button>
+                </div>
                 <InputError message={errors.name} />
             </FormField>
-            <Button type="submit" disabled={processing} className="mt-[1.125rem]">
-                Criar categoria
-            </Button>
         </form>
     );
 }
