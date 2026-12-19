@@ -237,13 +237,44 @@ function shareFooter(percent: number | null): string {
 
 /** The seven topics: a column of buttons from sm up, a row that scrolls sideways on a phone. */
 function TopicList({ selected, onPick }: { selected: ReportTopic; onPick: (topic: ReportTopic) => void }) {
+    const stripRef = useRef<HTMLDivElement>(null);
+    const firstRef = useRef(true);
+
+    // On a phone the row scrolls sideways: bring the selected topic fully into view, after a tap and when a link
+    // opens on a topic further along. Only the row scrolls, never the page. From sm up the column does not scroll.
+    useEffect(() => {
+        const strip = stripRef.current;
+        const button = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+        const first = firstRef.current;
+        firstRef.current = false;
+
+        if (!strip || !button || strip.scrollWidth <= strip.clientWidth) {
+            return;
+        }
+
+        const room = strip.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        const gap = 8;
+        const shift = box.left < room.left ? box.left - room.left - gap : box.right > room.right ? box.right - room.right + gap : 0;
+
+        if (shift !== 0) {
+            const still = first || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            strip.scrollBy({ left: shift, behavior: still ? 'auto' : 'smooth' });
+        }
+    }, [selected]);
+
     return (
         <nav
             aria-label="Linhas do relatório"
             className="bg-card min-w-0 rounded-[10px] border border-[#ece7e1] p-2 shadow-[0_2px_6px_rgba(55,35,21,0.02)] sm:w-60 sm:shrink-0 sm:p-3"
         >
             <div className="text-muted-foreground hidden px-2.5 pt-1.5 pb-2.5 text-[11px] font-bold tracking-[0.1em] uppercase sm:block">Linhas</div>
-            <div className="flex gap-1.5 overflow-x-auto sm:flex-col sm:gap-0.5" data-scroll="intentional">
+            {/* p-1 with -m-1 leaves room for the buttons' focus ring, which a scrolling box would otherwise clip. */}
+            <div
+                ref={stripRef}
+                className="-m-1 flex gap-1.5 overflow-x-auto p-1 sm:flex-col sm:gap-0.5 sm:overflow-visible"
+                data-scroll="intentional"
+            >
                 {REPORT_TOPICS.map(({ key, label }) => {
                     const on = key === selected;
 
