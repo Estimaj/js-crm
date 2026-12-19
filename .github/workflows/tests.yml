@@ -50,7 +50,7 @@ jobs:
 
       - name: Tests
         if: ${{ !inputs.coverage }}
-        run: ./vendor/bin/phpunit
+        run: ./vendor/bin/paratest --testsuite Unit,Feature
 
       - name: Tests with coverage
         if: ${{ inputs.coverage }}
