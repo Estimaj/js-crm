@@ -87,6 +87,7 @@ _Portuguese_: Movimento de stock
 **Reversal**:
 A Stock movement that cancels an earlier one. It is linked to the original, which is never changed.
 _Avoid_: Correction, undo
+_Portuguese_: Reversão
 
 **Supplier**:
 A business the salon buys Products from.
