@@ -23,7 +23,7 @@ These are the same commands the CI workflows run:
 
 ```bash
 ./vendor/bin/phpunit
-./vendor/bin/phpunit --testsuite Lint
+./vendor/bin/paratest --testsuite Lint
 vendor/bin/pint --test
 vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 npm run format:check
@@ -32,7 +32,7 @@ npm run typecheck
 npm run test
 ```
 
-The default `./vendor/bin/phpunit` run skips the Lint suite, the tests in `tests/Unit/Lint` for the shell scripts, the runner and the docs and structure checks. It takes about 5 minutes on a Mac, so run it on purpose with `./vendor/bin/phpunit --testsuite Lint`. CI runs that suite in its own job, `Lint tests` in the `tests` workflow, on every pull request, in parallel with the default `ci` job.
+The default `./vendor/bin/phpunit` run skips the Lint suite, the tests in `tests/Unit/Lint` for the shell scripts, the runner and the docs and structure checks. It takes about 4 minutes on a Mac with `./vendor/bin/phpunit --testsuite Lint`, so run it on purpose. `./vendor/bin/paratest --testsuite Lint` runs the same tests in parallel processes, one per CPU core by default (`brianium/paratest` is a dev dependency), and takes about 1.5 minutes on a 10-core Mac. CI runs that suite in its own job, `Lint tests` in the `tests` workflow, on every pull request, in parallel with the default `ci` job.
 
 `npm run test` runs Vitest on plain Node by default. Component and hook tests opt into jsdom per file: they start with a `// @vitest-environment jsdom` comment. Every other test runs with no database, DOM or PHP. Run it on the host, with Node 22 or 24. In Sail it fails with "Cannot find native binding": Sail mounts the project, so the container gets the Mac's `node_modules`, and Vite's bundler (rolldown) needs the Linux build. Either run it on the host, or run `sail npm ci` once. That second option installs Linux binaries for the host too, so run `npm ci` on the host again before `npm run dev` or `npm run build`.
 
