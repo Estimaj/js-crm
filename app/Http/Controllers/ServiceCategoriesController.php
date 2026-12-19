@@ -23,7 +23,7 @@ class ServiceCategoriesController extends Controller
 
     public function store(ServiceCategoryRequest $request): RedirectResponse
     {
-        ServiceCategory::query()->create(['name' => $request->categoryName()]);
+        $this->categories->create($request->categoryName());
 
         return to_route('service-categories.index');
     }

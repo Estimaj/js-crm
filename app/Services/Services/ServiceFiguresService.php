@@ -13,15 +13,21 @@ use App\Support\Rounding;
 final class ServiceFiguresService
 {
     /**
-     * Needs `serviceProducts.product` loaded.
+     * Needs `serviceProducts.product` and `category` loaded. The category's name and its two stored colours go with
+     * the row, so the page holds no palette of its own.
      *
      * @return array<string, mixed>
      */
     public function row(Service $service, int $hourlyRate): array
     {
+        $category = $service->category;
+
         return [
             'id' => $service->id,
             'name' => $service->name,
+            'category_name' => $category->name,
+            'category_background' => $category->background_colour,
+            'category_text' => $category->text_colour,
             'duration' => Format::duration($service->duration_minutes),
             'price' => Format::money($service->price),
             'cost' => Format::money($service->cost($hourlyRate)),
