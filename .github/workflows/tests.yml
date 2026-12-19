@@ -84,4 +84,4 @@ jobs:
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Lint tests
-        run: ./vendor/bin/phpunit --testsuite Lint
+        run: ./vendor/bin/paratest --testsuite Lint
