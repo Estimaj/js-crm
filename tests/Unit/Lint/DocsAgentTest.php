@@ -97,6 +97,60 @@ final class DocsAgentTest extends TestCase
         $this->assertLessThan(4.0, $elapsed, 'a 0.5 s timeout must not wait for the 5 s agent');
     }
 
+    public function test_whole_second_timeout_is_honored(): void
+    {
+        $this->stageCodeChange();
+
+        $start = microtime(true);
+        $process = $this->runAgent('sleep 5', timeout: '2');
+        $elapsed = microtime(true) - $start;
+
+        $this->assertSame(1, $process->getExitCode());
+        $this->assertStringContainsString('timed out after 2s', $process->getErrorOutput());
+        $this->assertLessThan(4.0, $elapsed, 'a 2 s timeout must not wait for the 5 s agent');
+    }
+
+    public function test_zero_timeout_falls_back_to_300_seconds(): void
+    {
+        $this->assertFallsBackTo300Seconds('0');
+    }
+
+    public function test_zero_point_zero_timeout_falls_back_to_300_seconds(): void
+    {
+        $this->assertFallsBackTo300Seconds('0.0');
+    }
+
+    public function test_negative_timeout_falls_back_to_300_seconds(): void
+    {
+        $this->assertFallsBackTo300Seconds('-1');
+    }
+
+    public function test_non_numeric_timeout_falls_back_to_300_seconds(): void
+    {
+        $this->assertFallsBackTo300Seconds('abc');
+    }
+
+    public function test_infinite_timeout_falls_back_to_300_seconds(): void
+    {
+        $this->assertFallsBackTo300Seconds('1e999');
+    }
+
+    public function test_empty_timeout_is_treated_as_unset(): void
+    {
+        $process = $this->runCoveredChange('');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringNotContainsString('DOCS_AGENT_TIMEOUT', $process->getErrorOutput());
+    }
+
+    public function test_unset_timeout_runs_without_a_warning(): void
+    {
+        $process = $this->runCoveredChange(null);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringNotContainsString('DOCS_AGENT_TIMEOUT', $process->getErrorOutput());
+    }
+
     public function test_failed_run_blocks_the_commit_with_a_message(): void
     {
         $this->stageCodeChange();
@@ -128,13 +182,33 @@ final class DocsAgentTest extends TestCase
         $this->assertStringContainsString('app/Foo.php', $process->getErrorOutput());
     }
 
+    /**
+     * A setting that is not a number above 0 is ignored: the agent runs with the 300 s default,
+     * and stderr says so, naming the value it used.
+     */
+    private function assertFallsBackTo300Seconds(string $timeout): void
+    {
+        $process = $this->runCoveredChange($timeout);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString("DOCS_AGENT_TIMEOUT=\"{$timeout}\" is not a number above 0, using 300 s", $process->getErrorOutput());
+        $this->assertContains('docs/arch.md', $this->stagedFiles());
+    }
+
+    private function runCoveredChange(?string $timeout): Process
+    {
+        $this->stageCodeChange();
+
+        return $this->runAgent('echo "agent was here" >> docs/arch.md', timeout: $timeout);
+    }
+
     private function stageCodeChange(): void
     {
         file_put_contents($this->repo.'/app/Foo.php', "<?php\n// changed\n");
         $this->git(['add', 'app/Foo.php']);
     }
 
-    private function runAgent(string $body, string $timeout = '30', string $args = 'true'): Process
+    private function runAgent(string $body, ?string $timeout = '30', string $args = 'true'): Process
     {
         $bin = $this->repo.'.agent.sh';
         file_put_contents($bin, "#!/bin/sh\ncat > /dev/null\ntouch {$this->marker}\n{$args}\n{$body}\n");
@@ -143,7 +217,7 @@ final class DocsAgentTest extends TestCase
         $process = new Process(
             ['php', 'scripts/docs-agent.php', '--root='.$this->repo],
             dirname(__DIR__, 3),
-            ['DOCS_AGENT_BIN' => $bin, 'DOCS_AGENT_TIMEOUT' => $timeout] + $this->gitEnv(),
+            ['DOCS_AGENT_BIN' => $bin, 'DOCS_AGENT_TIMEOUT' => $timeout ?? false] + $this->gitEnv(),
         );
         $process->run();
         unlink($bin);
