@@ -7,12 +7,16 @@ use App\Models\Service;
 use App\Models\ServiceCategory;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Archiving, restoring and replacing Service categories, and the rows the Categorias page shows.
- * An archived category keeps its Services and Appointments. Whether a restore
- * is allowed (no active category with the same name) is checked by
- * `ServiceCategoryRestoreRequest` before this runs.
+ * Removing, archiving and restoring Service categories, and the rows the Categorias page shows.
+ * An unused category is removed; a used one is archived and keeps its Services and Appointments.
+ * A category that any active (not archived) Service holds is refused. The check and the remove or archive run in one
+ * transaction that locks the category row. Saving a Service takes no lock on that row, so a Service saved while the
+ * category is being archived can still land after it: this is the accepted risk. Closing it would mean locking the
+ * category in the Service save path too. Whether a restore is allowed (no active category with the same name) is
+ * checked by `ServiceCategoryRestoreRequest`, before this runs.
  */
 final class ServiceCategoryService
 {
@@ -47,49 +51,43 @@ final class ServiceCategoryService
     }
 
     /**
-     * Removes an unused category outright, archives a used one.
+     * Removes an unused category outright, archives a used one. Refused while an active Service holds it.
      *
      * @return bool true when the category was removed, false when it was archived
+     *
+     * @throws ValidationException on the `category` key, naming the category and the count of active Services
      */
     public function delete(ServiceCategory $category): bool
     {
-        if ($this->isUsed($category)) {
-            $category->delete();
+        return DB::transaction(function () use ($category): bool {
+            // Locked, so the check and the removal or archive see the same category.
+            $locked = ServiceCategory::query()->lockForUpdate()->findOrFail($category->id);
 
-            return false;
-        }
+            $active = $locked->services()->count();
 
-        $category->forceDelete();
+            if ($active > 0) {
+                throw ValidationException::withMessages(['category' => sprintf(
+                    'Não é possível eliminar "%s": tem %d %s.',
+                    $locked->name,
+                    $active,
+                    $active === 1 ? 'serviço ativo' : 'serviços ativos',
+                )]);
+            }
 
-        return true;
+            if ($this->isUsed($locked)) {
+                $locked->delete();
+
+                return false;
+            }
+
+            $locked->forceDelete();
+
+            return true;
+        });
     }
 
     public function restore(ServiceCategory $category): void
     {
         $category->restore();
-    }
-
-    /**
-     * Moves every Service (archived included) from one category to another in
-     * one transaction. The source stays. The target is validated by
-     * `ServiceCategoryReplaceRequest`.
-     *
-     * @return int how many Services moved
-     */
-    public function replace(ServiceCategory $source, ServiceCategory $target): int
-    {
-        return DB::transaction(function () use ($source, $target): int {
-            $moved = 0;
-
-            Service::withTrashed()
-                ->where('service_category_id', $source->id)
-                ->get()
-                ->each(function (Service $service) use ($target, &$moved): void {
-                    $service->update(['service_category_id' => $target->id]);
-                    $moved++;
-                });
-
-            return $moved;
-        });
     }
 }

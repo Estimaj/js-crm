@@ -64,6 +64,15 @@ A grouping of Services for reporting, such as cuts or colours. Each Service has 
 _Avoid_: Type, group, family
 _Portuguese_: Categoria de serviço
 
+**Active Service**:
+A Service that is not Archived. Only active Services stop their Service category from being removed.
+_Portuguese_: Serviço ativo
+
+**Archived**:
+A Service or Service category taken off the lists, with its links and history kept. Restoring it brings it back.
+_Avoid_: Deleted, inactive
+_Portuguese_: Arquivado
+
 **Colour formula**:
 A special note on an Appointment, with the products and amounts used in a colouring. Some Services use it and are marked as such.
 _Avoid_: Recipe, mix

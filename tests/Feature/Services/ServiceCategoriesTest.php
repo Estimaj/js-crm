@@ -32,7 +32,6 @@ class ServiceCategoriesTest extends TestCase
         $this->put('/service-categories/'.$category->id, ['name' => 'Unhas'])->assertRedirect('/login');
         $this->delete('/service-categories/'.$category->id)->assertRedirect('/login');
         $this->post('/service-categories/'.$category->id.'/restore')->assertRedirect('/login');
-        $this->post('/service-categories/'.$category->id.'/replace', ['target_id' => $category->id])->assertRedirect('/login');
     }
 
     public function test_it_lists_active_categories_by_name_then_archived_ones(): void
@@ -66,10 +65,11 @@ class ServiceCategoriesTest extends TestCase
                 ->where('categories.0.name', 'Unhas'));
     }
 
-    public function test_archiving_keeps_the_category_on_its_services_and_appointments(): void
+    public function test_archiving_keeps_the_category_on_its_archived_services_and_appointments(): void
     {
         $category = ServiceCategory::factory()->create();
         $service = Service::factory()->create(['service_category_id' => $category->id]);
+        $service->delete();
         $appointment = Appointment::factory()->create([
             'service_id' => $service->id,
             'service_category_id' => $category->id,
@@ -78,8 +78,43 @@ class ServiceCategoriesTest extends TestCase
         $this->actingAs($this->user)->delete('/service-categories/'.$category->id);
 
         $this->assertNotNull(ServiceCategory::withTrashed()->find($category->id)->deleted_at);
-        $this->assertSame($category->id, $service->fresh()->service_category_id);
+        $this->assertSame($category->id, Service::withTrashed()->find($service->id)->service_category_id);
         $this->assertSame($category->id, $appointment->fresh()->service_category_id);
+    }
+
+    public function test_a_category_with_active_services_is_refused_and_the_error_names_it_and_the_count(): void
+    {
+        $category = ServiceCategory::factory()->create(['name' => 'Cabelo']);
+        Service::factory()->count(2)->create(['service_category_id' => $category->id]);
+        Service::factory()->create(['service_category_id' => $category->id])->delete();
+
+        $this->actingAs($this->user)->from('/service-categories')->delete('/service-categories/'.$category->id)
+            ->assertRedirect('/service-categories')
+            ->assertSessionHasErrors(['category' => 'Não é possível eliminar "Cabelo": tem 2 serviços ativos.'])
+            ->assertSessionMissing('notice');
+
+        $this->assertNull(ServiceCategory::withTrashed()->findOrFail($category->id)->deleted_at);
+    }
+
+    public function test_the_refusal_uses_the_singular_for_one_active_service(): void
+    {
+        $category = ServiceCategory::factory()->create(['name' => 'Unhas']);
+        Service::factory()->create(['service_category_id' => $category->id]);
+
+        $this->actingAs($this->user)->from('/service-categories')->delete('/service-categories/'.$category->id)
+            ->assertSessionHasErrors(['category' => 'Não é possível eliminar "Unhas": tem 1 serviço ativo.']);
+    }
+
+    public function test_the_old_replace_address_is_gone(): void
+    {
+        $source = ServiceCategory::factory()->create();
+        $target = ServiceCategory::factory()->create();
+        $service = Service::factory()->create(['service_category_id' => $source->id]);
+
+        $this->actingAs($this->user)->post('/service-categories/'.$source->id.'/replace', ['target_id' => $target->id])
+            ->assertNotFound();
+
+        $this->assertSame($source->id, $service->fresh()->service_category_id);
     }
 
     public function test_deleting_an_unused_category_removes_it_outright(): void
@@ -93,10 +128,10 @@ class ServiceCategoriesTest extends TestCase
         $this->assertNull(ServiceCategory::withTrashed()->find($category->id));
     }
 
-    public function test_deleting_a_category_used_by_a_service_archives_it_and_says_so(): void
+    public function test_deleting_a_category_used_by_an_archived_service_archives_it_and_says_so(): void
     {
         $category = ServiceCategory::factory()->create();
-        Service::factory()->create(['service_category_id' => $category->id]);
+        Service::factory()->create(['service_category_id' => $category->id])->delete();
 
         $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
             ->assertSessionHas('notice', 'A categoria já foi usada, por isso foi arquivada em vez de eliminada.');
@@ -171,86 +206,6 @@ class ServiceCategoriesTest extends TestCase
             ->assertSessionHasErrors(['name' => 'Já existe uma categoria com este nome.']);
 
         $this->assertNotNull(ServiceCategory::withTrashed()->find($archived->id)->deleted_at);
-    }
-
-    public function test_replace_moves_every_service_including_archived_ones_and_reports_the_count(): void
-    {
-        $source = ServiceCategory::factory()->create(['name' => 'Cabelo']);
-        $target = ServiceCategory::factory()->create(['name' => 'Unhas']);
-        $active = Service::factory()->create(['service_category_id' => $source->id]);
-        $archived = Service::factory()->create(['service_category_id' => $source->id]);
-        $archived->delete();
-        $other = Service::factory()->create(['service_category_id' => $target->id]);
-
-        $this->actingAs($this->user)->post('/service-categories/'.$source->id.'/replace', ['target_id' => $target->id])
-            ->assertRedirect('/service-categories')
-            ->assertSessionHas('notice', '2 serviços movidos para "Unhas".');
-
-        $this->assertSame($target->id, $active->fresh()->service_category_id);
-        $this->assertSame($target->id, Service::withTrashed()->find($archived->id)->service_category_id);
-        $this->assertSame($target->id, $other->fresh()->service_category_id);
-        $this->assertNull($source->fresh()->deleted_at);
-    }
-
-    public function test_replace_leaves_appointments_with_the_category_they_were_booked_with(): void
-    {
-        $source = ServiceCategory::factory()->create();
-        $target = ServiceCategory::factory()->create();
-        $service = Service::factory()->create(['service_category_id' => $source->id]);
-        $appointment = Appointment::factory()->create(['service_id' => $service->id]);
-
-        $this->actingAs($this->user)->post('/service-categories/'.$source->id.'/replace', ['target_id' => $target->id]);
-
-        $this->assertSame($source->id, $appointment->fresh()->service_category_id);
-    }
-
-    public function test_replace_reports_zero_and_keeps_an_empty_source(): void
-    {
-        $source = ServiceCategory::factory()->create();
-        $target = ServiceCategory::factory()->create(['name' => 'Unhas']);
-
-        $this->actingAs($this->user)->post('/service-categories/'.$source->id.'/replace', ['target_id' => $target->id])
-            ->assertSessionHas('notice', '0 serviços movidos para "Unhas".');
-
-        $this->assertNotNull(ServiceCategory::find($source->id));
-    }
-
-    public function test_replace_refuses_an_archived_missing_or_same_target_and_moves_nothing(): void
-    {
-        $source = ServiceCategory::factory()->create();
-        $archivedTarget = ServiceCategory::factory()->create();
-        $archivedTarget->delete();
-        $service = Service::factory()->create(['service_category_id' => $source->id]);
-
-        foreach ([$archivedTarget->id, 999999, $source->id, null] as $targetId) {
-            $this->actingAs($this->user)->post('/service-categories/'.$source->id.'/replace', ['target_id' => $targetId])
-                ->assertSessionHasErrors('target_id');
-        }
-
-        $this->assertSame($source->id, $service->fresh()->service_category_id);
-    }
-
-    public function test_replace_is_all_or_nothing(): void
-    {
-        $source = ServiceCategory::factory()->create();
-        $target = ServiceCategory::factory()->create();
-        Service::factory()->count(2)->create(['service_category_id' => $source->id]);
-
-        $calls = 0;
-        Service::updating(function () use (&$calls) {
-            if (++$calls === 2) {
-                throw new \RuntimeException('boom');
-            }
-        });
-
-        $this->withoutExceptionHandling();
-        try {
-            $this->actingAs($this->user)->post('/service-categories/'.$source->id.'/replace', ['target_id' => $target->id]);
-            $this->fail('Expected the move to fail part-way.');
-        } catch (\RuntimeException) {
-        }
-
-        $this->assertSame(2, Service::where('service_category_id', $source->id)->count());
     }
 
     public function test_it_counts_the_active_services_in_each_category(): void
