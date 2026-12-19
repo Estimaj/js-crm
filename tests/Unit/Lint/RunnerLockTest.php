@@ -135,9 +135,10 @@ SH);
         return (int) trim($p->getOutput());
     }
 
-    private function lockState(): string
+    /** @param  array<string, string>  $env */
+    private function lockState(array $env = []): string
     {
-        $p = $this->lib('runner_lock_state');
+        $p = $this->lib('runner_lock_state', 'runner-paths.sh', $env);
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
 
         return trim($p->getOutput());
@@ -249,9 +250,10 @@ SH);
     public function test_a_lock_folder_without_a_pid_is_stale_once_it_stays_that_way(): void
     {
         mkdir($this->state.'/run.lock', 0777, true);
+        $settle = ['RUNNER_LOCK_SETTLE_SECONDS' => '0'];
 
-        $this->assertSame('stale unknown', $this->lockState());
-        $p = $this->lib('runner_lock_acquire second; echo "rc=$?"');
+        $this->assertSame('stale unknown', $this->lockState($settle));
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$?"', 'runner-paths.sh', $settle);
         $this->assertSame("rc=0\n", $p->getOutput());
     }
 
@@ -399,7 +401,7 @@ SH);
         $this->writeLock((string) $dead, 'Mon Jan  1 00:00:00 2001');
         mkdir($this->state.'/run.lock.reaping');
 
-        $p = $this->lib('runner_lock_acquire second; echo "rc=$? holder=$LOCK_HOLDER"');
+        $p = $this->lib('runner_lock_acquire second; echo "rc=$? holder=$LOCK_HOLDER"', 'runner-paths.sh', ['RUNNER_LOCK_REAP_PAUSE_SECONDS' => '0.01']);
 
         $this->assertSame("rc=1 holder=unknown\n", $p->getOutput(), $p->getErrorOutput());
         $this->assertSame("stale $dead", $this->lockState(), 'the stale lock is untouched');

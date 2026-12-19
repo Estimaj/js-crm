@@ -190,7 +190,11 @@ load_implement() {
 # The UI/UX session's spend cap in dollars, and its wall-clock limit in seconds (the
 # configuration says minutes). Both live in reviewers.json so they can be tuned.
 uiux_budget() { jq -er '.reviewers.uiux.maxBudgetUsd' "$REVIEWERS_FILE"; }
-uiux_time_limit() { jq -er '.reviewers.uiux.timeLimitMinutes * 60 | floor | if . < 1 then 1 else . end' "$REVIEWERS_FILE"; }
+# UIUX_TIME_SCALE multiplies the limit after the conversion above (default 1). The tests use it to stop a
+# hanging session sooner; production never sets it.
+uiux_time_limit() {
+    jq -er --argjson scale "${UIUX_TIME_SCALE:-1}" '.reviewers.uiux.timeLimitMinutes * 60 | floor | if . < 1 then 1 else . end | . * $scale' "$REVIEWERS_FILE"
+}
 # The implement session's wall-clock limit in seconds. A session that runs past it is stopped
 # and tried once more (see implement). A missing setting means 45 minutes.
 implement_time_limit() { jq -er '(.implement.timeLimitMinutes // 45) * 60 | floor' "$REVIEWERS_FILE"; }

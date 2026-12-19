@@ -93,14 +93,15 @@ runner_lock_pid() { # lock-dir
 # Prints "free", "held <pid>" or "stale <pid>" (the pid is "unknown" for a folder with no usable pid).
 # It reads only. A lock is renamed into place whole, so a folder without a pid is not one being written:
 # it is a leftover from an earlier version of this script or a bare mkdir. Wait a second before calling
-# it stale anyway, in case such an older run is still writing it.
+# it stale anyway, in case such an older run is still writing it. RUNNER_LOCK_SETTLE_SECONDS sets that wait
+# (default 1); the tests shorten it, and nothing in production sets it.
 runner_lock_state() {
     local dir pid started
     dir=$(runner_lock_dir)
     [ -d "$dir" ] || { echo free; return 0; }
     pid=$(runner_lock_pid "$dir")
     if [ "$pid" = unknown ]; then
-        sleep 1
+        sleep "${RUNNER_LOCK_SETTLE_SECONDS:-1}"
         pid=$(runner_lock_pid "$dir")
         [ "$pid" != unknown ] || { echo "stale unknown"; return 0; }
     fi
@@ -150,7 +151,8 @@ runner_lock_reap() {
     aside="$dir.stale.$$"
     if ! mkdir "$guard" 2>/dev/null; then
         find "$guard" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null || true
-        sleep 0.1
+        # RUNNER_LOCK_REAP_PAUSE_SECONDS sets this pause (default 0.1); only the tests shorten it.
+        sleep "${RUNNER_LOCK_REAP_PAUSE_SECONDS:-0.1}"
         return 0
     fi
     case "$(runner_lock_state)" in
