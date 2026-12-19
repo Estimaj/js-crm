@@ -26,6 +26,7 @@ interface ServiceValues {
     id: number;
     service_category_id: number;
     name: string;
+    description: string | null;
     duration_minutes: string;
     price: string;
     uses_colour_formula: boolean;
@@ -66,6 +67,7 @@ export default function ServicesForm({
     const { data, setData, post, put, errors, processing } = useForm<{
         service_category_id: number | '';
         name: string;
+        description: string;
         duration_minutes: string;
         price: string;
         uses_colour_formula: boolean;
@@ -74,6 +76,7 @@ export default function ServicesForm({
         // A category that is archived is not offered, so the form starts with none chosen.
         service_category_id: categories.some((category) => category.id === service?.service_category_id) ? (service?.service_category_id ?? '') : '',
         name: service?.name ?? '',
+        description: service?.description ?? '',
         duration_minutes: service?.duration_minutes ?? '',
         price: service?.price ?? '',
         uses_colour_formula: service?.uses_colour_formula ?? false,
@@ -124,6 +127,20 @@ export default function ServicesForm({
                         </Label>
                         <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                         <InputError message={errors.name} />
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label className={labelClass} htmlFor="description">
+                            Descrição
+                        </Label>
+                        <textarea
+                            id="description"
+                            rows={4}
+                            className="rounded-md border bg-transparent px-3 py-2 text-sm"
+                            value={data.description}
+                            onChange={(e) => setData('description', e.target.value)}
+                        />
+                        <InputError message={errors.description} />
                     </div>
 
                     <div className="grid gap-2">
