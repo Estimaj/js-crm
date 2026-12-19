@@ -488,7 +488,7 @@ SH);
         });
 
         $start = time();
-        $p = $this->round(['FAKE_FIRST' => 'hang', 'FAKE_RETRY' => 'hang'], $cfg);
+        $p = $this->round(['FAKE_FIRST' => 'hang', 'FAKE_RETRY' => 'hang', 'UIUX_TIME_SCALE' => '0.5'], $cfg);
 
         $this->assertLessThan(20, time() - $start, 'the hanging sessions were not stopped');
         $this->assertSame(['claude-haiku-5-5', 'claude-haiku-5-5'], $this->sessions());
