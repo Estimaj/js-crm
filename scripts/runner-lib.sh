@@ -44,14 +44,29 @@ runner_sync_main() {
 # The pattern anchors at the start of the command line, so the shell that launched
 # a run, or a shell that merely mentions the script, does not match.
 # RUNNER_PIDS_MARKER is a test-only seam. When it is set, only a run whose command line also holds that
-# word (letters, digits, - and _) counts, so the Lint suite does not see the runs other people have going
-# on this Mac. Nothing in production sets it, and then every run on the machine counts.
+# word counts, so the Lint suite does not see the runs other people have going on this Mac. The word may
+# hold only letters, digits, - and _, because it is spliced into the pattern unescaped. Any other value is
+# ignored with a warning, and then every run counts, so a bad marker can never hide a run. Nothing in
+# production sets it, and then every run on the machine counts.
 runner_pids() {
     local pattern='^((/[^ ]*/)?(bash|sh|zsh) )?(\./|/[^ ]*/)?scripts/implement-stack\.sh( |$)'
     if [ -n "${RUNNER_PIDS_MARKER:-}" ]; then
-        pattern="$pattern.*$RUNNER_PIDS_MARKER"
+        if runner_marker_valid "$RUNNER_PIDS_MARKER"; then
+            pattern="$pattern.*$RUNNER_PIDS_MARKER"
+        else
+            echo "warning: RUNNER_PIDS_MARKER holds a character other than a letter, digit, - or _, so it is ignored and every run counts" >&2
+        fi
     fi
     pgrep -f "$pattern" 2>/dev/null | sort -n || true
+}
+
+# True when the value is made only of ASCII letters, digits, - and _. The check runs in the C locale, so
+# the ranges mean what they say in every locale. The "." appended before the test keeps a trailing newline
+# from being dropped by command substitution: a value with one leaves something other than "." behind.
+runner_marker_valid() { # value
+    local rest
+    rest=$(printf '%s.' "$1" | LC_ALL=C tr -d 'A-Za-z0-9_-')
+    [ "$rest" = . ]
 }
 
 # Prints the issue the last row of the state file is for, when that row says in progress.

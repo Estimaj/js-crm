@@ -116,4 +116,43 @@ final class RunnerPidsTest extends TestCase
         $this->assertStringContainsString('a run is already going', $p->getErrorOutput());
         $this->assertFileDoesNotExist($this->main.'/.runner/run.log', 'it refused before it logged anything');
     }
+
+    public function test_a_marker_of_letters_digits_dash_and_underscore_is_used(): void
+    {
+        $marker = 'Lint_run-'.bin2hex(random_bytes(4));
+        $run = $this->fakeRun($marker);
+
+        $p = $this->runnerPids($marker);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertSame((string) $run->getPid(), trim($p->getOutput()));
+        $this->assertSame('', $p->getErrorOutput());
+    }
+
+    public function test_a_marker_with_any_other_character_is_ignored_and_every_run_counts(): void
+    {
+        $run = $this->fakeRun('plain-run');
+
+        // "a)(b" would make pgrep fail, which hid every run before the check. The others are spliced into the
+        // pattern as a regex and would match the wrong things.
+        foreach (['a)(b', 'lint sandbox', 'lint.sandbox', "lint\n"] as $marker) {
+            $p = $this->runnerPids($marker);
+
+            $this->assertSame(0, $p->getExitCode(), json_encode($marker).': '.$p->getErrorOutput());
+            // Other runs may be going on this Mac, so only this run's pid is looked for.
+            $this->assertContains((string) $run->getPid(), explode("\n", trim($p->getOutput())), json_encode($marker));
+            $this->assertStringContainsString('RUNNER_PIDS_MARKER', $p->getErrorOutput(), json_encode($marker));
+        }
+    }
+
+    public function test_with_the_marker_unset_every_run_counts_and_nothing_is_said(): void
+    {
+        $run = $this->fakeRun('plain-run');
+
+        $p = $this->runnerPids(null);
+
+        $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
+        $this->assertContains((string) $run->getPid(), explode("\n", trim($p->getOutput())));
+        $this->assertSame('', $p->getErrorOutput());
+    }
 }
