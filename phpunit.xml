@@ -8,12 +8,16 @@
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>
+            <exclude>tests/Unit/Lint</exclude>
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
         <testsuite name="Browser">
             <directory>tests/Browser</directory>
+        </testsuite>
+        <testsuite name="Lint">
+            <directory>tests/Unit/Lint</directory>
         </testsuite>
     </testsuites>
     <source>
