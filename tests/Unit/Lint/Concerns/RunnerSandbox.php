@@ -9,7 +9,9 @@ use Symfony\Component\Process\Process;
 /**
  * A throwaway folder for the runner tests. It holds a fake `bin` folder first on the PATH (for gh, claude,
  * docker and the like) and helpers to build temporary git repositories and to run bash in them. Nothing here
- * reads or writes the real repository's `.runner/` or the sibling folders of the real checkout.
+ * reads or writes the real repository's `.runner/` or the sibling folders of the real checkout. The processes the
+ * helpers start also get RUNNER_PIDS_MARKER, so the runner's process count (runner_pids) ignores the runs another
+ * person has going on this Mac.
  */
 trait RunnerSandbox
 {
@@ -74,6 +76,9 @@ trait RunnerSandbox
             'HOME' => $this->tmp,
             'GIT_CONFIG_GLOBAL' => '/dev/null',
             'GIT_CONFIG_SYSTEM' => '/dev/null',
+            // Only a run whose command line holds this word counts as running (scripts/runner-lib.sh runner_pids).
+            // No test starts such a run, so the sandbox never sees another run on the machine.
+            'RUNNER_PIDS_MARKER' => 'lint-sandbox',
             // Copies of the template have no user.name or user.email in their config, so commits get the identity here.
             'GIT_AUTHOR_NAME' => 't',
             'GIT_AUTHOR_EMAIL' => 't@t',

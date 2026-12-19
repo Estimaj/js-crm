@@ -43,9 +43,15 @@ runner_sync_main() {
 # scripts/runner-paths.sh is the authority on whether a run holds the repository.
 # The pattern anchors at the start of the command line, so the shell that launched
 # a run, or a shell that merely mentions the script, does not match.
+# RUNNER_PIDS_MARKER is a test-only seam. When it is set, only a run whose command line also holds that
+# word (letters, digits, - and _) counts, so the Lint suite does not see the runs other people have going
+# on this Mac. Nothing in production sets it, and then every run on the machine counts.
 runner_pids() {
-    pgrep -f '^((/[^ ]*/)?(bash|sh|zsh) )?(\./|/[^ ]*/)?scripts/implement-stack\.sh( |$)' 2>/dev/null \
-        | sort -n || true
+    local pattern='^((/[^ ]*/)?(bash|sh|zsh) )?(\./|/[^ ]*/)?scripts/implement-stack\.sh( |$)'
+    if [ -n "${RUNNER_PIDS_MARKER:-}" ]; then
+        pattern="$pattern.*$RUNNER_PIDS_MARKER"
+    fi
+    pgrep -f "$pattern" 2>/dev/null | sort -n || true
 }
 
 # Prints the issue the last row of the state file is for, when that row says in progress.
