@@ -9,6 +9,8 @@ import { MoreHorizontal, Search } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 interface TableCardProps {
+    /** Content at the top of the card, above the toolbar, such as a title and a figure. */
+    header?: ReactNode;
     search?: { value: string; onChange: (value: string) => void; placeholder?: string };
     sort?: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[] };
     /** Extra controls in the toolbar, such as filter links. */
@@ -20,6 +22,8 @@ interface TableCardProps {
      * while there is more to scroll. Leave it off to keep the table as it was.
      */
     scrollable?: boolean;
+    /** Content at the bottom of the card, under the table, such as a note. */
+    footer?: ReactNode;
     children: ReactNode;
 }
 
@@ -31,10 +35,11 @@ const scrollerClasses = cn(
     '[&_td_strong]:font-semibold [&_td_strong]:text-[#51453c]',
 );
 
-/** A white card around a table: toolbar (search and sort), uppercase headers, rows, and page numbers. */
-export function TableCard({ search, sort, toolbar, paginator, scrollable = false, children }: TableCardProps) {
+/** A white card around a table: an optional header, toolbar (search and sort), uppercase headers, rows, an optional footer, and page numbers. */
+export function TableCard({ header, search, sort, toolbar, paginator, scrollable = false, footer, children }: TableCardProps) {
     return (
         <div className="bg-card overflow-hidden rounded-[10px] border border-[#ece7e1] shadow-[0_2px_6px_rgba(55,35,21,0.02)]">
+            {header}
             {Boolean(search || sort || toolbar) && (
                 <div className="flex flex-wrap items-center gap-2 p-3">
                     {search && (
@@ -72,6 +77,7 @@ export function TableCard({ search, sort, toolbar, paginator, scrollable = false
                 classes to its cells with the ! suffix (for example max-sm:h-auto!), because the cell rules
                 below are more specific than a plain max-sm: class. */}
             {scrollable ? <ScrollFadeBody>{children}</ScrollFadeBody> : <div className={scrollerClasses}>{children}</div>}
+            {footer}
             {paginator && <Pagination paginator={paginator} />}
         </div>
     );

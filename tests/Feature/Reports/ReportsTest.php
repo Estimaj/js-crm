@@ -92,27 +92,27 @@ class ReportsTest extends TestCase
         $this->get('/reports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('sections.0', ['key' => 'revenue', 'description' => 'Faturação', 'amount' => "100,00{$eur}", 'percent' => '100,0%', 'rows' => []])
+                ->where('sections.0', ['key' => 'revenue', 'description' => 'Faturação', 'amount' => "100,00{$eur}", 'percent' => 100, 'rows' => []])
                 ->where('sections.1.description', 'Despesas fixas')
                 ->where('sections.1.amount', "40,00{$eur}")
-                ->where('sections.1.percent', '40,0%')
-                ->where('sections.1.rows', [['description' => 'Renda', 'amount' => "40,00{$eur}", 'percent' => '40,0%']])
+                ->where('sections.1.percent', 40)
+                ->where('sections.1.rows', [['description' => 'Renda', 'amount' => "40,00{$eur}", 'percent' => 40]])
                 ->where('sections.2.description', 'Despesas variáveis')
                 ->where('sections.2.amount', "20,00{$eur}")
                 ->where('sections.2.rows.0.description', 'Limpeza')
-                ->where('sections.2.rows.1', ['description' => 'Compras de produtos', 'amount' => "15,00{$eur}", 'percent' => '15,0%'])
+                ->where('sections.2.rows.1', ['description' => 'Compras de produtos', 'amount' => "15,00{$eur}", 'percent' => 15])
                 ->where('sections.3.description', 'Outras despesas')
                 ->where('sections.3.rows.0.description', 'Segurança Social')
-                ->where('sections.4', ['key' => 'profit', 'description' => 'Lucro', 'amount' => "30,00{$eur}", 'percent' => '30,0%', 'rows' => []])
+                ->where('sections.4', ['key' => 'profit', 'description' => 'Lucro', 'amount' => "30,00{$eur}", 'percent' => 30, 'rows' => []])
                 ->where('cards.revenue.amount', "100,00{$eur}")
                 ->where('cards.expenses.amount', "70,00{$eur}")
-                ->where('cards.expenses.percent', '70,0%')
+                ->where('cards.expenses.percent', 70)
                 ->where('cards.profit.amount', "30,00{$eur}")
-                ->where('cards.profit.percent', '30,0%')
+                ->where('cards.profit.percent', 30)
             );
     }
 
-    public function test_percentages_show_a_dash_when_revenue_is_zero(): void
+    public function test_percentages_are_null_when_revenue_is_zero(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -122,16 +122,49 @@ class ReportsTest extends TestCase
         $this->get('/reports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('sections.2.percent', '—')
-                ->where('sections.2.rows.0.percent', '—')
-                ->where('sections.3.percent', '—')
-                ->where('sections.0.percent', '—')
-                ->where('sections.1.percent', '—')
-                ->where('sections.1.rows.0.percent', '—')
-                ->where('sections.4.percent', '—')
-                ->where('cards.expenses.percent', '—')
-                ->where('cards.profit.percent', '—')
+                ->where('sections.2.percent', null)
+                ->where('sections.2.rows.0.percent', null)
+                ->where('sections.3.percent', null)
+                ->where('sections.0.percent', null)
+                ->where('sections.1.percent', null)
+                ->where('sections.1.rows.0.percent', null)
+                ->where('sections.4.percent', null)
+                ->where('cards.expenses.percent', null)
+                ->where('cards.profit.percent', null)
             );
+    }
+
+    public function test_percentages_are_rounded_half_up_to_one_decimal_and_can_fall_outside_0_to_100(): void
+    {
+        // Whole percentages reach the page as JSON integers, so the assertions read 150, not 150.0.
+        $this->actingAs(User::factory()->create());
+
+        $this->revenue(30_000);
+        Expense::factory()->paid()->fixed()->create(['description' => 'Renda', 'amount' => 20_000, 'date' => '2026-11-01']);
+        Expense::factory()->paid()->other()->create(['description' => 'Formação', 'amount' => 25_000, 'date' => '2026-11-02']);
+
+        $this->get('/reports')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sections.1.percent', 66.7)
+                ->where('sections.3.percent', 83.3)
+                ->where('cards.expenses.percent', 150)
+                ->where('cards.profit.percent', -50)
+                ->where('sections.4.percent', -50)
+            );
+    }
+
+    public function test_a_small_negative_percentage_rounds_to_zero_without_a_sign(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->revenue(1_000_000);
+        Expense::factory()->paid()->fixed()->create(['description' => 'Renda', 'amount' => 1_000_100, 'date' => '2026-11-01']);
+
+        $page = $this->get('/reports')->assertOk()->viewData('page');
+
+        // -0.0 would reach the page as -0 and print as "-0,0%".
+        $this->assertSame('0', json_encode($page['props']['cards']['profit']['percent']));
     }
 
     private function visit(ServiceCategory $category, int $price, string $startsAt = '2026-11-10 10:00:00', string $status = 'completed'): Appointment
@@ -159,8 +192,8 @@ class ReportsTest extends TestCase
         $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('cards.revenue.amount', '100,00'.self::EUR)
             ->has('services', 2)
-            ->where('services.0.name', 'Cabelo')->where('services.0.revenue', '80,00'.self::EUR)->where('services.0.share', '80,0%')->where('services.0.cost', '20,00'.self::EUR)->where('services.0.margin', '60,00'.self::EUR)
-            ->where('services.1.name', 'Unhas')->where('services.1.revenue', '20,00'.self::EUR)->where('services.1.share', '20,0%')->where('services.1.cost', '10,00'.self::EUR)->where('services.1.margin', '10,00'.self::EUR)
+            ->where('services.0.name', 'Cabelo')->where('services.0.revenue', '80,00'.self::EUR)->where('services.0.percent', 80)->where('services.0.cost', '20,00'.self::EUR)->where('services.0.margin', '60,00'.self::EUR)
+            ->where('services.1.name', 'Unhas')->where('services.1.revenue', '20,00'.self::EUR)->where('services.1.percent', 20)->where('services.1.cost', '10,00'.self::EUR)->where('services.1.margin', '10,00'.self::EUR)
         );
     }
 
@@ -171,7 +204,7 @@ class ReportsTest extends TestCase
         $this->visit($category, 0);
 
         $this->get('/reports')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('services.0.revenue', '—')->where('services.0.share', '—')->where('services.0.cost', '10,00'.self::EUR)->where('services.0.margin', '-10,00'.self::EUR));
+            ->where('services.0.revenue', '—')->where('services.0.percent', null)->where('services.0.cost', '10,00'.self::EUR)->where('services.0.margin', '-10,00'.self::EUR));
     }
 
     public function test_the_visit_margin_is_worked_from_the_rounded_visit_cost_so_cost_and_margin_add_up_to_revenue(): void
@@ -188,16 +221,16 @@ class ReportsTest extends TestCase
             ->where('services.0.margin', '84,85'.self::EUR));
     }
 
-    public function test_a_category_with_zero_revenue_shows_a_dash_share_even_when_the_total_is_not_zero(): void
+    public function test_a_category_with_zero_revenue_has_no_percent_even_when_the_total_is_not_zero(): void
     {
         $this->actingAs(User::factory()->create());
         $this->visit(ServiceCategory::factory()->create(['name' => 'Cabelo']), 30_000);
         $this->visit(ServiceCategory::factory()->create(['name' => 'Brinde']), 0);
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
-            ->where('services.0.share', '—')
+            ->where('services.0.percent', null)
             ->where('services.0.name', 'Brinde')
-            ->where('services.1.share', '100,0%'));
+            ->where('services.1.percent', 100));
     }
 
     public function test_an_archived_category_with_visits_in_the_period_is_shown(): void
@@ -248,8 +281,8 @@ class ReportsTest extends TestCase
             ->where('services.0.cost', '30,00'.self::EUR)
             ->where('services.0.margin', '70,00'.self::EUR)
             ->has('services.0.services', 2)
-            ->where('services.0.services.0', ['name' => 'Cor', 'revenue' => '20,00'.self::EUR, 'share' => '20,0%', 'cost' => '10,00'.self::EUR, 'margin' => '10,00'.self::EUR])
-            ->where('services.0.services.1', ['name' => 'Corte', 'revenue' => '80,00'.self::EUR, 'share' => '80,0%', 'cost' => '20,00'.self::EUR, 'margin' => '60,00'.self::EUR])
+            ->where('services.0.services.0', ['name' => 'Cor', 'revenue' => '20,00'.self::EUR, 'percent' => 20, 'cost' => '10,00'.self::EUR, 'margin' => '10,00'.self::EUR])
+            ->where('services.0.services.1', ['name' => 'Corte', 'revenue' => '80,00'.self::EUR, 'percent' => 80, 'cost' => '20,00'.self::EUR, 'margin' => '60,00'.self::EUR])
         );
     }
 
@@ -263,7 +296,7 @@ class ReportsTest extends TestCase
 
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
             ->has('services.0.services', 2)
-            ->where('services.0.services.0', ['name' => 'Alisamento', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—']));
+            ->where('services.0.services.0', ['name' => 'Alisamento', 'revenue' => '—', 'percent' => null, 'cost' => '—', 'margin' => '—']));
     }
 
     public function test_an_archived_service_is_hidden_without_a_figure_and_listed_with_one(): void
@@ -296,8 +329,8 @@ class ReportsTest extends TestCase
         $this->get('/reports')->assertInertia(fn (Assert $page) => $page
             ->has('services', 1)
             ->where('services.0', [
-                'name' => 'Unhas', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—',
-                'services' => [['name' => 'Manicure', 'revenue' => '—', 'share' => '—', 'cost' => '—', 'margin' => '—']],
+                'name' => 'Unhas', 'revenue' => '—', 'percent' => null, 'cost' => '—', 'margin' => '—',
+                'services' => [['name' => 'Manicure', 'revenue' => '—', 'percent' => null, 'cost' => '—', 'margin' => '—']],
             ]));
     }
 
