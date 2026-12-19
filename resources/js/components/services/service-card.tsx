@@ -3,7 +3,7 @@ import { RowMenu } from '@/components/table-card';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
-import { Clock, Droplet, Sparkles } from 'lucide-react';
+import { Clock, Droplet } from 'lucide-react';
 
 export interface ServiceRow {
     id: number;
@@ -20,7 +20,7 @@ export interface ServiceRow {
 
 /**
  * One Service on the Serviços e Preços page. The top band takes its category's colours, which arrive
- * at run time, so they are set as inline styles. The icon and the menu button draw in the band's text colour.
+ * at run time, so they are set as inline styles. The droplet and the menu button draw in the band's text colour.
  */
 export function ServiceCard({ service, onArchive, error }: { service: ServiceRow; onArchive: (service: ServiceRow) => void; error?: string }) {
     return (
@@ -31,7 +31,6 @@ export function ServiceCard({ service, onArchive, error }: { service: ServiceRow
                 style={{ backgroundColor: service.category_background, color: service.category_text }}
             >
                 <div className="flex items-center gap-2">
-                    <Sparkles aria-hidden className="size-5" />
                     {service.uses_colour_formula && (
                         <span role="img" aria-label="Fórmula de cor" className="flex">
                             <Droplet aria-hidden className="size-5" />
