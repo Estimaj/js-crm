@@ -62,13 +62,6 @@ Remove the entry in the PR that pays the debt.
 - **Why**: The picker needs a substring search and the duplicate check needs an equality test, so one function cannot serve both without changing one of them. Both keep only the digits of a phone, as issue #361's matching rules say, so a dot or a word does not stop a match.
 - **Fix**: Decide whether the picker should drop the prefix, and whether ß should fold to ss, too. Then keep one shared rule for each concept, or record the differences as the intended behaviour here.
 
-### The Lint unit suite of runner shell tests is slow
-
-- **Where**: `tests/Unit/Lint/`, the tests that source `scripts/implement-stack.sh` and run its functions in throwaway git repos (`BrowserCheckTest`, `RoundDecisionTest`, `UiuxDryRunTest` and their neighbours).
-- **Shortcut**: The tests start `bash` processes that run the runner's real functions in sandbox repos, against fake `claude`, `gh` and `docker` commands. The suite takes about 5 minutes on a local machine, which is almost all of the roughly 322 s a full PHPUnit run takes, so it is the main reason a full local run is slow. Nothing splits it from the rest of the tests.
-- **Why**: The runner is a shell script, and these tests run its real functions, which is the only coverage of how they work together. Timing them one by one found that the racing-lock test alone spent about 15 s on fixed sleeps on a local machine. It now waits on marker files and takes about 2 s.
-- **Fix**: Time the tests and find the slowest ones. Then cut the setup the slowest ones repeat, and move the suite to its own PHPUnit testsuite so a local run can leave it out. No issue tracks it yet.
-
 ### TypeScript 6 stays behind the `typescript` name
 
 - **Where**: `package.json` (`typescript` is an alias of `@typescript/typescript6`, and `@typescript/native` is an alias of `typescript` 7), `tsconfig.json`, and the tools that import `typescript`: typescript-eslint (the typed rules in `eslint.config.js`) and `prettier-plugin-organize-imports` (`.prettierrc`).
