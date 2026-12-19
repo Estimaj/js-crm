@@ -197,3 +197,8 @@ _Portuguese_: Lucro
 What the salon expects to keep over a period: its Revenue plus the price of its Pending and Confirmed Appointments, minus all its Expenses (paid and pending) and its confirmed Purchases. Unlike Profit, it counts what is not settled yet.
 _Avoid_: Forecast, projection, estimated profit
 _Portuguese_: Saldo estimado
+
+**Share of revenue**:
+A figure's amount as a percentage of Revenue for the same period. It has no value when Revenue is zero, and it can be negative (a loss) or above 100 (costs larger than Revenue).
+_Avoid_: Weight, ratio, margin
+_Portuguese_: % da faturação
