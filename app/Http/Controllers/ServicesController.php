@@ -65,6 +65,7 @@ class ServicesController extends Controller
                 'id' => $service->id,
                 'service_category_id' => $service->service_category_id,
                 'name' => $service->name,
+                'description' => $service->description,
                 'duration_minutes' => (string) $service->duration_minutes,
                 'price' => Format::moneyInput($service->price),
                 'uses_colour_formula' => $service->uses_colour_formula,

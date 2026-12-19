@@ -501,4 +501,57 @@ class ServicesTest extends TestCase
 
         $this->assertSame(0, Service::query()->count());
     }
+
+    public function test_a_service_is_created_with_a_trimmed_description_that_keeps_its_line_breaks(): void
+    {
+        $this->actingAs($this->user)->post('/services', $this->validInput([
+            'description' => "  Primeira linha\nSegunda linha \n",
+        ]))->assertRedirect('/services');
+
+        $this->assertSame("Primeira linha\nSegunda linha", Service::query()->sole()->description);
+    }
+
+    public function test_the_description_is_optional_and_a_blank_one_is_stored_as_null(): void
+    {
+        $this->actingAs($this->user)->post('/services', $this->validInput())->assertRedirect('/services');
+        $this->actingAs($this->user)->post('/services', $this->validInput(['description' => "  \n "]))->assertRedirect('/services');
+
+        $this->assertSame([null, null], Service::query()->orderBy('id')->pluck('description')->all());
+    }
+
+    public function test_the_description_is_limited_to_5000_characters_not_bytes(): void
+    {
+        $this->actingAs($this->user)->post('/services', $this->validInput([
+            'description' => str_repeat('ç', 5000),
+        ]))->assertRedirect('/services');
+
+        $this->actingAs($this->user)->post('/services', $this->validInput([
+            'description' => str_repeat('a', 5001),
+        ]))->assertSessionHasErrors('description');
+
+        $this->assertSame(1, Service::query()->count());
+    }
+
+    public function test_a_service_is_updated_with_its_description_and_can_clear_it(): void
+    {
+        $service = Service::factory()->create(['description' => 'Antiga']);
+
+        $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
+            'description' => '  Nova descrição  ',
+        ]))->assertRedirect('/services');
+        $this->assertSame('Nova descrição', $service->fresh()->description);
+
+        $this->actingAs($this->user)->put('/services/'.$service->id, $this->validInput([
+            'description' => '',
+        ]))->assertRedirect('/services');
+        $this->assertNull($service->fresh()->description);
+    }
+
+    public function test_the_edit_form_shows_the_description(): void
+    {
+        $service = Service::factory()->create(['description' => "Linha um\nLinha dois"]);
+
+        $this->actingAs($this->user)->get('/services/'.$service->id.'/edit')
+            ->assertInertia(fn (Assert $page) => $page->where('service.description', "Linha um\nLinha dois"));
+    }
 }

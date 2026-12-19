@@ -25,6 +25,19 @@ class ServiceCategoryColourTest extends TestCase
         $this->user = User::factory()->create();
     }
 
+    /**
+     * Rolls back the colour migration. Migrations added after it sit on top of it, so they are rolled back
+     * too, counted by name: a plain `--step 1` would undo only the newest one.
+     */
+    private function rollBackColourMigration(): void
+    {
+        $newer = DB::table('migrations')
+            ->where('migration', '>', '2026_12_18_100001_add_colours_to_service_categories_table')
+            ->count();
+
+        $this->artisan('migrate:rollback', ['--step' => $newer + 1])->assertSuccessful();
+    }
+
     /** @return array{background_colour: string, text_colour: string} */
     private function colourOf(ServiceCategory $category): array
     {
@@ -203,8 +216,7 @@ class ServiceCategoryColourTest extends TestCase
 
     public function test_the_migration_colours_existing_categories_in_creation_order_archived_ones_included(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1, '--path' => 'database/migrations/2026_12_18_100001_add_colours_to_service_categories_table.php'])
-            ->assertSuccessful();
+        $this->rollBackColourMigration();
 
         // The old layout: categories with no colour columns. The second one is archived, and ids are not in name order.
         $now = now();
@@ -227,8 +239,7 @@ class ServiceCategoryColourTest extends TestCase
 
     public function test_the_migration_reuses_the_least_used_colour_after_forty_categories(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1, '--path' => 'database/migrations/2026_12_18_100001_add_colours_to_service_categories_table.php'])
-            ->assertSuccessful();
+        $this->rollBackColourMigration();
 
         $now = now();
         foreach (range(1, 42) as $id) {

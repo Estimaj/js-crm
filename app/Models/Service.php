@@ -23,7 +23,7 @@ class Service extends Model
     use HasSelectable;
     use SoftDeletes;
 
-    protected $fillable = ['name', 'duration_minutes', 'price', 'uses_colour_formula', 'service_category_id'];
+    protected $fillable = ['name', 'description', 'duration_minutes', 'price', 'uses_colour_formula', 'service_category_id'];
 
     protected function casts(): array
     {
