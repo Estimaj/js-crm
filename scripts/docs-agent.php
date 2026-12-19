@@ -22,7 +22,7 @@ use Symfony\Component\Process\Process;
  * Usage: php scripts/docs-agent.php [--root=<dir>]
  * Environment:
  *   DOCS_AGENT_BIN      agent executable, default `claude` (overridden by the tests)
- *   DOCS_AGENT_TIMEOUT  seconds before the run is abandoned, default 300
+ *   DOCS_AGENT_TIMEOUT  seconds (fractions allowed) before the run is abandoned, default 300
  */
 require __DIR__.'/../vendor/autoload.php';
 
@@ -46,7 +46,7 @@ foreach (array_slice($argv, 1) as $arg) {
     }
 }
 $bin = getenv('DOCS_AGENT_BIN') ?: 'claude';
-$timeout = (int) (getenv('DOCS_AGENT_TIMEOUT') ?: 300);
+$timeout = (float) (getenv('DOCS_AGENT_TIMEOUT') ?: 300);
 
 function block(string $message): never
 {
@@ -55,7 +55,7 @@ function block(string $message): never
 }
 
 /** @param list<string> $command */
-function run(array $command, string $root, ?int $timeout = null, ?string $input = null): Process
+function run(array $command, string $root, ?float $timeout = null, ?string $input = null): Process
 {
     $process = new Process($command, $root, null, $input, $timeout);
     $process->run();

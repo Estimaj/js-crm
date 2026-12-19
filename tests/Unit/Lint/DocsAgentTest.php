@@ -84,6 +84,19 @@ final class DocsAgentTest extends TestCase
         $this->assertStringContainsString('docs/arch.md', $process->getErrorOutput());
     }
 
+    public function test_fractional_timeout_blocks_the_commit_before_the_agent_finishes(): void
+    {
+        $this->stageCodeChange();
+
+        $start = microtime(true);
+        $process = $this->runAgent('sleep 5', timeout: '0.5');
+        $elapsed = microtime(true) - $start;
+
+        $this->assertSame(1, $process->getExitCode());
+        $this->assertStringContainsString('timed out after 0.5s', $process->getErrorOutput());
+        $this->assertLessThan(4.0, $elapsed, 'a 0.5 s timeout must not wait for the 5 s agent');
+    }
+
     public function test_failed_run_blocks_the_commit_with_a_message(): void
     {
         $this->stageCodeChange();
