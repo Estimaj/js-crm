@@ -1,8 +1,10 @@
+import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import { SummaryCards } from '@/components/summary-cards';
 import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginator } from '@/types';
@@ -62,11 +64,17 @@ export default function ClientsIndex({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [query]);
 
-    const archive = (client: ClientRow) => {
-        if (window.confirm(`Arquivar "${client.name}"? Deixa de aparecer na lista, mas o histórico é mantido.`)) {
-            router.delete(`/clients/${client.id}`, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const archive = (client: ClientRow) =>
+        ask({
+            key: client.id,
+            label: 'Arquivar cliente',
+            title: `Arquivar "${client.name}"?`,
+            description: 'Deixa de aparecer na lista, mas o histórico é mantido.',
+            confirmLabel: 'Arquivar',
+            run: (callbacks) => router.delete(`/clients/${client.id}`, { ...callbacks, preserveScroll: true }),
+        });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -135,6 +143,7 @@ export default function ClientsIndex({
                                                 {client.email && <span className="text-muted-foreground block text-xs">{client.email}</span>}
                                             </span>
                                         </Link>
+                                        <InputError message={errorFor(client.id)} className="mt-1" />
                                     </td>
                                     <td>{client.phone ?? '—'}</td>
                                     <td>{client.last_visit ?? '—'}</td>
@@ -156,6 +165,8 @@ export default function ClientsIndex({
                     </table>
                 )}
             </TableCard>
+
+            {dialog}
         </AppLayout>
     );
 }

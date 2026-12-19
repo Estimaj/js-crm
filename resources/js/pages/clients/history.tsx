@@ -5,6 +5,7 @@ import { Panel } from '@/components/panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { formatSize } from '@/lib/file-size';
 import { type BreadcrumbItem } from '@/types';
@@ -227,11 +228,17 @@ function ClientFiles({ clientId, files, readOnly }: { clientId: number; files: C
         post(base, { forceFormData: true, preserveScroll: true, onSuccess: () => reset() });
     };
 
-    const remove = (file: ClientFileItem) => {
-        if (confirm(`Remover o ficheiro "${file.name}"?`)) {
-            router.delete(`${base}/${file.id}`, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const remove = (file: ClientFileItem, opener: HTMLElement) =>
+        ask({
+            opener,
+            key: file.id,
+            label: 'Remover ficheiro',
+            title: `Remover o ficheiro "${file.name}"?`,
+            confirmLabel: 'Remover',
+            run: (callbacks) => router.delete(`${base}/${file.id}`, { ...callbacks, preserveScroll: true }),
+        });
 
     return (
         <Panel title="Ficheiros" subtitle="Consentimentos e fotos antes e depois.">
@@ -258,7 +265,7 @@ function ClientFiles({ clientId, files, readOnly }: { clientId: number; files: C
             ) : (
                 <ul className="divide-y divide-[#f1eeea]">
                     {files.map((file) => (
-                        <li key={file.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <li key={file.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
                             <div className="min-w-0">
                                 <a href={`${base}/${file.id}`} className="block truncate font-medium underline">
                                     {file.name}
@@ -268,14 +275,17 @@ function ClientFiles({ clientId, files, readOnly }: { clientId: number; files: C
                                 </span>
                             </div>
                             {!readOnly && (
-                                <Button type="button" variant="ghost" size="sm" onClick={() => remove(file)}>
+                                <Button type="button" variant="ghost" size="sm" onClick={(event) => remove(file, event.currentTarget)}>
                                     Remover
                                 </Button>
                             )}
+                            <InputError message={errorFor(file.id)} className="basis-full" />
                         </li>
                     ))}
                 </ul>
             )}
+
+            {dialog}
         </Panel>
     );
 }

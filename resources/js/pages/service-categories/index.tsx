@@ -5,6 +5,7 @@ import SearchableSelect from '@/components/searchable-select';
 import { TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type SelectOption } from '@/lib/option-search';
 import { type BreadcrumbItem } from '@/types';
@@ -143,11 +144,18 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
 
     const notice = (usePage().props as { flash?: { notice?: string | null } }).flash?.notice;
 
-    const remove = (category: CategoryRow) => {
-        if (window.confirm(`Eliminar "${category.name}"? Se já foi usada por um serviço ou marcação, é arquivada em vez de eliminada.`)) {
-            router.delete(`/service-categories/${category.id}`, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const remove = (category: CategoryRow, opener: HTMLElement) =>
+        ask({
+            opener,
+            key: category.id,
+            label: 'Eliminar categoria',
+            title: `Eliminar "${category.name}"?`,
+            description: 'Se já foi usada por um serviço ou marcação, é arquivada em vez de eliminada.',
+            confirmLabel: 'Eliminar',
+            run: (callbacks) => router.delete(`/service-categories/${category.id}`, { ...callbacks, preserveScroll: true }),
+        });
 
     const restore = (category: CategoryRow) => {
         setRestoreError(null);
@@ -221,6 +229,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                 {restoreError?.id === category.id && (
                                                     <InputError message={restoreError.message} className="mt-1 max-w-[11rem] whitespace-normal" />
                                                 )}
+                                                <InputError message={errorFor(category.id)} className="mt-1 max-w-[11rem] whitespace-normal" />
                                             </td>
                                             <td className={phoneCell}>
                                                 {category.services_count}
@@ -265,7 +274,7 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                                 variant="outline"
                                                                 size="sm"
                                                                 aria-label={`Eliminar ${category.name}`}
-                                                                onClick={() => remove(category)}
+                                                                onClick={(event) => remove(category, event.currentTarget)}
                                                             >
                                                                 Eliminar
                                                             </Button>
@@ -281,6 +290,8 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                     </table>
                 )}
             </TableCard>
+
+            {dialog}
         </AppLayout>
     );
 }

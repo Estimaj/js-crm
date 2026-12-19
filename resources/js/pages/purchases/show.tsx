@@ -3,9 +3,11 @@ import { PageHeader } from '@/components/page-header';
 import { StatusPill } from '@/components/status-pill';
 import { TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { type MouseEvent } from 'react';
 
 interface PurchaseDetail {
     id: number;
@@ -25,7 +27,6 @@ interface PurchaseDetail {
 }
 
 export default function PurchasesShow({ purchase }: { purchase: PurchaseDetail }) {
-    const { errors } = usePage().props;
     const underReview = purchase.status === 'under_review';
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -33,19 +34,30 @@ export default function PurchasesShow({ purchase }: { purchase: PurchaseDetail }
         { title: `Compra #${purchase.id}`, href: `/purchases/${purchase.id}` },
     ];
 
-    const confirm = () => {
-        if (window.confirm('Confirmar esta compra? Os produtos entram em stock e as linhas deixam de poder ser alteradas.')) {
-            router.post(`/purchases/${purchase.id}/confirm`, {}, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
 
-    const remove = () => {
-        const message = underReview ? 'Apagar esta compra?' : 'Apagar esta compra? O stock que ela adicionou é revertido.';
+    const confirm = (event: MouseEvent<HTMLButtonElement>) =>
+        ask({
+            opener: event.currentTarget,
+            key: purchase.id,
+            label: 'Confirmar compra',
+            title: 'Confirmar esta compra?',
+            description: 'Os produtos entram em stock e as linhas deixam de poder ser alteradas.',
+            confirmLabel: 'Confirmar compra',
+            tone: 'neutral',
+            run: (callbacks) => router.post(`/purchases/${purchase.id}/confirm`, {}, { ...callbacks, preserveScroll: true }),
+        });
 
-        if (window.confirm(message)) {
-            router.delete(`/purchases/${purchase.id}`);
-        }
-    };
+    const remove = (event: MouseEvent<HTMLButtonElement>) =>
+        ask({
+            opener: event.currentTarget,
+            key: purchase.id,
+            label: 'Apagar compra',
+            title: 'Apagar esta compra?',
+            description: underReview ? undefined : 'O stock que ela adicionou é revertido.',
+            confirmLabel: 'Apagar',
+            run: (callbacks) => router.delete(`/purchases/${purchase.id}`, callbacks),
+        });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -73,7 +85,8 @@ export default function PurchasesShow({ purchase }: { purchase: PurchaseDetail }
                 · {purchase.date} · IVA {purchase.vat_rate}%{purchase.confirmed_at && ` · confirmada em ${purchase.confirmed_at}`}
             </p>
 
-            <InputError message={errors.confirm} />
+            <InputError message={errorFor(purchase.id)} />
+            {dialog}
 
             <TableCard>
                 <table>

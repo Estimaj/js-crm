@@ -1,4 +1,4 @@
-import DialogShell from '@/components/appointments/dialog-shell';
+import DialogShell from '@/components/dialog-shell';
 import { FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';

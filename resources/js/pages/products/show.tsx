@@ -6,9 +6,10 @@ import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 interface ProductSummary {
@@ -56,7 +57,6 @@ export default function ProductsShow({
     movements: MovementRow[];
     cost_history: CostHistoryRow[];
 }) {
-    const { errors: pageErrors } = usePage().props;
     const { data, setData, post, errors, processing, reset } = useForm({
         direction: 'increase',
         quantity: '',
@@ -73,11 +73,18 @@ export default function ProductsShow({
         post(`/products/${product.id}/movements`, { preserveScroll: true, onSuccess: () => reset() });
     };
 
-    const reverse = (movement: MovementRow) => {
-        if (window.confirm('Reverter este movimento? Fica registado um movimento de reversão e o original não é alterado.')) {
-            router.post(`/products/${product.id}/movements/${movement.id}/reverse`, {}, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const reverse = (movement: MovementRow) =>
+        ask({
+            key: movement.id,
+            label: 'Reverter movimento',
+            title: 'Reverter este movimento?',
+            description: 'Fica registado um movimento de reversão e o original não é alterado.',
+            confirmLabel: 'Reverter',
+            tone: 'neutral',
+            run: (callbacks) => router.post(`/products/${product.id}/movements/${movement.id}/reverse`, {}, { ...callbacks, preserveScroll: true }),
+        });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -172,8 +179,6 @@ export default function ProductsShow({
 
                 <section>
                     <h2 className="mb-2 text-sm font-semibold text-[#473a31]">Movimentos de stock</h2>
-                    <InputError message={pageErrors.reversal} />
-
                     <TableCard>
                         {movements.length === 0 ? (
                             <p className="text-muted-foreground px-4 py-6 text-sm">Ainda não há movimentos.</p>
@@ -215,6 +220,8 @@ export default function ProductsShow({
                                                         <DropdownMenuItem onSelect={() => reverse(movement)}>Reverter</DropdownMenuItem>
                                                     </RowMenu>
                                                 )}
+                                                {/* In the last cell, so a phone's scrolled table still shows the reason. */}
+                                                <InputError message={errorFor(movement.id)} className="mt-1 ml-auto max-w-48" />
                                             </td>
                                         </tr>
                                     ))}
@@ -224,6 +231,8 @@ export default function ProductsShow({
                     </TableCard>
                 </section>
             </div>
+
+            {dialog}
         </AppLayout>
     );
 }

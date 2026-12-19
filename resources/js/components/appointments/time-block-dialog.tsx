@@ -1,10 +1,11 @@
-import DialogShell from '@/components/appointments/dialog-shell';
+import DialogShell from '@/components/dialog-shell';
 import { FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import { router, useForm } from '@inertiajs/react';
-import { FormEventHandler, useState } from 'react';
+import { FormEventHandler, type MouseEvent, useState } from 'react';
 
 // One Time block as drawn on a single day of the grid, plus what the form needs to edit the whole block.
 export interface TimeBlockItem {
@@ -66,9 +67,19 @@ export default function TimeBlockDialog({
         }
     };
 
-    const remove = () => {
-        if (block && window.confirm('Remover este bloqueio de horário?')) {
-            router.delete(`/appointments/time-blocks/${block.id}`, { preserveScroll: true, onSuccess: onClose });
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const remove = (event: MouseEvent<HTMLButtonElement>) => {
+        if (block) {
+            ask({
+                opener: event.currentTarget,
+                key: block.id,
+                label: 'Remover bloqueio',
+                title: 'Remover este bloqueio de horário?',
+                confirmLabel: 'Remover',
+                run: (callbacks) =>
+                    router.delete(`/appointments/time-blocks/${block.id}`, { ...callbacks, preserveScroll: true, onSuccess: onClose }),
+            });
         }
     };
 
@@ -145,6 +156,9 @@ export default function TimeBlockDialog({
                     <InputError message={errors.reason} />
                 </FormField>
             </form>
+
+            {block && <InputError message={errorFor(block.id)} />}
+            {dialog}
         </DialogShell>
     );
 }

@@ -1,7 +1,9 @@
+import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import { RowMenu } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
@@ -37,11 +39,17 @@ export default function ServicesIndex({
     categories: CategoryOption[];
     category: number | null;
 }) {
-    const archive = (service: ServiceRow) => {
-        if (window.confirm(`Arquivar "${service.name}"? Deixa de aparecer na lista e na marcação, mas o histórico é mantido.`)) {
-            router.delete(`/services/${service.id}`, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const archive = (service: ServiceRow) =>
+        ask({
+            key: service.id,
+            label: 'Arquivar serviço',
+            title: `Arquivar "${service.name}"?`,
+            description: 'Deixa de aparecer na lista e na marcação, mas o histórico é mantido.',
+            confirmLabel: 'Arquivar',
+            run: (callbacks) => router.delete(`/services/${service.id}`, { ...callbacks, preserveScroll: true }),
+        });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -99,6 +107,7 @@ export default function ServicesIndex({
                                     <div className="text-muted-foreground mb-1 text-[11px] font-bold tracking-[0.08em] uppercase">Fórmula de cor</div>
                                 )}
                                 <h2 className="font-serif text-xl text-[#3c3029]">{service.name}</h2>
+                                <InputError message={errorFor(service.id)} className="mt-1" />
                                 <div className="mt-3 flex items-center justify-between text-sm text-[#6f655d]">
                                     <span className="flex items-center gap-1.5">
                                         <Clock aria-hidden className="size-4" />
@@ -123,6 +132,8 @@ export default function ServicesIndex({
                     ))}
                 </ul>
             )}
+
+            {dialog}
         </AppLayout>
     );
 }

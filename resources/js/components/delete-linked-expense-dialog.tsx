@@ -1,4 +1,4 @@
-import DialogShell from '@/components/appointments/dialog-shell';
+import DialogShell from '@/components/dialog-shell';
 import { Button } from '@/components/ui/button';
 import { type ReactNode } from 'react';
 

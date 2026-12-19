@@ -1,7 +1,9 @@
+import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
@@ -17,11 +19,17 @@ interface SupplierRow {
 }
 
 export default function SuppliersIndex({ suppliers }: { suppliers: SupplierRow[] }) {
-    const archive = (supplier: SupplierRow) => {
-        if (window.confirm(`Arquivar "${supplier.name}"? Deixa de aparecer na lista, mas as compras são mantidas.`)) {
-            router.delete(`/suppliers/${supplier.id}`, { preserveScroll: true });
-        }
-    };
+    const { ask, errorFor, dialog } = useConfirmation();
+
+    const archive = (supplier: SupplierRow) =>
+        ask({
+            key: supplier.id,
+            label: 'Arquivar fornecedor',
+            title: `Arquivar "${supplier.name}"?`,
+            description: 'Deixa de aparecer na lista, mas as compras são mantidas.',
+            confirmLabel: 'Arquivar',
+            run: (callbacks) => router.delete(`/suppliers/${supplier.id}`, { ...callbacks, preserveScroll: true }),
+        });
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -56,6 +64,7 @@ export default function SuppliersIndex({ suppliers }: { suppliers: SupplierRow[]
                                         <Link href={`/suppliers/${supplier.id}`}>
                                             <strong>{supplier.name}</strong>
                                         </Link>
+                                        <InputError message={errorFor(supplier.id)} className="mt-1" />
                                     </td>
                                     <td>{supplier.phone ?? '—'}</td>
                                     <td>{supplier.email ?? '—'}</td>
@@ -77,6 +86,8 @@ export default function SuppliersIndex({ suppliers }: { suppliers: SupplierRow[]
                     </table>
                 )}
             </TableCard>
+
+            {dialog}
         </AppLayout>
     );
 }
