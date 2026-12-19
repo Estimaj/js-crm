@@ -22,7 +22,7 @@ use Symfony\Component\Process\Process;
  * Usage: php scripts/docs-agent.php [--root=<dir>]
  * Environment:
  *   DOCS_AGENT_BIN      agent executable, default `claude` (overridden by the tests)
- *   DOCS_AGENT_TIMEOUT  seconds before the run is abandoned, default 300
+ *   DOCS_AGENT_TIMEOUT  seconds before the run is abandoned (fractions allowed, must be above 0), default 300
  */
 require __DIR__.'/../vendor/autoload.php';
 
@@ -46,7 +46,13 @@ foreach (array_slice($argv, 1) as $arg) {
     }
 }
 $bin = getenv('DOCS_AGENT_BIN') ?: 'claude';
-$timeout = (int) (getenv('DOCS_AGENT_TIMEOUT') ?: 300);
+// Symfony Process treats a timeout of 0 as no timeout and throws on a negative one, so only a finite number above 0 is used.
+$timeoutSetting = (string) getenv('DOCS_AGENT_TIMEOUT');
+$timeoutValid = is_numeric($timeoutSetting) && is_finite((float) $timeoutSetting) && (float) $timeoutSetting > 0;
+$timeout = $timeoutValid ? (float) $timeoutSetting : 300.0;
+if ($timeoutSetting !== '' && ! $timeoutValid) {
+    fwrite(STDERR, "docs agent: DOCS_AGENT_TIMEOUT=\"{$timeoutSetting}\" is not a number above 0, using {$timeout} s\n");
+}
 
 function block(string $message): never
 {
@@ -55,7 +61,7 @@ function block(string $message): never
 }
 
 /** @param list<string> $command */
-function run(array $command, string $root, ?int $timeout = null, ?string $input = null): Process
+function run(array $command, string $root, ?float $timeout = null, ?string $input = null): Process
 {
     $process = new Process($command, $root, null, $input, $timeout);
     $process->run();
