@@ -49,20 +49,19 @@ trait RunnerSandbox
     }
 
     /**
-     * Makes a repository with one commit on main and an `origin` remote that points at itself,
-     * so `git fetch --prune origin` works and `origin/main` exists.
+     * Makes a repository with one commit on main and an `origin` remote that points at itself, so `origin/main`
+     * exists. The repository is a copy of RepoTemplate, which is built once per PHP process, so a test does not
+     * repeat the git setup.
      */
     private function makeRepo(string $path): void
     {
-        mkdir($path, 0777, true);
-        $this->git($path, 'init', '-q', '-b', 'main');
-        $this->git($path, 'config', 'user.email', 't@t');
-        $this->git($path, 'config', 'user.name', 't');
-        file_put_contents($path.'/README.md', 'x');
-        $this->git($path, 'add', '-A');
-        $this->git($path, 'commit', '-q', '-m', 'x');
+        if (! is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+        }
+        // An APFS clone on macOS and a reflink copy on Linux: the copy shares the template's blocks until it is written.
+        $copy = PHP_OS_FAMILY === 'Darwin' ? ['cp', '-c', '-R'] : ['cp', '-R', '--reflink=auto'];
+        (new Process([...$copy, RepoTemplate::path(), $path]))->mustRun();
         $this->git($path, 'remote', 'add', 'origin', $path);
-        $this->git($path, 'fetch', '-q', 'origin');
     }
 
     /** @return array<string, string|false> */
@@ -75,6 +74,11 @@ trait RunnerSandbox
             'HOME' => $this->tmp,
             'GIT_CONFIG_GLOBAL' => '/dev/null',
             'GIT_CONFIG_SYSTEM' => '/dev/null',
+            // Copies of the template have no user.name or user.email in their config, so commits get the identity here.
+            'GIT_AUTHOR_NAME' => 't',
+            'GIT_AUTHOR_EMAIL' => 't@t',
+            'GIT_COMMITTER_NAME' => 't',
+            'GIT_COMMITTER_EMAIL' => 't@t',
         ];
     }
 
