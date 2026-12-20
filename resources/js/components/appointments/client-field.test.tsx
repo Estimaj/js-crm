@@ -30,7 +30,18 @@ const noDuplicates: DuplicateCheck = {
     resetTo: () => undefined,
 };
 
-function renderField(props: { clientId?: number | ''; clients?: ClientOption[]; newClient?: boolean } = {}) {
+const duplicateName: DuplicateCheck = { ...noDuplicates, flags: { name: true, phone: false } };
+const duplicatePhone: DuplicateCheck = { ...noDuplicates, flags: { name: false, phone: true } };
+
+function renderField(
+    props: {
+        clientId?: number | '';
+        clients?: ClientOption[];
+        newClient?: boolean;
+        errors?: { new_client_name?: string; new_client_phone?: string };
+        duplicates?: DuplicateCheck;
+    } = {},
+) {
     const onPickClient = vi.fn();
     const onPickNewClient = vi.fn();
 
@@ -41,8 +52,8 @@ function renderField(props: { clientId?: number | ''; clients?: ClientOption[]; 
             newClient={props.newClient ?? false}
             newClientName=""
             newClientPhone=""
-            errors={{}}
-            duplicates={noDuplicates}
+            errors={props.errors ?? {}}
+            duplicates={props.duplicates ?? noDuplicates}
             onPickClient={onPickClient}
             onPickNewClient={onPickNewClient}
             onNewClientName={() => undefined}
@@ -287,5 +298,33 @@ describe('ClientField opening', () => {
         expect(rows()).toHaveLength(4);
         expect(searchBox()).toHaveProperty('value', '');
         expect(highlighted()).toContain('Maria Silva');
+    });
+});
+
+describe('ClientField duplicate hint and required error', () => {
+    it('shows the duplicate warning under Nome when the name matches an active Client', () => {
+        renderField({ newClient: true, duplicates: duplicateName });
+
+        expect(screen.getByText('Cliente já existente')).toBeTruthy();
+    });
+
+    it('shows the required error under Nome in place of the duplicate warning', () => {
+        renderField({ newClient: true, errors: { new_client_name: 'Indique o nome.' }, duplicates: duplicateName });
+
+        expect(screen.getByText('Indique o nome.')).toBeTruthy();
+        expect(screen.queryByText('Cliente já existente')).toBeNull();
+    });
+
+    it('shows the duplicate warning under Telefone when the phone matches an active Client', () => {
+        renderField({ newClient: true, duplicates: duplicatePhone });
+
+        expect(screen.getByText('Cliente já existente')).toBeTruthy();
+    });
+
+    it('shows the required error under Telefone in place of the duplicate warning', () => {
+        renderField({ newClient: true, errors: { new_client_phone: 'Indique o telefone.' }, duplicates: duplicatePhone });
+
+        expect(screen.getByText('Indique o telefone.')).toBeTruthy();
+        expect(screen.queryByText('Cliente já existente')).toBeNull();
     });
 });
