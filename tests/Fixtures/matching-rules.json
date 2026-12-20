@@ -321,9 +321,9 @@
             "storedPhone": null,
             "typedPhone": null,
             "picker": false,
-            "server": true,
-            "reason": "known bug",
-            "note": "The server drops characters it cannot map, so two different names fold to the same text (PersonName::folded). When that is fixed, the server answer here becomes false."
+            "server": false,
+            "reason": "intended",
+            "note": "PersonName::folded keeps the characters Str::ascii cannot map, so two different names stay different on both sides."
         },
         {
             "id": "name-unmapped-emoji",
@@ -333,9 +333,9 @@
             "storedPhone": null,
             "typedPhone": null,
             "picker": false,
-            "server": true,
-            "reason": "known bug",
-            "note": "The same cause as name-unmapped-cjk: the emoji are dropped, so the names fold to the same text. When that is fixed, the server answer here becomes false."
+            "server": false,
+            "reason": "intended",
+            "note": "The same as name-unmapped-cjk: the emoji are kept, so the two names stay different on both sides."
         }
     ]
 }
