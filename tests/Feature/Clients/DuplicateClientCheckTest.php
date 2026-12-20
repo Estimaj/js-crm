@@ -63,6 +63,24 @@ class DuplicateClientCheckTest extends TestCase
             ->assertExactJson(['name' => true, 'phone' => false]);
     }
 
+    public function test_a_name_with_characters_that_cannot_be_mapped_matches_only_the_same_characters(): void
+    {
+        Client::factory()->create(['name' => '王 Silva']);
+        Client::factory()->create(['name' => 'Ana 💅']);
+
+        $this->check(['name' => '张 Silva'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+
+        $this->check(['name' => 'Ana 💖'])
+            ->assertOk()
+            ->assertExactJson(['name' => false, 'phone' => false]);
+
+        $this->check(['name' => '王 Silva'])
+            ->assertOk()
+            ->assertExactJson(['name' => true, 'phone' => false]);
+    }
+
     public function test_a_partial_name_does_not_match(): void
     {
         Client::factory()->create(['name' => 'Ana Maria']);
