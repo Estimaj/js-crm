@@ -93,6 +93,9 @@ function pick(selectLabel: 'Cliente' | 'Serviço', rowText: string, search = '')
     fireEvent.click(screen.getByRole('option', { name: new RegExp(rowText) }));
 }
 
+// The text of the row the highlight rests on, or null when it rests on none.
+const highlighted = () => screen.queryAllByRole('option').find((row) => row.getAttribute('aria-selected') === 'true')?.textContent ?? null;
+
 describe('AppointmentDialog service pick', () => {
     it('refills the price and duration on a new Appointment', () => {
         renderDialog();
@@ -340,6 +343,23 @@ describe('AppointmentDialog client pick', () => {
         expect(field('Fórmula de cor').value).toBe('typed by staff');
     });
 
+    it('fills nothing when the search is only spaces', () => {
+        renderDialog();
+
+        pick('Cliente', 'Novo cliente', '   ');
+
+        expect(field('Nome do novo cliente').value).toBe('');
+        expect(field('Telefone').value).toBe('');
+    });
+
+    it('takes the search without its surrounding spaces as the name', () => {
+        renderDialog();
+
+        pick('Cliente', 'Novo cliente', '  Ana Reis  ');
+
+        expect(field('Nome do novo cliente').value).toBe('Ana Reis');
+    });
+
     it('opens on an empty client list with "+ Novo cliente" chosen and its fields blank', () => {
         renderDialog({ clients: [] });
 
@@ -353,6 +373,24 @@ describe('AppointmentDialog client pick', () => {
         pick('Cliente', 'Novo cliente', 'Ana Reis');
 
         expect(field('Nome do novo cliente').value).toBe('Ana Reis');
+    });
+});
+
+describe('AppointmentDialog Cliente highlight', () => {
+    it('rests on "+ Novo cliente" when reopened after an existing Client was picked, so Enter keeps it', () => {
+        renderDialog();
+
+        pick('Cliente', 'Joana Costa');
+        pick('Cliente', 'Novo cliente');
+
+        fireEvent.click(screen.getByRole('combobox', { name: 'Cliente' }));
+
+        expect(highlighted()).toBe('+ Novo cliente');
+
+        fireEvent.keyDown(screen.getByPlaceholderText('Pesquisar cliente…'), { key: 'Enter' });
+
+        expect(screen.getByRole('combobox', { name: 'Cliente' }).textContent).toContain('+ Novo cliente');
+        expect(field('Nome do novo cliente').value).toBe('');
     });
 });
 
