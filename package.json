@@ -26,7 +26,7 @@
     "devDependencies": {
         "@eslint-react/eslint-plugin": "^5.30.9",
         "@eslint/js": "^10.0.1",
-        "@playwright/mcp": "0.0.86",
+        "@playwright/mcp": "0.0.87",
         "@sentry/bundler-plugins": "^11.27.0",
         "@testing-library/react": "^16.3.3",
         "@typescript/native": "npm:typescript@^7.0.2",
@@ -34,12 +34,12 @@
         "eslint-config-prettier": "^10.2.0",
         "eslint-plugin-react-hooks": "^7.1.1",
         "husky": "^9.1.7",
-        "jsdom": "^31.2.0",
+        "jsdom": "^31.3.0",
         "lint-staged": "^17.7.0",
-        "prettier": "^3.10.2",
+        "prettier": "^3.10.3",
         "prettier-plugin-organize-imports": "^4.3.0",
         "prettier-plugin-tailwindcss": "^0.8.1",
-        "typescript-eslint": "^8.74.0",
+        "typescript-eslint": "^8.76.0",
         "vitest": "^5.1.2"
     },
     "dependencies": {
@@ -61,7 +61,7 @@
         "@radix-ui/react-tooltip": "^1.4.4",
         "@sentry/react": "^11.27.0",
         "@tailwindcss/vite": "^4.3.5",
-        "@types/react": "^19.3.3",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
         "class-variance-authority": "^0.7.1",
@@ -71,9 +71,9 @@
         "date-fns": "^4.4.0",
         "globals": "^17.14.0",
         "laravel-vite-plugin": "^3.2",
-        "lucide-react": "^1.89.0",
+        "lucide-react": "^1.93.0",
         "react": "^19.3.1",
-        "react-day-picker": "^10.0.2",
+        "react-day-picker": "^10.0.3",
         "react-dom": "^19.3.1",
         "tailwind-merge": "^3.7.3",
         "tailwindcss": "^4.3.5",
@@ -82,7 +82,7 @@
         "vite": "^8.4"
     },
     "optionalDependencies": {
-        "@rollup/rollup-linux-x64-gnu": "4.70.1",
+        "@rollup/rollup-linux-x64-gnu": "4.71.1",
         "@tailwindcss/oxide-linux-x64-gnu": "^4.0.1",
         "lightningcss-linux-x64-gnu": "^1.29.1"
     },
