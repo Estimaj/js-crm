@@ -11,6 +11,7 @@ use Laravel\Dusk\TestCase as BaseTestCase;
 use PHPUnit\Framework\Attributes\BeforeClass;
 use Tests\Browser\BrowserEnvironment;
 use Tests\Browser\CreatesAppointments;
+use Tests\Browser\XPathElementResolver;
 
 abstract class DuskTestCase extends BaseTestCase
 {
@@ -69,11 +70,15 @@ abstract class DuskTestCase extends BaseTestCase
     }
 
     /**
-     * Remove the Appointments the test created while the app is still running.
+     * Remove the Appointments the test created while the app is still running, and
+     * close the browser: Dusk keeps it for the whole class, so the next test would
+     * start signed in and /login would send it to the dashboard.
      */
     protected function tearDown(): void
     {
         $this->deleteCreatedAppointments();
+
+        static::closeAll();
 
         parent::tearDown();
     }
@@ -87,6 +92,16 @@ abstract class DuskTestCase extends BaseTestCase
         $dir = $_ENV['DUSK_ARTIFACTS_DIR'] ?? getenv('DUSK_ARTIFACTS_DIR') ?: sys_get_temp_dir().'/js-crm-dusk';
 
         return rtrim($dir, '/');
+    }
+
+    /**
+     * The browser the tests use, which also takes an XPath wherever Dusk takes a selector.
+     *
+     * @param  RemoteWebDriver  $driver
+     */
+    protected function newBrowser($driver): Browser
+    {
+        return new Browser($driver, new XPathElementResolver($driver));
     }
 
     /**
