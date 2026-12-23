@@ -19,6 +19,7 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
 - [`docs/golden-principles.md`](docs/golden-principles.md): the rules every change follows.
 - [`docs/tech-debt.md`](docs/tech-debt.md): known shortcuts and how to record them.
 - [`docs/deployment.md`](docs/deployment.md): deploying to the shared host over FTP, with `vendor.zip`.
+- [`docs/components-ui.md`](docs/components-ui.md): syncing the shadcn/ui primitives in `components/ui` with upstream.
 - Decision records:
     - [`docs/adr/0001-single-salon.md`](docs/adr/0001-single-salon.md): one salon per install.
     - [`docs/adr/0002-money-and-quantities-in-thousandths.md`](docs/adr/0002-money-and-quantities-in-thousandths.md): money and quantities stored in thousandths.
@@ -30,6 +31,7 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
     - [`docs/adr/0008-linked-expense-mirrors-obligation.md`](docs/adr/0008-linked-expense-mirrors-obligation.md): a linked Expense mirrors its Obligation.
     - [`docs/adr/0009-runner-state-lives-in-the-repo.md`](docs/adr/0009-runner-state-lives-in-the-repo.md): the runner's state and build worktree live inside the repo.
     - [`docs/adr/0010-frontend-tests-run-on-vitest.md`](docs/adr/0010-frontend-tests-run-on-vitest.md): frontend unit tests run on Vitest, with jsdom per file.
+    - [`docs/adr/0011-components-ui-tracks-radix-vega.md`](docs/adr/0011-components-ui-tracks-radix-vega.md): `components/ui` tracks the shadcn radix-vega style.
 - Agent docs:
     - [`docs/agents/domain.md`](docs/agents/domain.md): how skills read the domain docs.
     - [`docs/agents/environments.md`](docs/agents/environments.md): running Sail, worktrees and cloud sandboxes.

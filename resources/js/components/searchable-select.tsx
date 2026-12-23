@@ -186,7 +186,7 @@ export default function SearchableSelect({
                             role="combobox"
                             aria-label={label}
                             aria-expanded={open}
-                            className="h-9 w-full justify-between px-3 font-normal"
+                            className="h-9 w-full justify-between px-2.5 font-normal"
                         >
                             <span className="min-w-0 truncate">
                                 {action?.chosen ? action.label : chosen ? show(chosen) : <span className="text-muted-foreground">{placeholder}</span>}

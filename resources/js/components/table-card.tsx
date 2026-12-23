@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { type Paginator } from '@/types';
 import { Link } from '@inertiajs/react';
@@ -62,11 +62,13 @@ export function TableCard({ header, search, sort, toolbar, paginator, scrollable
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                {sort.options.map((option) => (
-                                    <SelectItem key={option.value} value={option.value}>
-                                        {option.label}
-                                    </SelectItem>
-                                ))}
+                                <SelectGroup>
+                                    {sort.options.map((option) => (
+                                        <SelectItem key={option.value} value={option.value}>
+                                            {option.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
                             </SelectContent>
                         </Select>
                     )}
@@ -184,7 +186,9 @@ export function RowMenu({ label = 'Ações', children }: { label?: string; child
                     <MoreHorizontal />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+            <DropdownMenuContent align="end" className="w-auto">
+                {children}
+            </DropdownMenuContent>
         </DropdownMenu>
     );
 }

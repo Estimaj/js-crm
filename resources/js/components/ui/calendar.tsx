@@ -29,7 +29,7 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
                 weekday: 'text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]',
                 week: 'flex w-full mt-2',
                 day: 'relative h-9 w-9 p-0 text-center text-sm focus-within:z-20 aria-selected:bg-accent first:aria-selected:rounded-l-md last:aria-selected:rounded-r-md',
-                day_button: cn(buttonVariants({ variant: 'ghost' }), 'h-9 w-9 p-0 font-normal'),
+                day_button: cn(buttonVariants({ variant: 'ghost' }), 'h-9 w-9 border-0 p-0 font-normal'),
                 range_start: 'rounded-l-md',
                 range_end: 'rounded-r-md',
                 selected:
