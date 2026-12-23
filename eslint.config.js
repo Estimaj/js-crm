@@ -42,9 +42,8 @@ export default [
             // eslint-plugin-react-hooks, below, runs the same two hook rules; these copies are off so each finding is reported once.
             '@eslint-react/rules-of-hooks': 'off',
             '@eslint-react/exhaustive-deps': 'off',
-            // React 19 style nudges. The shadcn/ui primitives in components/ui use forwardRef, useContext and
-            // Context.Provider, which React 19 still supports.
-            '@eslint-react/no-forward-ref': 'off',
+            // React 19 style nudges. The shadcn/ui toggle-group in components/ui uses useContext and Context.Provider,
+            // which React 19 still supports.
             '@eslint-react/no-context-provider': 'off',
             '@eslint-react/no-use-context': 'off',
             // Breadcrumbs, the report and the purchase and service forms have no row ids: their lines are a fixed trail

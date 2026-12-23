@@ -38,7 +38,7 @@ export default function DialogShell({
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent
-                className="flex max-h-[90vh] max-w-xl flex-col gap-0 p-0"
+                className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-xl"
                 onOpenAutoFocus={onOpenAutoFocus}
                 onCloseAutoFocus={onCloseAutoFocus}
             >
