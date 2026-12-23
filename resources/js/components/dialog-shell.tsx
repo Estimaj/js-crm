@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { dialogOpener } from '@/lib/opener';
+import { dialogOpener, hasOpenDialog } from '@/lib/opener';
 import { Link } from '@inertiajs/react';
 import { SquareArrowOutUpRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -50,7 +50,7 @@ export default function DialogShell({
                         event.preventDefault();
 
                         // Another dialog may have taken this one's place, and focus is already in it.
-                        if (document.querySelector('[role="dialog"]') === null) {
+                        if (!hasOpenDialog()) {
                             opener?.focus();
                         }
                     })

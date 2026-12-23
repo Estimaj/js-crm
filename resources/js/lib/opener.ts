@@ -14,6 +14,14 @@ export function openerOf(): HTMLElement | null {
     return (triggerId ? document.getElementById(triggerId) : null) ?? active;
 }
 
+/**
+ * Whether a dialog window is on the page. It looks for the slot `DialogContent` sets, not `role="dialog"`: an open popover, such as the
+ * date picker, has that role too.
+ */
+export function hasOpenDialog(): boolean {
+    return document.querySelector('[data-slot="dialog-content"]') !== null;
+}
+
 let pageOpener: HTMLElement | null = null;
 
 /**
@@ -21,7 +29,7 @@ let pageOpener: HTMLElement | null = null;
  * (the Linked expense offer after the Obligation form, the next Appointment after "+ Adicionar serviço") keeps the first one's opener.
  */
 export function dialogOpener(): HTMLElement | null {
-    if (document.querySelector('[role="dialog"]') === null) {
+    if (!hasOpenDialog()) {
         pageOpener = openerOf();
     }
 
