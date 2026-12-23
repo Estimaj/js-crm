@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\SentryScrubber;
+
 /**
  * Sentry Laravel SDK configuration file.
  *
@@ -30,8 +32,9 @@ return [
     'sample_rate' => env('SENTRY_SAMPLE_RATE') === null ? 1.0 : (float) env('SENTRY_SAMPLE_RATE'),
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#traces_sample_rate
-    // Every trace locally, a tenth of them anywhere else, unless SENTRY_TRACES_SAMPLE_RATE says otherwise.
-    'traces_sample_rate' => env('SENTRY_TRACES_SAMPLE_RATE') === null ? (env('APP_ENV') === 'local' ? 1.0 : 0.1) : (float) env('SENTRY_TRACES_SAMPLE_RATE'),
+    // Every trace, so that every page visit is counted, unless SENTRY_TRACES_SAMPLE_RATE says otherwise. One salon
+    // is far below the plan's monthly span quota.
+    'traces_sample_rate' => env('SENTRY_TRACES_SAMPLE_RATE') === null ? 1.0 : (float) env('SENTRY_TRACES_SAMPLE_RATE'),
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#profiles_sample_rate
     'profiles_sample_rate' => env('SENTRY_PROFILES_SAMPLE_RATE') === null ? null : (float) env('SENTRY_PROFILES_SAMPLE_RATE'),
@@ -51,11 +54,30 @@ return [
     // The minimum log level that will be sent to Sentry as logs using the `sentry_logs` logging channel
     'logs_channel_level' => env('SENTRY_LOG_LEVEL', env('SENTRY_LOGS_LEVEL', env('LOG_LEVEL', 'debug'))),
 
-    // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#send_default_pii
-    'send_default_pii' => env('SENTRY_SEND_DEFAULT_PII', false),
+    // What the SDK collects on its own, kept to the minimum: no IP, cookies, request bodies or SQL values, and of the
+    // headers only the browser's name (the Referer holds the last search). It replaces `send_default_pii`.
+    // The Staff member's id is set in AppServiceProvider.
+    'data_collection' => [
+        'user_info' => false,
+        'cookies' => ['mode' => 'off'],
+        'http_headers' => [
+            'request' => ['mode' => 'allowList', 'terms' => ['user-agent']],
+            'response' => ['mode' => 'off'],
+        ],
+        'http_bodies' => [],
+        'url_query_params' => ['mode' => 'denyList', 'terms' => ['search', 'email', 'q[']],
+        'gen_ai' => ['inputs' => false, 'outputs' => false],
+        'database_query_data' => false,
+        'queues' => false,
+        'stack_frame_variables' => false,
+    ],
 
-    // Configures which data is collected automatically, `null` keeps collecting data based on `send_default_pii`
-    'data_collection' => null,
+    // Search text the SDK was not the one to collect: exception messages, log lines and breadcrumbs.
+    // Arrays, not closures, so that `php artisan config:cache` can store them.
+    'before_send' => [SentryScrubber::class, 'event'],
+    'before_send_transaction' => [SentryScrubber::class, 'event'],
+    'before_breadcrumb' => [SentryScrubber::class, 'breadcrumb'],
+    'before_send_log' => [SentryScrubber::class, 'log'],
 
     // @see: https://docs.sentry.io/platforms/php/guides/laravel/configuration/options/#ignore_exceptions
     // 'ignore_exceptions' => [],
@@ -75,7 +97,8 @@ return [
         'logs' => env('SENTRY_BREADCRUMBS_LOGS_ENABLED', true),
 
         // Capture Laravel cache events (hits, writes etc.) as breadcrumbs
-        'cache' => env('SENTRY_BREADCRUMBS_CACHE_ENABLED', true),
+        // Off: the sign-in rate limiter's cache key holds the email and the IP address.
+        'cache' => env('SENTRY_BREADCRUMBS_CACHE_ENABLED', false),
 
         // Capture Livewire components like routes as breadcrumbs
         'livewire' => env('SENTRY_BREADCRUMBS_LIVEWIRE_ENABLED', true),
@@ -146,7 +169,8 @@ return [
         'http_client_requests_origin_threshold_ms' => env('SENTRY_TRACE_HTTP_CLIENT_REQUESTS_ORIGIN_THRESHOLD_MS', 250),
 
         // Capture Laravel cache events (hits, writes etc.) as spans
-        'cache' => env('SENTRY_TRACE_CACHE_ENABLED', true),
+        // Off for the same reason as the cache breadcrumbs above.
+        'cache' => env('SENTRY_TRACE_CACHE_ENABLED', false),
 
         // Capture Redis operations as spans (this enables Redis events in Laravel)
         'redis_commands' => env('SENTRY_TRACE_REDIS_COMMANDS', false),
