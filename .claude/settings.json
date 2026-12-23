@@ -1,6 +1,20 @@
 {
-  "enabledPlugins": {
-    "mattpocock-skills@mattpocock": true,
-    "vercel-plugin@vercel": true
-  }
+    "enabledPlugins": {
+        "mattpocock-skills@mattpocock": true,
+        "vercel-plugin@vercel": true
+    },
+    "hooks": {
+        "SessionStart": [
+            {
+                "matcher": "startup",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/sync-main.sh\"",
+                        "timeout": 30
+                    }
+                ]
+            }
+        ]
+    }
 }
