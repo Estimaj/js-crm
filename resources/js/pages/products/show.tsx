@@ -65,7 +65,7 @@ export default function ProductsShow({
     });
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Stock e Material', href: '/products' },
+        { title: 'Stock e material', href: '/products' },
         { title: product.name, href: `/products/${product.id}` },
     ];
 

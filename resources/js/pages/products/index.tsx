@@ -10,7 +10,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Package } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Stock e Material', href: '/products' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Stock e material', href: '/products' }];
 
 interface ProductRow {
     id: number;
@@ -56,7 +56,7 @@ export default function ProductsIndex({ products, search, summary }: { products:
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Stock e Material" />
+            <Head title="Stock e material" />
 
             <StockHeader summary={summary} active="/products" />
 

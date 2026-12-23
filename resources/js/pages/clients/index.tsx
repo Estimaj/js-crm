@@ -1,6 +1,6 @@
 import InputError from '@/components/input-error';
+import { NumberCard } from '@/components/number-card';
 import { PageHeader } from '@/components/page-header';
-import { SummaryCards } from '@/components/summary-cards';
 import { RowMenu, TableCard } from '@/components/table-card';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -9,6 +9,7 @@ import { useInitials } from '@/hooks/use-initials';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type Paginator } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
+import { Repeat, UserPlus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Clientes', href: '/clients' }];
@@ -86,17 +87,16 @@ export default function ClientsIndex({
                 </Button>
             </PageHeader>
 
-            <SummaryCards
-                items={[
-                    { label: 'Clientes', value: String(summary.clients), note: 'registados' },
-                    {
-                        label: 'Recorrentes',
-                        value: summary.returning_share === null ? '—' : `${summary.returning_share}%`,
-                        note: 'últimos 90 dias',
-                    },
-                    { label: 'Novos este mês', value: String(summary.new_this_month) },
-                ]}
-            />
+            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+                <NumberCard icon={Users} label="Clientes" value={String(summary.clients)} footer="registados" />
+                <NumberCard
+                    icon={Repeat}
+                    label="Recorrentes"
+                    value={summary.returning_share === null ? '—' : `${summary.returning_share}%`}
+                    footer="últimos 90 dias"
+                />
+                <NumberCard icon={UserPlus} label="Novos este mês" value={String(summary.new_this_month)} />
+            </div>
 
             <TableCard
                 search={{ value: query, onChange: setQuery, placeholder: 'Pesquisar por nome ou telefone' }}

@@ -201,4 +201,10 @@
     body {
         @apply bg-background text-foreground text-sm;
     }
+
+    /* Links and plain buttons. The components in components/ui draw their own ring and turn this off with outline-none. */
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
 }

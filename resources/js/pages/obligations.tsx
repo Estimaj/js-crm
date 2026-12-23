@@ -40,7 +40,7 @@ function LinkedExpenseStatus({ status }: { status: ObligationRow['expense_status
                 <TooltipTrigger asChild>
                     <button
                         type="button"
-                        className="cursor-help rounded-full focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+                        className="focus-visible:ring-ring cursor-help rounded-full focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
                     >
                         <StatusPill status={status === 'paid' ? 'paid' : 'pending'}>{status === 'paid' ? 'Paga' : 'Pendente'}</StatusPill>
                     </button>

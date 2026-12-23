@@ -11,7 +11,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Serviços e Preços', href: '/services' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Serviços e preços', href: '/services' }];
 
 // The category select's value for "Todas". Category values are numbers, so it never collides.
 const ALL = 'all';
@@ -104,7 +104,7 @@ export default function ServicesIndex({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Serviços e Preços" />
+            <Head title="Serviços e preços" />
 
             <PageHeader label="Catálogo do salão" title="Serviços e preços" subtitle="Os seus serviços, organizados num só lugar.">
                 <Button asChild variant="outline">

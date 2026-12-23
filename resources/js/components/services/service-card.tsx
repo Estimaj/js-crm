@@ -19,7 +19,7 @@ export interface ServiceRow {
 }
 
 /**
- * One Service on the Serviços e Preços page. The top band takes its category's colours, which arrive
+ * One Service on the Serviços e preços page. The top band takes its category's colours, which arrive
  * at run time, so they are set as inline styles. The droplet and the menu button draw in the band's text colour.
  */
 export function ServiceCard({ service, onArchive, error }: { service: ServiceRow; onArchive: (service: ServiceRow) => void; error?: string }) {

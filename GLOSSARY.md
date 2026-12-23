@@ -60,7 +60,7 @@ _Avoid_: Treatment, procedure
 _Portuguese_: Serviço
 
 **Service category**:
-A grouping of Services for reporting, such as cuts or colours. Each Service has exactly one. Each Appointment copies its Service's category when it is booked, and again when its Service changes. Categories are flat for now. Each category is given a background colour and a text colour from the Category palette when it is created. Staff never choose them, and renaming or restoring keeps them. On the Serviços e Preços page, the category's name shows above each Service's name, and its background colour fills the band at the top of every card for a Service in it.
+A grouping of Services for reporting, such as cuts or colours. Each Service has exactly one. Each Appointment copies its Service's category when it is booked, and again when its Service changes. Categories are flat for now. Each category is given a background colour and a text colour from the Category palette when it is created. Staff never choose them, and renaming or restoring keeps them. On the Serviços e preços page, the category's name shows above each Service's name, and its background colour fills the band at the top of every card for a Service in it.
 _Avoid_: Type, group, family
 _Portuguese_: Categoria de serviço
 
@@ -80,7 +80,7 @@ The background and text colour, as hex values, that a Service category is given 
 The fixed list of 40 colours, in ten families of four shades (base, deep, light and dark), in assignment order, that a new Service category takes its colour from. An archived category's colour still counts as in use when the next colour is picked. In code, it is `CategoryPalette`.
 
 **Colour formula**:
-A special note on an Appointment, with the products and amounts used in a colouring. Some Services use it, and their card on the Serviços e Preços page is marked with a droplet in its band.
+A special note on an Appointment, with the products and amounts used in a colouring. Some Services use it, and their card on the Serviços e preços page is marked with a droplet in its band.
 _Avoid_: Recipe, mix
 _Portuguese_: Fórmula de cor
 

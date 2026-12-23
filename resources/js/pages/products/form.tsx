@@ -34,7 +34,7 @@ export default function ProductsForm({ product }: { product: ProductValues | nul
 
     const title = product ? 'Editar produto' : 'Novo produto';
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Stock e Material', href: '/products' },
+        { title: 'Stock e material', href: '/products' },
         { title, href: product ? `/products/${product.id}/edit` : '/products/create' },
     ];
 

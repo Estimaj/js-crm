@@ -95,7 +95,7 @@ export function AppSidebar() {
 
             <div className="border-sidebar-border mt-auto border-t pt-4">
                 <DropdownMenu>
-                    <DropdownMenuTrigger className="hover:bg-sidebar-accent flex w-full items-center gap-2.5 rounded-lg p-1.5 outline-none">
+                    <DropdownMenuTrigger className="hover:bg-sidebar-accent flex w-full items-center gap-2.5 rounded-lg p-1.5">
                         <UserInfo user={auth.user} />
                         <ChevronsUpDown className="text-muted-foreground size-4 shrink-0" />
                     </DropdownMenuTrigger>

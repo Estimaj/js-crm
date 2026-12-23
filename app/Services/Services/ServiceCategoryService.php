@@ -105,7 +105,7 @@ final class ServiceCategoryService
 
             if ($active > 0) {
                 throw ValidationException::withMessages(['category' => sprintf(
-                    'Não é possível eliminar "%s": tem %d %s.',
+                    'Não é possível apagar "%s": tem %d %s.',
                     $locked->name,
                     $active,
                     $active === 1 ? 'serviço ativo' : 'serviços ativos',

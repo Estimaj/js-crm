@@ -11,7 +11,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Serviços e Preços', href: '/services' },
+    { title: 'Serviços e preços', href: '/services' },
     { title: 'Categorias', href: '/service-categories' },
 ];
 
@@ -88,11 +88,11 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
         ask({
             opener,
             key: category.id,
-            label: 'Eliminar categoria',
-            title: `Eliminar "${category.name}"?`,
+            label: 'Apagar categoria',
+            title: `Apagar "${category.name}"?`,
             description:
-                'Uma categoria com serviços ativos não pode ser eliminada. Se já foi usada por um serviço arquivado ou por uma marcação, é arquivada em vez de eliminada.',
-            confirmLabel: 'Eliminar',
+                'Uma categoria com serviços ativos não pode ser apagada. Se já foi usada por um serviço arquivado ou por uma marcação, é arquivada em vez de apagada.',
+            confirmLabel: 'Apagar',
             run: (callbacks) => router.delete(`/service-categories/${category.id}`, { ...callbacks, preserveScroll: true }),
         });
 
@@ -193,10 +193,10 @@ export default function ServiceCategoriesIndex({ categories }: { categories: Cat
                                                                 type="button"
                                                                 variant="outline"
                                                                 size="sm"
-                                                                aria-label={`Eliminar ${category.name}`}
+                                                                aria-label={`Apagar ${category.name}`}
                                                                 onClick={(event) => remove(category, event.currentTarget)}
                                                             >
-                                                                Eliminar
+                                                                Apagar
                                                             </Button>
                                                         </>
                                                     )}

@@ -44,8 +44,8 @@ class ServiceCategoriesController extends Controller
         $removed = $this->categories->delete($category);
 
         return to_route('service-categories.index')->with('notice', $removed
-            ? 'Categoria eliminada.'
-            : 'A categoria já foi usada, por isso foi arquivada em vez de eliminada.');
+            ? 'Categoria apagada.'
+            : 'A categoria já foi usada, por isso foi arquivada em vez de apagada.');
     }
 
     /**

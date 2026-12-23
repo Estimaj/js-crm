@@ -33,22 +33,22 @@ export default function DeleteUser() {
 
     return (
         <div className="space-y-6">
-            <HeadingSmall title="Eliminar conta" description="Elimine a sua conta e todos os respetivos dados" />
-            <div className="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10">
-                <div className="relative space-y-0.5 text-red-600 dark:text-red-100">
+            <HeadingSmall title="Apagar conta" description="Apague a sua conta e todos os respetivos dados" />
+            <div className="border-destructive/20 bg-destructive/5 space-y-4 rounded-lg border p-4">
+                <div className="text-destructive relative space-y-0.5">
                     <p className="font-medium">Aviso</p>
                     <p className="text-sm">Proceda com cuidado: esta ação não pode ser anulada.</p>
                 </div>
 
                 <Dialog>
                     <DialogTrigger asChild>
-                        <Button variant="destructive">Eliminar conta</Button>
+                        <Button variant="destructive">Apagar conta</Button>
                     </DialogTrigger>
                     <DialogContent>
-                        <DialogTitle>Tem a certeza de que pretende eliminar a sua conta?</DialogTitle>
+                        <DialogTitle className="pr-8">Tem a certeza de que pretende apagar a sua conta?</DialogTitle>
                         <DialogDescription>
-                            Depois de a sua conta ser eliminada, todos os respetivos dados serão também eliminados de forma permanente. Introduza a
-                            sua palavra-passe para confirmar que pretende eliminar a sua conta de forma permanente.
+                            Depois de a sua conta ser apagada, todos os respetivos dados serão também apagados de forma permanente. Introduza a sua
+                            palavra-passe para confirmar que pretende apagar a sua conta de forma permanente.
                         </DialogDescription>
                         <form className="space-y-6" onSubmit={deleteUser}>
                             <div className="grid gap-2">
@@ -78,7 +78,7 @@ export default function DeleteUser() {
                                 </DialogClose>
 
                                 <Button variant="destructive" disabled={processing} asChild>
-                                    <button type="submit">Eliminar conta</button>
+                                    <button type="submit">Apagar conta</button>
                                 </Button>
                             </DialogFooter>
                         </form>
