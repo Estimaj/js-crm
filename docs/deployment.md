@@ -45,7 +45,7 @@ The workflows use the `production` environment. GitHub creates it on the first r
 2. Run **Deploy via FTP Production** from the Actions tab and wait for a green run.
 3. Run **Upload vendor.zip**. The folder is empty, so it uploads without `force`.
 4. In cPanel File Manager, open the app folder, extract `vendor.zip` next to `artisan` (overwrite if asked), then delete `vendor.zip`. The workflow prints this reminder as a warning.
-5. Create the server `.env` in the app folder, starting from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, the `DB_*` values from cPanel and the mail settings. For Sentry, set `SENTRY_LARAVEL_DSN` to the `js-crm-server` project's DSN, `SENTRY_ENABLE_LOGS=true` and `LOG_STACK=single,sentry_logs`. Traces default to 10% outside `APP_ENV=local`. Do not commit this file.
+5. Create the server `.env` in the app folder, starting from `.env.example`. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, the `DB_*` values from cPanel and the mail settings. For Sentry, set `SENTRY_LARAVEL_DSN` to the `js-crm-server` project's DSN, `SENTRY_ENABLE_LOGS=true` and `LOG_STACK=single,sentry_logs`. Leave `SENTRY_TRACES_SAMPLE_RATE` unset, so every request is traced. Do not commit this file.
 6. In the cPanel Terminal, from the app folder:
 
     ```bash
@@ -76,6 +76,24 @@ If the host has no Terminal, ask the host to enable one or to run SSH. Do not ru
 4. If the commit changes `composer.lock` (the commit's file list on GitHub shows it), run **Upload vendor.zip**, extract it over `vendor/` and delete the zip. Then repeat steps 2 and 3.
 
 The upload does not delete old files on the server. When you delete a file in git, delete it in File Manager too.
+
+## What Sentry receives
+
+- **Every trace.** Both sides sample 100%, so page visits can be counted. A `SENTRY_TRACES_SAMPLE_RATE` line in the server's `.env` overrides the server's rate, so remove it or set it to `1.0`.
+- **The Staff member's id**, and no name, email or IP address.
+- **No search text.** The values of `search`, `q[...]` and `email` in addresses are replaced with `[Filtered]`, as is the SQL in a failed query's message. Request bodies, cookies and SQL values are not sent. The browser does this in `resources/js/lib/sentry-scrub.ts` and the server in `app/Support/SentryScrubber.php`: add a new parameter that holds typed text to both, and to `url_query_params` in `config/sentry.php`.
+- **Replays** mask text, inputs and the page data Inertia writes into the HTML. They are uploaded uncompressed, so that the search text in them can be filtered.
+- **No cache spans or breadcrumbs**, because the sign-in rate limiter's cache key holds the email and IP address.
+
+### Most visited pages
+
+The [Most visited pages](https://estima-6n.sentry.io/dashboard/6993986/) dashboard counts the browser's `pageload` and `navigation` spans, grouped by the Inertia page (`clients/index`, `clients/history`). A search, filter or period change stays on the same page and is not counted. A full reload is. Ad blockers can stop the browser from reporting, so treat the figures as a close count, not an exact one.
+
+The dashboard lives in Sentry, not in this repository. To rebuild it, add a table widget on the spans dataset with the columns `transaction`, `count()` and `count_unique(user.id)`, sorted by `-count()`, filtered by:
+
+```text
+project:js-crm-frontend environment:production span.op:[pageload,navigation] has:user.id
+```
 
 ## Rollback
 
