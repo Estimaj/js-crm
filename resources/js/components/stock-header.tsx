@@ -1,8 +1,9 @@
+import { NumberCard } from '@/components/number-card';
 import { PageHeader } from '@/components/page-header';
-import { SummaryCards } from '@/components/summary-cards';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
+import { Package, ShoppingCart, TriangleAlert } from 'lucide-react';
 
 export interface StockSummaryData {
     products: number;
@@ -28,13 +29,11 @@ export function StockHeader({ summary, active }: { summary: StockSummaryData; ac
                 </Button>
             </PageHeader>
 
-            <SummaryCards
-                items={[
-                    { label: 'Produtos', value: String(summary.products) },
-                    { label: 'Abaixo do mínimo', value: String(summary.below_minimum), note: 'reposição recomendada' },
-                    { label: 'Compras este mês', value: summary.purchases_this_month },
-                ]}
-            />
+            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+                <NumberCard icon={Package} label="Produtos" value={String(summary.products)} />
+                <NumberCard icon={TriangleAlert} label="Abaixo do mínimo" value={String(summary.below_minimum)} footer="reposição recomendada" />
+                <NumberCard icon={ShoppingCart} label="Compras este mês" value={summary.purchases_this_month} />
+            </div>
 
             <nav aria-label="Stock e material" className="mb-4 flex gap-1 border-b border-[#ece7e1]">
                 {tabs.map((tab) => (

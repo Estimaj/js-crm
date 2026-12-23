@@ -3,8 +3,10 @@ import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import SearchableSelect from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import { type SelectOption } from '@/lib/option-search';
 import { labourCost, margin, parsePrice, productsCost } from '@/lib/service-cost';
@@ -89,7 +91,7 @@ export default function ServicesForm({
 
     const title = service ? 'Editar serviço' : 'Novo serviço';
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Serviços e Preços', href: '/services' },
+        { title: 'Serviços e preços', href: '/services' },
         { title, href: service ? `/services/${service.id}/edit` : '/services/create' },
     ];
 
@@ -133,13 +135,7 @@ export default function ServicesForm({
                         <Label className={labelClass} htmlFor="description">
                             Descrição
                         </Label>
-                        <textarea
-                            id="description"
-                            rows={4}
-                            className="rounded-md border bg-transparent px-3 py-2 text-sm"
-                            value={data.description}
-                            onChange={(e) => setData('description', e.target.value)}
-                        />
+                        <Textarea id="description" rows={4} value={data.description} onChange={(e) => setData('description', e.target.value)} />
                         <InputError message={errors.description} />
                     </div>
 
@@ -205,11 +201,10 @@ export default function ServicesForm({
                     </div>
 
                     <div className="flex items-center gap-2">
-                        <input
+                        <Checkbox
                             id="uses_colour_formula"
-                            type="checkbox"
                             checked={data.uses_colour_formula}
-                            onChange={(e) => setData('uses_colour_formula', e.target.checked)}
+                            onCheckedChange={(checked) => setData('uses_colour_formula', checked === true)}
                         />
                         <Label className={labelClass} htmlFor="uses_colour_formula">
                             Usa fórmula de cor
