@@ -26,8 +26,6 @@ class SentryTest extends TestCase
     /** Joined at run time: a stack frame carries its source line, so the whole words must not be written here. */
     private const CLIENT = 'Bene'.'dita';
 
-    private const PHONE = '91234'.'5678';
-
     /** @var TransportInterface&object{events: list<Event>} */
     private TransportInterface $transport;
 
@@ -107,6 +105,7 @@ class SentryTest extends TestCase
         $sent = $this->sent();
 
         $this->assertStringContainsString('"transaction":"\/login"', $sent);
+        $this->assertStringNotContainsString('http.request.body.data', $sent);
         $this->assertStringNotContainsString('zulmira', $sent);
         $this->assertStringNotContainsString('127.0.0.1', $sent);
     }
@@ -139,22 +138,28 @@ class SentryTest extends TestCase
         $this->assertStringNotContainsString(self::EMAIL, $sent);
     }
 
-    public function test_request_bodies_are_not_sent_with_an_error(): void
+    public function test_a_request_body_is_sent_with_an_error_with_its_secrets_masked(): void
     {
         $staff = $this->staff();
         DB::statement('ALTER TABLE clients RENAME TO clients_gone');
 
         $this->actingAs($staff)
-            ->postJson('/clients/duplicate-check', ['name' => self::CLIENT, 'phone' => self::PHONE])
+            ->postJson('/clients/duplicate-check', [
+                'name' => self::CLIENT,
+                'password' => 'first'.'-secret',
+                'password_confirmation' => 'second'.'-secret',
+                'current_password' => 'third'.'-secret',
+                'token' => 'fourth'.'-secret',
+                'nested' => ['password' => 'fifth'.'-secret'],
+            ])
             ->assertStatus(500);
         \Sentry\logger()->flush();
 
         $sent = $this->sent();
 
-        $this->assertStringContainsString('no such table: clients', $sent);
-        $this->assertStringContainsString('"method":"POST"', $sent);
-        $this->assertStringNotContainsStringIgnoringCase(self::CLIENT, $sent);
-        $this->assertStringNotContainsString(self::PHONE, $sent);
+        $this->assertStringContainsString('"name":"'.self::CLIENT.'"', $sent);
+        $this->assertStringContainsString('"password":"[Filtered]"', $sent);
+        $this->assertStringNotContainsString('-secret', $sent);
     }
 
     private function staff(): User

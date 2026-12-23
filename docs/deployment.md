@@ -81,7 +81,7 @@ The upload does not delete old files on the server. When you delete a file in gi
 
 - **Every trace.** Both sides sample 100%, so page visits can be counted. A `SENTRY_TRACES_SAMPLE_RATE` line in the server's `.env` overrides the server's rate, so remove it or set it to `1.0`.
 - **The Staff member's id**, and no name, email or IP address.
-- **No search text.** The values of `search`, `q[...]` and `email` in addresses are replaced with `[Filtered]`, as is the SQL in a failed query's message. Request bodies, cookies and SQL values are not sent. The browser does this in `resources/js/lib/sentry-scrub.ts` and the server in `app/Support/SentryScrubber.php`: add a new parameter that holds typed text to both, and to `url_query_params` in `config/sentry.php`.
+- **No search text in addresses.** The values of `search`, `q[...]` and `email` in addresses are replaced with `[Filtered]`, as is the SQL in a failed query's message. Cookies and SQL values are not sent. The server sends the request body with an error, to debug with, and never with a trace, so it can hold what Staff typed, such as a Client's name and phone. `password`, `password_confirmation`, `current_password` and `token` are masked in it, and both sides mask the token in a password reset link. The browser does this in `resources/js/lib/sentry-scrub.ts` and the server in `app/Support/SentryScrubber.php`: add a new parameter that holds typed text to both, and to `url_query_params` in `config/sentry.php`.
 - **Replays** mask text, inputs and the page data Inertia writes into the HTML. They are uploaded uncompressed, so that the search text in them can be filtered.
 - **No cache spans or breadcrumbs**, because the sign-in rate limiter's cache key holds the email and IP address.
 

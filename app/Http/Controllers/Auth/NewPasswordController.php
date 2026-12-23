@@ -62,8 +62,9 @@ class NewPasswordController extends Controller
             return to_route('login')->with('status', __($status));
         }
 
+        // An unknown email reads like a bad token, so the form does not tell which emails have an account.
         throw ValidationException::withMessages([
-            'email' => [__($status)],
+            'email' => [__($status === Password::InvalidUser ? Password::InvalidToken : $status)],
         ]);
     }
 }
