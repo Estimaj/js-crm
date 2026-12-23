@@ -3,6 +3,7 @@ import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
+import { selectClass } from '@/lib/select-class';
 import { type BreadcrumbItem } from '@/types';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -65,12 +66,7 @@ export default function ProductsForm({ product }: { product: ProductValues | nul
                     </FormField>
 
                     <FormField label="Unidade" htmlFor="unit">
-                        <select
-                            id="unit"
-                            value={data.unit}
-                            onChange={(e) => setData('unit', e.target.value)}
-                            className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs"
-                        >
+                        <select id="unit" value={data.unit} onChange={(e) => setData('unit', e.target.value)} className={selectClass}>
                             {units.map((unit) => (
                                 <option key={unit.value} value={unit.value}>
                                     {unit.label}

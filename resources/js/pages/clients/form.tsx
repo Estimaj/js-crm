@@ -3,6 +3,7 @@ import { FormActions, FormCard, FormField } from '@/components/form-card';
 import InputError from '@/components/input-error';
 import { PageHeader } from '@/components/page-header';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
@@ -105,13 +106,7 @@ export default function ClientsForm({ client }: { client: ClientValues | null })
                     </FormField>
 
                     <FormField label="Notas" htmlFor="notes">
-                        <textarea
-                            id="notes"
-                            rows={4}
-                            className="rounded-md border bg-transparent px-3 py-2 text-sm"
-                            value={data.notes}
-                            onChange={(e) => setData('notes', e.target.value)}
-                        />
+                        <Textarea id="notes" rows={4} value={data.notes} onChange={(e) => setData('notes', e.target.value)} />
                         <InputError message={errors.notes} />
                     </FormField>
 

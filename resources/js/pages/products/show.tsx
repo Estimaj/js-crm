@@ -8,6 +8,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { useConfirmation } from '@/hooks/use-confirmation';
 import AppLayout from '@/layouts/app-layout';
+import { selectClass } from '@/lib/select-class';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -111,7 +112,7 @@ export default function ProductsShow({
                                 id="direction"
                                 value={data.direction}
                                 onChange={(e) => setData('direction', e.target.value)}
-                                className="border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs"
+                                className={selectClass}
                             >
                                 <option value="increase">Aumentar stock</option>
                                 <option value="decrease">Diminuir stock</option>

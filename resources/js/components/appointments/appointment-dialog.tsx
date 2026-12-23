@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import SearchableSelect from '@/components/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useConfirmation } from '@/hooks/use-confirmation';
 import { useDuplicateClientCheck } from '@/hooks/use-duplicate-client-check';
 import { isPhoneSearch, type SelectOption } from '@/lib/option-search';
@@ -513,9 +514,9 @@ export default function AppointmentDialog({
 
                 {usesColourFormula && (
                     <FormField label="Fórmula de cor" htmlFor="colour_formula" className="sm:col-span-2">
-                        <textarea
+                        <Textarea
                             id="colour_formula"
-                            className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs"
+                            className="min-h-20"
                             value={data.colour_formula}
                             onChange={(e) => setData('colour_formula', e.target.value)}
                         />
@@ -524,12 +525,7 @@ export default function AppointmentDialog({
                 )}
 
                 <FormField label="Notas" htmlFor="notes" className="sm:col-span-2">
-                    <textarea
-                        id="notes"
-                        className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs"
-                        value={data.notes}
-                        onChange={(e) => setData('notes', e.target.value)}
-                    />
+                    <Textarea id="notes" className="min-h-20" value={data.notes} onChange={(e) => setData('notes', e.target.value)} />
                     <InputError message={errors.notes} />
                 </FormField>
             </form>

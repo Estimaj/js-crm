@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { type SelectOption } from '@/lib/option-search';
+import { selectClass } from '@/lib/select-class';
 import { type BreadcrumbItem } from '@/types';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
@@ -25,7 +26,6 @@ interface PurchaseValues {
     lines: LineValues[];
 }
 
-const selectClass = 'border-input h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs';
 const labelClass = 'text-muted-foreground text-xs font-bold tracking-[0.08em] uppercase';
 
 export default function PurchasesForm({
