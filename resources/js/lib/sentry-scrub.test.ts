@@ -7,7 +7,8 @@ describe('scrubText', () => {
         ['search=912345678', 'search=[Filtered]'],
         ['/reports?topic=fixas&q[fixas]=renda', '/reports?topic=fixas&q[fixas]=[Filtered]'],
         ['/reports?q%5Bfixas%5D=renda#top', '/reports?q%5Bfixas%5D=[Filtered]#top'],
-        ['/reset-password/abc?email=ana@example.test', '/reset-password/abc?email=[Filtered]'],
+        ['/reset-password/abc?email=ana@example.test', '/reset-password/[Filtered]?email=[Filtered]'],
+        ['/reset-password/{token}', '/reset-password/{token}'],
         ['/appointments?view=week&research=1', '/appointments?view=week&research=1'],
     ])('filters %s', (text, expected) => {
         expect(scrubText(text)).toBe(expected);

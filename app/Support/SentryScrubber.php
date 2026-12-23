@@ -7,8 +7,8 @@ use Sentry\Event;
 use Sentry\Logs\Log;
 
 /**
- * Keeps search text out of what the server sends to Sentry. config/sentry.php runs it on errors, traces,
- * breadcrumbs and logs. resources/js/lib/sentry-scrub.ts does the same for the browser.
+ * Keeps search text and secrets out of what the server sends to Sentry. config/sentry.php runs it on errors,
+ * traces, breadcrumbs and logs. resources/js/lib/sentry-scrub.ts does the same for the browser.
  */
 final class SentryScrubber
 {
@@ -18,12 +18,29 @@ final class SentryScrubber
     /** The SQL at the end of a QueryException message, where Laravel writes the bound values in. */
     private const BOUND_SQL = '/(\(Connection: [^\n]*?, SQL: ).*\)/s';
 
+    /** The request body fields that are never sent. The rest of the body is, to debug with. */
+    private const SECRET_FIELDS = ['password', 'password_confirmation', 'current_password', 'token'];
+
+    /** The password reset token in the address of the link that was emailed. */
+    private const RESET_TOKEN = '~(reset-password(?:/|\\\\/))(?!\{)[^/?#\s"\'\\\\]+~';
+
     public static function event(Event $event): Event
     {
-        $event->setRequest(self::values($event->getRequest()));
+        $request = self::values($event->getRequest());
+
+        if (is_array($request['data'] ?? null)) {
+            $request['data'] = self::masked($request['data']);
+        }
+
+        $event->setRequest($request);
         $event->setExtra(self::values($event->getExtra()));
 
         foreach ($event->getContexts() as $name => $context) {
+            // The SDK also copies the body into the trace, and every request is traced. Only an error keeps it.
+            if ($name === 'trace' && is_array($context['data'] ?? null)) {
+                unset($context['data']['http.request.body.data']);
+            }
+
             $event->setContext($name, self::values($context));
         }
 
@@ -83,7 +100,26 @@ final class SentryScrubber
         // A failed match gives null. Sending nothing of the string is safer than sending all of it.
         $value = preg_replace(self::BOUND_SQL, '$1[Filtered])', $value) ?? '[Filtered]';
 
+        $value = preg_replace(self::RESET_TOKEN, '$1[Filtered]', $value) ?? '[Filtered]';
+
         return preg_replace(self::QUERY_PARAMETER, '$1[Filtered]', $value) ?? '[Filtered]';
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $body
+     * @return array<array-key, mixed>
+     */
+    private static function masked(array $body): array
+    {
+        foreach ($body as $name => $value) {
+            if (in_array($name, self::SECRET_FIELDS, true)) {
+                $body[$name] = '[Filtered]';
+            } elseif (is_array($value)) {
+                $body[$name] = self::masked($value);
+            }
+        }
+
+        return $body;
     }
 
     /**

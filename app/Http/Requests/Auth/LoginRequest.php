@@ -12,6 +12,15 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    /** Failed attempts for one email from one IP, per minute. */
+    private const MAX_PER_EMAIL_AND_IP = 5;
+
+    /** Failed attempts from one IP, whatever the email, per minute. */
+    private const MAX_PER_IP = 20;
+
+    /** Failed attempts for one email, whatever the IP, per hour. */
+    private const MAX_PER_EMAIL = 20;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -43,14 +52,18 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            foreach ($this->limits() as $key => [, $decaySeconds]) {
+                RateLimiter::hit($key, $decaySeconds);
+            }
 
             throw ValidationException::withMessages([
                 'email' => __('auth.failed'),
             ]);
         }
 
+        // The IP's count stays: one good password must not reset the guesses made at other accounts.
         RateLimiter::clear($this->throttleKey());
+        RateLimiter::clear($this->emailThrottleKey());
     }
 
     /**
@@ -60,13 +73,19 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $seconds = 0;
+
+        foreach ($this->limits() as $key => [$maxAttempts]) {
+            if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
+                $seconds = max($seconds, RateLimiter::availableIn($key));
+            }
+        }
+
+        if ($seconds === 0) {
             return;
         }
 
         event(new Lockout($this));
-
-        $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
             'email' => __('auth.throttle', [
@@ -81,6 +100,30 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return $this->normalisedEmail().'|'.$this->ip();
+    }
+
+    private function emailThrottleKey(): string
+    {
+        return 'login-email:'.$this->normalisedEmail();
+    }
+
+    private function normalisedEmail(): string
+    {
+        return Str::transliterate(Str::lower($this->string('email')));
+    }
+
+    /**
+     * Every counter a sign-in is checked against.
+     *
+     * @return array<string, array{int, int}> the key, then the most attempts and the seconds they are counted for
+     */
+    private function limits(): array
+    {
+        return [
+            $this->throttleKey() => [self::MAX_PER_EMAIL_AND_IP, 60],
+            'login-ip:'.$this->ip() => [self::MAX_PER_IP, 60],
+            $this->emailThrottleKey() => [self::MAX_PER_EMAIL, 3600],
+        ];
     }
 }
