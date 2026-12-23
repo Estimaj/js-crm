@@ -90,7 +90,7 @@ class ServiceCategoriesTest extends TestCase
 
         $this->actingAs($this->user)->from('/service-categories')->delete('/service-categories/'.$category->id)
             ->assertRedirect('/service-categories')
-            ->assertSessionHasErrors(['category' => 'Não é possível eliminar "Cabelo": tem 2 serviços ativos.'])
+            ->assertSessionHasErrors(['category' => 'Não é possível apagar "Cabelo": tem 2 serviços ativos.'])
             ->assertSessionMissing('notice');
 
         $this->assertNull(ServiceCategory::withTrashed()->findOrFail($category->id)->deleted_at);
@@ -102,7 +102,7 @@ class ServiceCategoriesTest extends TestCase
         Service::factory()->create(['service_category_id' => $category->id]);
 
         $this->actingAs($this->user)->from('/service-categories')->delete('/service-categories/'.$category->id)
-            ->assertSessionHasErrors(['category' => 'Não é possível eliminar "Unhas": tem 1 serviço ativo.']);
+            ->assertSessionHasErrors(['category' => 'Não é possível apagar "Unhas": tem 1 serviço ativo.']);
     }
 
     public function test_the_old_replace_address_is_gone(): void
@@ -123,7 +123,7 @@ class ServiceCategoriesTest extends TestCase
 
         $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
             ->assertRedirect('/service-categories')
-            ->assertSessionHas('notice', 'Categoria eliminada.');
+            ->assertSessionHas('notice', 'Categoria apagada.');
 
         $this->assertNull(ServiceCategory::withTrashed()->find($category->id));
     }
@@ -134,7 +134,7 @@ class ServiceCategoriesTest extends TestCase
         Service::factory()->create(['service_category_id' => $category->id])->delete();
 
         $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
-            ->assertSessionHas('notice', 'A categoria já foi usada, por isso foi arquivada em vez de eliminada.');
+            ->assertSessionHas('notice', 'A categoria já foi usada, por isso foi arquivada em vez de apagada.');
 
         $this->assertTrue(ServiceCategory::withTrashed()->findOrFail($category->id)->trashed());
     }
@@ -176,7 +176,7 @@ class ServiceCategoriesTest extends TestCase
         ])->delete();
 
         $this->actingAs($this->user)->delete('/service-categories/'.$category->id)
-            ->assertSessionHas('notice', 'A categoria já foi usada, por isso foi arquivada em vez de eliminada.');
+            ->assertSessionHas('notice', 'A categoria já foi usada, por isso foi arquivada em vez de apagada.');
 
         $this->assertTrue(ServiceCategory::withTrashed()->findOrFail($category->id)->trashed());
     }

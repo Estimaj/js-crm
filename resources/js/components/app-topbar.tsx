@@ -53,7 +53,7 @@ export function AppTopbar({ breadcrumbs = [], onOpenMenu }: { breadcrumbs?: Brea
                     {longDate()}
                 </div>
                 <DropdownMenu>
-                    <DropdownMenuTrigger className="rounded-full outline-none focus-visible:ring-2" aria-label="Menu do utilizador">
+                    <DropdownMenuTrigger className="rounded-full" aria-label="Menu do utilizador">
                         <UserAvatar user={auth.user} className="size-[34px]" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="min-w-56 rounded-lg" align="end">

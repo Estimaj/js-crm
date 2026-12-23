@@ -175,7 +175,7 @@ export default function Dashboard({
                 </div>
             </div>
 
-            <div className="mb-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
                 <Panel title="Visão financeira" subtitle="Faturação e despesas desta semana">
                     <FinanceChart days={finance.days} />
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">

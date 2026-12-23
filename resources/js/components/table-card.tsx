@@ -28,7 +28,8 @@ interface TableCardProps {
 }
 
 const scrollerClasses = cn(
-    'overflow-x-auto',
+    // relative: the sr-only text in a cell is absolute, so without it that text leaves the scroller and widens the whole page.
+    'relative overflow-x-auto',
     '[&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:whitespace-nowrap',
     '[&_th]:text-muted-foreground [&_th]:h-10 [&_th]:px-4 [&_th]:text-[11px] [&_th]:font-bold [&_th]:tracking-[0.08em] [&_th]:uppercase',
     '[&_td]:h-14 [&_td]:border-t [&_td]:border-[#f1eeea] [&_td]:px-4 [&_td]:text-sm [&_td]:text-[#6f655d]',

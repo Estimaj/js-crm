@@ -69,7 +69,7 @@ export default function PurchasesIndex({
                                 <th>Data</th>
                                 <th>Fornecedor</th>
                                 <th>Linhas</th>
-                                <th>Total</th>
+                                <th className="text-right">Total</th>
                                 <th>Estado</th>
                                 <th>
                                     <span className="sr-only">Ações</span>
@@ -86,7 +86,7 @@ export default function PurchasesIndex({
                                         <strong>{purchase.supplier}</strong>
                                     </td>
                                     <td>{purchase.lines}</td>
-                                    <td>{purchase.total}</td>
+                                    <td className="text-right">{purchase.total}</td>
                                     <td>
                                         <StatusPill status={purchase.status === 'under_review' ? 'under_review' : 'confirmed'} />
                                     </td>

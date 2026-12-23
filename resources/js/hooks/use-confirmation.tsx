@@ -1,4 +1,5 @@
 import ConfirmDialog from '@/components/confirm-dialog';
+import { openerOf } from '@/lib/opener';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 
@@ -19,22 +20,6 @@ export interface Confirmation {
     opener?: HTMLElement | null;
     /** Sends the request: `router.delete(url, { ...callbacks, preserveScroll: true })`. */
     run: (callbacks: ConfirmationCallbacks) => void;
-}
-
-/**
- * Where focus goes when the dialog closes: the control that opened it. A plain button passes itself as `opener`; otherwise it is read from the page. A control inside a row menu is gone by then,
- * so that case goes back to the menu's own button, which Radix names in the menu's `aria-labelledby`.
- */
-function openerOf(): HTMLElement | null {
-    const active = document.activeElement;
-
-    if (!(active instanceof HTMLElement)) {
-        return null;
-    }
-
-    const triggerId = active.closest('[role="menu"]')?.getAttribute('aria-labelledby');
-
-    return (triggerId ? document.getElementById(triggerId) : null) ?? active;
 }
 
 /**

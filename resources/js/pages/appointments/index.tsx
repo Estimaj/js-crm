@@ -257,7 +257,7 @@ export default function Appointments({
                                         key={start}
                                         type="button"
                                         aria-label={`Marcar ${dayLabel(day)} às ${clock(start)}`}
-                                        className={`block w-full border-t hover:bg-[#f7f4f0] ${start % 60 === 0 ? 'border-[#e3ddd6]' : 'border-[#f1ede8]'}`}
+                                        className={`focus-visible:outline-primary block w-full border-t -outline-offset-2 hover:bg-[#f7f4f0] ${start % 60 === 0 ? 'border-[#e3ddd6]' : 'border-[#f1ede8]'}`}
                                         style={{ height: minutes * PX_PER_MINUTE }}
                                         onClick={() => setDialog({ type: 'book', date: day, time: clock(start) })}
                                     />
@@ -282,7 +282,7 @@ export default function Appointments({
                                             type="button"
                                             aria-label={`Bloqueio de horário${block.reason ? `: ${block.reason}` : ''}`}
                                             onClick={() => setDialog({ type: 'block-view', id: block.id, date: block.date })}
-                                            className={`absolute inset-x-0 overflow-hidden border-l-2 border-[#a79a8e] px-1.5 py-1 text-left text-xs text-[#5f5349] ${STRIPES}`}
+                                            className={`focus-visible:outline-primary absolute inset-x-0 overflow-hidden border-l-2 border-[#a79a8e] px-1.5 py-1 text-left text-xs text-[#5f5349] -outline-offset-2 ${STRIPES}`}
                                             style={blockBox(block.start, block.duration_minutes, grid_start)}
                                         >
                                             <span className={cn('block font-medium', view === 'day' && 'max-md:truncate')}>
@@ -299,7 +299,7 @@ export default function Appointments({
                                             key={appointment.id}
                                             type="button"
                                             onClick={() => setDialog({ type: 'view', id: appointment.id })}
-                                            className={`absolute overflow-hidden rounded-[4px] border-l-[3px] px-1.5 py-1 text-left text-xs leading-snug ${STATUS_CLASSES[appointment.status] ?? ''}`}
+                                            className={`focus-visible:outline-primary absolute overflow-hidden rounded-[4px] border-l-[3px] px-1.5 py-1 text-left text-xs leading-snug -outline-offset-2 ${STATUS_CLASSES[appointment.status] ?? ''}`}
                                             style={{
                                                 ...appointmentBox(appointment.start, appointment.duration_minutes, grid_start),
                                                 left: `${(appointment.lane / appointment.lanes) * 100}%`,
@@ -310,7 +310,7 @@ export default function Appointments({
                                                 {appointment.time} · {appointment.client_name}
                                             </span>
                                             <span className="block truncate">{appointment.service_name}</span>
-                                            <span className="block truncate opacity-80">
+                                            <span className="block truncate">
                                                 {STATUS_LABELS[appointment.status] ?? appointment.status} · {duration(appointment.duration_minutes)}
                                             </span>
                                         </button>

@@ -45,7 +45,7 @@ export function DateRangePicker({ value, onChange }: { value: DateRange; onChang
                     {formatRange(value)}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-auto max-w-[calc(100vw-1rem)] p-0">
+            <PopoverContent aria-label="Escolher período" align="end" className="w-auto max-w-[calc(100vw-1rem)] p-0">
                 <div className="flex flex-col sm:flex-row">
                     {/* Phones: a 2x3 grid above the calendar. From sm up: a vertical list beside it. */}
                     <div className="grid grid-cols-2 gap-1 border-b p-3 sm:flex sm:w-44 sm:flex-col sm:border-r sm:border-b-0">
