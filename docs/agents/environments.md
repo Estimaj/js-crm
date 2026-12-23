@@ -240,6 +240,12 @@ A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, 
 - **Git hooks** are wired by husky. `core.hooksPath` is stored in the shared `.git/config`, so the first `npm ci` in any worktree sets it for all of them. Each worktree also needs its own `.husky/_`, which `npm ci` creates. Until then, git silently skips the hooks there. The bootstrap fails if `.husky/_` is missing and tells you to run `npx husky`. The pre-commit hook runs lint-staged: ESLint and Prettier on scripts, Pint on PHP, Prettier on Markdown. It checks staged files only: the full test suite, PHPStan and `tsc` run in CI. When covered code is staged without its doc, lint-staged also runs `scripts/docs-agent.php`: a headless `claude -p` run that can read the repo and edit only `docs/` (not `docs/adr/`), `GLOSSARY.md` and `CLAUDE.md`, with no shell. Its edits are staged into the same commit. A run over the timeout (300 s, set `DOCS_AGENT_TIMEOUT` to change it) or a failed run blocks the commit with a message; update the doc by hand and commit again.
 - **Sail port clashes.** If two worktrees run Sail at the same time, `bash scripts/stack-up.sh` picks unused `APP_PORT`, `VITE_PORT` and `FORWARD_DB_PORT` values for each. Started by hand with `sail up`, the defaults are 80, 5173 and 3306, so set unused values in each `.env`.
 
+### `main` updates when a session starts
+
+A `SessionStart` hook in `.claude/settings.json` runs [`scripts/sync-main.sh`](../../scripts/sync-main.sh), which fetches and fast-forwards the main checkout's `main`, also for a session opened in a worktree. It never discards, stashes or merges. When it cannot move `main`, the session is told why, so commit or set aside what is in the way. It does nothing while a stacked run holds the lock, and it does not move a worktree that already exists: branch from `origin/main` there.
+
+It installs and migrates nothing. It names `composer.lock`, `package-lock.json` or migrations when they changed.
+
 ### Checkout map
 
 - **Your main checkout** (`js-crm`): your working copy. Keep it on a branch that is up to date with `origin/main`.
