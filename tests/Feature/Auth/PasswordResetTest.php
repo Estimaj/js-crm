@@ -3,9 +3,11 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Support\SignInThrottle;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -94,5 +96,25 @@ class PasswordResetTest extends TestCase
 
             $this->post($url, [])->assertSessionHasErrors(['email' => __('auth.too_many_requests')]);
         }
+    }
+
+    public function test_resetting_the_password_unlocks_the_account_and_marks_the_browser_as_known(): void
+    {
+        $user = User::factory()->create();
+        for ($i = 0; $i < 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.{$i}"])
+                ->post('/login', ['email' => $user->email, 'password' => 'wrong-password']);
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1']);
+
+        $this->post('/reset-password', [
+            'token' => Password::createToken($user),
+            'email' => $user->email,
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertCookie(SignInThrottle::cookieName($user->id), '1');
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'new-password']);
+        $this->assertAuthenticated();
     }
 }

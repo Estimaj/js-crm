@@ -73,7 +73,7 @@ Route, middleware, controller, form request, service, then an Inertia response t
 
 ## Sign-in protection
 
-`LoginRequest` counts failed sign-ins three ways: per email and IP, per IP and per email. The forgot-password and reset-password posts carry the `throttle:forgot-password` and `throttle:reset-password` limiters, defined in `AppServiceProvider`, which count by IP. `NewPasswordController` answers an unknown email as it answers a bad token, so the form does not tell which emails have an account.
+`LoginRequest` counts failed sign-ins three ways: per email and IP, per IP and per account (per email when no account has it). Anyone who knows an email can fill the hourly count, so a browser that has signed in to the account, or reset its password, carries a cookie that lets it past that count (`App\Support\SignInThrottle`). The forgot-password and reset-password posts carry the `throttle:forgot-password` and `throttle:reset-password` limiters, defined in `AppServiceProvider`, which count by IP. `NewPasswordController` answers an unknown email as it answers a bad token, so the form does not tell which emails have an account.
 
 ## Monitoring
 

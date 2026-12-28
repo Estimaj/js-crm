@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Support\SignInThrottle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -105,5 +106,59 @@ class AuthenticationTest extends TestCase
 
         $this->post('/login', ['email' => $user->email, 'password' => 'password']);
         $this->assertAuthenticated();
+    }
+
+    public function test_signing_in_marks_the_browser_as_known(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertCookie(SignInThrottle::cookieName($user->id), '1');
+    }
+
+    public function test_a_known_browser_is_not_locked_out_by_guesses_from_elsewhere(): void
+    {
+        $user = User::factory()->create();
+        $this->guessFromManyAddresses($user->email);
+
+        $this->withCookie(SignInThrottle::cookieName($user->id), '1')
+            ->post('/login', ['email' => $user->email, 'password' => 'password']);
+
+        $this->assertAuthenticated();
+    }
+
+    public function test_a_made_up_cookie_does_not_mark_a_browser_as_known(): void
+    {
+        $user = User::factory()->create();
+        $this->guessFromManyAddresses($user->email);
+
+        $this->withUnencryptedCookie(SignInThrottle::cookieName($user->id), '1')
+            ->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_a_known_browser_still_has_five_tries_a_minute(): void
+    {
+        $user = User::factory()->create();
+        $this->withCookie(SignInThrottle::cookieName($user->id), '1');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'wrong-password']);
+        }
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    private function guessFromManyAddresses(string $email): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.{$i}"])
+                ->post('/login', ['email' => $email, 'password' => 'wrong-password']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1']);
     }
 }

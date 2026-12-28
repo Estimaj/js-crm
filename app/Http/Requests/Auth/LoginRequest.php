@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
+use App\Support\SignInThrottle;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -18,8 +20,8 @@ class LoginRequest extends FormRequest
     /** Failed attempts from one IP, whatever the email, per minute. */
     private const MAX_PER_IP = 20;
 
-    /** Failed attempts for one email, whatever the IP, per hour. */
-    private const MAX_PER_EMAIL = 20;
+    /** Failed attempts for one account, whatever the IP, per hour. A browser known to be the owner's is let past. */
+    private const MAX_PER_ACCOUNT = 20;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -63,7 +65,7 @@ class LoginRequest extends FormRequest
 
         // The IP's count stays: one good password must not reset the guesses made at other accounts.
         RateLimiter::clear($this->throttleKey());
-        RateLimiter::clear($this->emailThrottleKey());
+        SignInThrottle::trustThisBrowser(Auth::user());
     }
 
     /**
@@ -103,9 +105,12 @@ class LoginRequest extends FormRequest
         return $this->normalisedEmail().'|'.$this->ip();
     }
 
-    private function emailThrottleKey(): string
+    /**
+     * The account the database finds for this email, so that every spelling it accepts shares one count.
+     */
+    private function account(): ?User
     {
-        return 'login-email:'.$this->normalisedEmail();
+        return once(fn (): ?User => User::query()->where('email', $this->string('email')->toString())->first());
     }
 
     private function normalisedEmail(): string
@@ -120,10 +125,20 @@ class LoginRequest extends FormRequest
      */
     private function limits(): array
     {
-        return [
+        $limits = [
             $this->throttleKey() => [self::MAX_PER_EMAIL_AND_IP, 60],
             'login-ip:'.$this->ip() => [self::MAX_PER_IP, 60],
-            $this->emailThrottleKey() => [self::MAX_PER_EMAIL, 3600],
         ];
+
+        $account = $this->account();
+
+        if ($account === null) {
+            // Counted too, so that an unknown email is refused after as many tries as a real one.
+            $limits['login-email:'.$this->normalisedEmail()] = [self::MAX_PER_ACCOUNT, 3600];
+        } elseif ($this->cookie(SignInThrottle::cookieName($account->id)) === null) {
+            $limits[SignInThrottle::accountKey($account->id)] = [self::MAX_PER_ACCOUNT, 3600];
+        }
+
+        return $limits;
     }
 }
