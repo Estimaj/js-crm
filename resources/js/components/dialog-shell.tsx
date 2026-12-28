@@ -7,7 +7,7 @@ import { type ReactNode, useState } from 'react';
 /**
  * The window the app's dialogs share: uppercase label, serif title, a body that scrolls and a footer that stays in view.
  * With no `children` the body is left out. `onOpenAutoFocus` and `onCloseAutoFocus` decide where focus goes on open and on close; by default Radix focuses the first control, and focus returns to the control that opened the dialog.
- * The footer has two slots: `start` on the left, `end` on the right. On a phone too narrow for both, `end` goes on a line of its own.
+ * The footer has two slots: `start` on the left, `end` on the right. On a phone too narrow for both, `end` goes on a line of its own, and its buttons wrap if they still do not fit.
  * `titleLink` makes the title a link and puts its label under the title, so the name and the label open the same page. The heading's text stays the title alone.
  * The description is for screen readers only unless `showDescription` is set, which shows it under the title.
  */
@@ -81,7 +81,7 @@ export default function DialogShell({
 
                 <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3">
                     <div className="flex items-center gap-2">{start}</div>
-                    <div className="ml-auto flex items-center gap-2">{end}</div>
+                    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{end}</div>
                 </div>
             </DialogContent>
         </Dialog>

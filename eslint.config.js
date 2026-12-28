@@ -65,6 +65,12 @@ export default [
         },
     },
     {
+        // The preset only warns, which does not fail the lint job. A sync of components/ui must not bring forwardRef back (ADR 0011).
+        rules: {
+            '@eslint-react/no-forward-ref': 'error',
+        },
+    },
+    {
         languageOptions: {
             globals: {
                 ...globals.browser,

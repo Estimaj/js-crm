@@ -11,7 +11,8 @@ Two parts of upstream are adapted:
 
 Consequences:
 
-- No primitive uses `forwardRef`, and `eslint.config.js` no longer turns off `@eslint-react/no-forward-ref`, so a sync that brought it back would fail lint.
+- No primitive uses `forwardRef`, and `eslint.config.js` sets `@eslint-react/no-forward-ref` to `error` (the preset only warns), so a sync that brought it back would fail lint.
+- A focused field with an error has a solid red ring. Vega's invalid styles hide its focus ring, so each field primitive adds `aria-invalid:focus-visible:ring-destructive`. Keep it in a sync.
 - A caller that overrides one of Vega's prefixed classes needs the same prefix. For example, `dialog-shell.tsx` sets `sm:max-w-xl` on `DialogContent`, and the mobile sidebar sets `data-[side=left]:w-[245px]` on `SheetContent`.
 - `command.tsx` keeps its own `CommandInput`, because Vega's needs the `input-group` component, which the project does not have. Its `CommandItem` draws no check icon, because `searchable-select` draws its own.
 - `badge`, `calendar`, `collapsible` and `skeleton` have not been synced yet. They use no `forwardRef`.
