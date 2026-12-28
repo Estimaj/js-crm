@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
+use App\Support\SignInThrottle;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,6 +14,15 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    /** Failed attempts for one email from one IP, per minute. */
+    private const MAX_PER_EMAIL_AND_IP = 5;
+
+    /** Failed attempts from one IP, whatever the email, per minute. */
+    private const MAX_PER_IP = 20;
+
+    /** Failed attempts for one account, whatever the IP, per hour. A browser known to be the owner's is let past. */
+    private const MAX_PER_ACCOUNT = 20;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -43,14 +54,18 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            foreach ($this->limits() as $key => [, $decaySeconds]) {
+                RateLimiter::hit($key, $decaySeconds);
+            }
 
             throw ValidationException::withMessages([
                 'email' => __('auth.failed'),
             ]);
         }
 
+        // The IP's count stays: one good password must not reset the guesses made at other accounts.
         RateLimiter::clear($this->throttleKey());
+        SignInThrottle::trustThisBrowser(Auth::user());
     }
 
     /**
@@ -60,13 +75,19 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $seconds = 0;
+
+        foreach ($this->limits() as $key => [$maxAttempts]) {
+            if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
+                $seconds = max($seconds, RateLimiter::availableIn($key));
+            }
+        }
+
+        if ($seconds === 0) {
             return;
         }
 
         event(new Lockout($this));
-
-        $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
             'email' => __('auth.throttle', [
@@ -81,6 +102,43 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return $this->normalisedEmail().'|'.$this->ip();
+    }
+
+    /**
+     * The account the database finds for this email, so that every spelling it accepts shares one count.
+     */
+    private function account(): ?User
+    {
+        return once(fn (): ?User => User::query()->where('email', $this->string('email')->toString())->first());
+    }
+
+    private function normalisedEmail(): string
+    {
+        return Str::transliterate(Str::lower($this->string('email')));
+    }
+
+    /**
+     * Every counter a sign-in is checked against.
+     *
+     * @return array<string, array{int, int}> the key, then the most attempts and the seconds they are counted for
+     */
+    private function limits(): array
+    {
+        $limits = [
+            $this->throttleKey() => [self::MAX_PER_EMAIL_AND_IP, 60],
+            'login-ip:'.$this->ip() => [self::MAX_PER_IP, 60],
+        ];
+
+        $account = $this->account();
+
+        if ($account === null) {
+            // Counted too, so that an unknown email is refused after as many tries as a real one.
+            $limits['login-email:'.$this->normalisedEmail()] = [self::MAX_PER_ACCOUNT, 3600];
+        } elseif ($this->cookie(SignInThrottle::cookieName($account->id)) === null) {
+            $limits[SignInThrottle::accountKey($account->id)] = [self::MAX_PER_ACCOUNT, 3600];
+        }
+
+        return $limits;
     }
 }

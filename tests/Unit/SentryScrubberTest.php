@@ -16,7 +16,8 @@ class SentryScrubberTest extends TestCase
             'a query string on its own' => ['search=912345678', 'search=[Filtered]'],
             'a report search' => ['/reports?topic=fixas&q[fixas]=renda', '/reports?topic=fixas&q[fixas]=[Filtered]'],
             'an encoded report search' => ['/reports?q%5Bfixas%5D=renda#top', '/reports?q%5Bfixas%5D=[Filtered]#top'],
-            'a password link' => ['/reset-password/abc?email=ana@example.test', '/reset-password/abc?email=[Filtered]'],
+            'a password link' => ['/reset-password/abc?email=ana@example.test', '/reset-password/[Filtered]?email=[Filtered]'],
+            'the reset route itself' => ['/reset-password/{token}', '/reset-password/{token}'],
             'other parameters' => ['/appointments?view=week&date=2026-12-01', '/appointments?view=week&date=2026-12-01'],
             'a parameter that only ends like one' => ['/x?research=1', '/x?research=1'],
             'a failed query' => [

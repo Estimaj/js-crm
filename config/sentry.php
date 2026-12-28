@@ -64,7 +64,7 @@ return [
             'request' => ['mode' => 'allowList', 'terms' => ['user-agent']],
             'response' => ['mode' => 'off'],
         ],
-        'http_bodies' => [],
+        'http_bodies' => ['incomingRequest'],
         'url_query_params' => ['mode' => 'denyList', 'terms' => ['search', 'email', 'q[']],
         'gen_ai' => ['inputs' => false, 'outputs' => false],
         'database_query_data' => false,

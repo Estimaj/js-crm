@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\SignInThrottle;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,6 +52,9 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                // Whoever holds the reset link owns the email: lift any lock and let this browser past the next one.
+                SignInThrottle::trustThisBrowser($user);
+
                 event(new PasswordReset($user));
             }
         );
@@ -62,8 +66,9 @@ class NewPasswordController extends Controller
             return to_route('login')->with('status', __($status));
         }
 
+        // An unknown email reads like a bad token, so the form does not tell which emails have an account.
         throw ValidationException::withMessages([
-            'email' => [__($status)],
+            'email' => [__($status === Password::InvalidUser ? Password::InvalidToken : $status)],
         ]);
     }
 }

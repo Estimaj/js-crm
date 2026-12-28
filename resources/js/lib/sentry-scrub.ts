@@ -1,4 +1,4 @@
-// Keeps search text out of what the browser sends to Sentry. It works on the envelope, the last step before the
+// Keeps search text and password reset tokens out of what the browser sends to Sentry. It works on the envelope, the last step before the
 // network, so errors, traces, breadcrumbs, logs and replay recordings all pass through it.
 // app/Support/SentryScrubber.php does the same for the server.
 
@@ -8,8 +8,11 @@ export const SENSITIVE_PARAMS = ['search', 'email', 'q['];
 // A value ends at `&`, `#`, a space, a quote or a backslash: a replay recording is one JSON string, which must stay valid.
 const QUERY_PARAMETER = /((?:^|[?&;"])(?:search|email|q(?:\[|%5B)[^=&#\s"'\\]*)=)[^&#\s"'\\]*/gi;
 
+// The password reset token in the address of the link that was emailed.
+const RESET_TOKEN = /(reset-password(?:\/|\\\/))(?!\{)[^/?#\s"'\\]+/g;
+
 export function scrubText(text: string): string {
-    return text.replace(QUERY_PARAMETER, '$1[Filtered]');
+    return text.replace(RESET_TOKEN, '$1[Filtered]').replace(QUERY_PARAMETER, '$1[Filtered]');
 }
 
 type Envelope = [object, [{ type?: string; length?: number }, unknown][]];

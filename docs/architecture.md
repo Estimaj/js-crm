@@ -71,6 +71,10 @@ Services never import HTTP classes (`App\Http`, `Illuminate\Http`, `Inertia`). S
 
 Route, middleware, controller, form request, service, then an Inertia response that renders a React page. A write may end in a redirect back to the page instead, and a check that a page calls in place, such as the Client form's duplicate check, returns JSON. The root `/` is also a closure in `routes/web.php` with no controller or page: it sends signed-in users to the dashboard and everyone else to the login page.
 
+## Sign-in protection
+
+`LoginRequest` counts failed sign-ins three ways: per email and IP, per IP and per account (per email when no account has it). Anyone who knows an email can fill the hourly count, so a browser that has signed in to the account, or reset its password, carries a cookie that lets it past that count (`App\Support\SignInThrottle`). The forgot-password and reset-password posts carry the `throttle:forgot-password` and `throttle:reset-password` limiters, defined in `AppServiceProvider`, which count by IP. `NewPasswordController` answers an unknown email as it answers a bad token, so the form does not tell which emails have an account.
+
 ## Monitoring
 
 Both sides report errors, traces and logs to Sentry. The server adds the signed-in Staff member's id in `AppServiceProvider` and removes it on sign-out. The browser does the same from the page's props, and names each visit by its Inertia page (`resources/js/lib/sentry-pages.ts`). What is sent and what is filtered out is in [`deployment.md`](deployment.md#what-sentry-receives).
