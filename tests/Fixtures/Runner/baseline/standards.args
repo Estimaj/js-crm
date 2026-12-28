@@ -7,7 +7,7 @@ standards reviewer #5 round 1
 --model
 claude-haiku-5-5
 --effort
-xhigh
+high
 --permission-mode
 acceptEdits
 --add-dir

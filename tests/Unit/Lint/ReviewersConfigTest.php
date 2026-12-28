@@ -43,10 +43,10 @@ final class ReviewersConfigTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_the_planning_session_has_its_own_tier_on_sonnet_apart_from_the_reviewer(): void
+    public function test_the_planning_session_has_its_own_tier_on_haiku_apart_from_the_reviewer(): void
     {
         $this->assertSame('planning', $this->config['reviewers']['uiux-plan']['model']);
-        $this->assertSame('claude-sonnet-5-5', $this->config['models']['planning']['model']);
+        $this->assertSame('claude-haiku-5-5', $this->config['models']['planning']['model']);
         $this->assertNotSame($this->config['reviewers']['uiux']['model'], $this->config['reviewers']['uiux-plan']['model']);
         $this->assertSame('claude-haiku-5-5', $this->config['models'][$this->config['reviewers']['uiux']['model']]['model']);
     }
@@ -88,14 +88,18 @@ final class ReviewersConfigTest extends TestCase
         }
     }
 
-    public function test_security_uses_the_strongest_model_and_the_others_the_standard_one(): void
+    /**
+     * Security keeps a tier of its own, so it can be raised without the others. Today that tier is
+     * Haiku too: on planted security bugs it caught as many as Opus did, for far less.
+     */
+    public function test_security_uses_its_own_tier_and_the_others_the_standard_one(): void
     {
         $this->assertSame('strongest', $this->config['reviewers']['security']['model']);
         foreach (['standards', 'spec'] as $name) {
             $this->assertSame('standard', $this->config['reviewers'][$name]['model'], $name);
         }
         $this->assertSame('light', $this->config['reviewers']['uiux']['model']);
-        $this->assertNotSame($this->config['models']['standard']['model'], $this->config['models']['strongest']['model']);
+        $this->assertSame(['model' => 'claude-haiku-5-5', 'effort' => 'medium'], $this->config['models']['strongest']);
     }
 
     public function test_every_allow_list_has_the_post_call_and_nothing_that_edits_deletes_merges_closes_or_approves(): void
