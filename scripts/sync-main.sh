@@ -4,9 +4,13 @@
 # starts, and what it prints is added to that session's context.
 #
 # It only ever fast-forwards. It never discards, stashes or merges: when main cannot move forward,
-# because uncommitted files would be overwritten or main has commits of its own, it says why and
-# changes nothing. While a stacked run holds the run lock it leaves main alone, because the run
+# because uncommitted or ignored files would be overwritten or main has commits of its own, it says
+# why and changes nothing. A session started from inside a git command, such as the pre-commit docs
+# agent, changes nothing either: moving main then would break the commit being made. While a stacked run holds the run lock it leaves main alone, because the run
 # reads scripts from the main checkout. It always exits 0, so it cannot stop a session from starting.
+
+# git sets these for its hooks, and they would also point the commands below at the wrong checkout.
+[ -z "${GIT_DIR:-}${GIT_INDEX_FILE:-}" ] || exit 0
 
 # shellcheck source=scripts/runner-paths.sh
 source "$(dirname "${BASH_SOURCE[0]}")/runner-paths.sh"
@@ -28,7 +32,7 @@ behind=$(git -C "$MAIN_ROOT" rev-list --count main..origin/main 2>/dev/null) || 
 before=$(git -C "$MAIN_ROOT" rev-parse main)
 
 if [ "$(git -C "$MAIN_ROOT" branch --show-current)" = main ]; then
-    if ! error=$(git -C "$MAIN_ROOT" merge --ff-only --quiet origin/main 2>&1); then
+    if ! error=$(git -C "$MAIN_ROOT" merge --ff-only --no-autostash --no-overwrite-ignore --quiet origin/main 2>&1); then
         echo "sync-main: main is $behind commit(s) behind origin/main and was NOT updated. Tell the user. Git said:"
         printf '%s\n' "$error" | head -12
         exit 0

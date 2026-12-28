@@ -242,7 +242,7 @@ A new worktree contains only tracked files. `.env`, `vendor/`, `node_modules/`, 
 
 ### `main` updates when a session starts
 
-A `SessionStart` hook in `.claude/settings.json` runs [`scripts/sync-main.sh`](../../scripts/sync-main.sh), which fetches and fast-forwards the main checkout's `main`, also for a session opened in a worktree. It never discards, stashes or merges. When it cannot move `main`, the session is told why, so commit or set aside what is in the way. It does nothing while a stacked run holds the lock, and it does not move a worktree that already exists: branch from `origin/main` there.
+A `SessionStart` hook in `.claude/settings.json` runs [`scripts/sync-main.sh`](../../scripts/sync-main.sh), which fetches and fast-forwards the main checkout's `main`, also for a session opened in a worktree. It never discards, stashes or merges. When it cannot move `main`, the session is told why, so commit or set aside what is in the way. It does nothing while a stacked run holds the lock or for a session started from inside a git command, such as the pre-commit docs agent, and it does not move a worktree that already exists: branch from `origin/main` there.
 
 It installs and migrates nothing. It names `composer.lock`, `package-lock.json` or migrations when they changed.
 

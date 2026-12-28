@@ -34,13 +34,17 @@ final class SyncMainTest extends TestCase
         $this->sandboxDown();
     }
 
-    /** Runs the script the way the hook does, for a session started in $projectDir. */
-    private function sync(?string $projectDir = null): Process
+    /**
+     * Runs the script the way the hook does, for a session started in $projectDir.
+     *
+     * @param  array<string, string>  $env
+     */
+    private function sync(?string $projectDir = null, array $env = []): Process
     {
         $p = $this->bash(
             'bash '.escapeshellarg($this->repoRoot.'/scripts/sync-main.sh'),
             $this->tmp,
-            ['CLAUDE_PROJECT_DIR' => $projectDir ?? $this->checkout],
+            ['CLAUDE_PROJECT_DIR' => $projectDir ?? $this->checkout] + $env,
         );
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
 
@@ -165,6 +169,51 @@ final class SyncMainTest extends TestCase
         file_put_contents($this->checkout.'/.runner/run.lock/pid', (string) getmypid());
 
         $p = $this->sync();
+
+        $this->assertSame($old, $this->mainSha());
+        $this->assertSame('', $p->getOutput());
+    }
+
+    public function test_an_ignored_file_that_would_be_overwritten_is_kept(): void
+    {
+        $old = $this->mainSha();
+        $this->commitOnOrigin('local.txt');
+        file_put_contents($this->checkout.'/.git/info/exclude', "local.txt\n", FILE_APPEND);
+        file_put_contents($this->checkout.'/local.txt', 'mine');
+
+        $p = $this->sync();
+
+        $this->assertSame($old, $this->mainSha());
+        $this->assertStringEqualsFile($this->checkout.'/local.txt', 'mine');
+        $this->assertStringContainsString('NOT updated', $p->getOutput());
+    }
+
+    public function test_nothing_is_stashed_when_git_is_set_to_stash_on_merge(): void
+    {
+        $this->commitOnOrigin('next.txt');
+        $this->sync();
+        $old = $this->mainSha();
+        $this->commitOnOrigin('next.txt.more');
+        file_put_contents($this->origin.'/next.txt', "changed on origin\n");
+        $this->git($this->origin, 'commit', '-q', '-am', 'change next.txt');
+        $this->git($this->checkout, 'config', 'merge.autostash', 'true');
+        file_put_contents($this->checkout.'/next.txt', 'mine');
+
+        $p = $this->sync();
+
+        $this->assertSame($old, $this->mainSha());
+        $this->assertStringEqualsFile($this->checkout.'/next.txt', 'mine');
+        $this->assertSame('', $this->git($this->checkout, 'stash', 'list'));
+        $this->assertStringContainsString('NOT updated', $p->getOutput());
+    }
+
+    /** The pre-commit docs agent starts a session of its own, while git is still writing the commit. */
+    public function test_nothing_moves_for_a_session_started_inside_a_git_command(): void
+    {
+        $old = $this->mainSha();
+        $this->commitOnOrigin('next.txt');
+
+        $p = $this->sync(env: ['GIT_INDEX_FILE' => $this->checkout.'/.git/index']);
 
         $this->assertSame($old, $this->mainSha());
         $this->assertSame('', $p->getOutput());
