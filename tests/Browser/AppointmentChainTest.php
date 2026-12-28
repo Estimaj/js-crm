@@ -73,16 +73,4 @@ class AppointmentChainTest extends DuskTestCase
         $this->assertSame('10:00', $appointments[1]->starts_at->format('H:i'));
         $this->assertTrue($appointments[1]->starts_at->eq($appointments[0]->ends_at));
     }
-
-    /** Opens the Serviço list, searches for the Service by its name and picks the row the search rests on. */
-    private function pickService(Browser $browser, string $name): void
-    {
-        $browser->click('#service')
-            ->waitFor('input[cmdk-input]')
-            ->type('input[cmdk-input]', $name)
-            ->waitForTextIn('[cmdk-item][aria-selected="true"]', $name)
-            ->keys('input[cmdk-input]', '{enter}')
-            ->waitUntilMissing('input[cmdk-input]')
-            ->assertSeeIn('#service', $name);
-    }
 }

@@ -17,7 +17,7 @@ use Tests\DuskTestCase;
  */
 class AppointmentClientSearchTest extends DuskTestCase
 {
-    // The row of the Cliente list the highlight rests on. Dusk's waitForTextIn takes CSS, not XPath, so the row is found by its cmdk attributes.
+    // The row of the Cliente list the highlight rests on.
     private const HIGHLIGHTED_ROW = '[cmdk-item][aria-selected="true"]';
 
     public function test_the_client_search_picks_a_client_and_prefills_a_new_client_from_the_search(): void

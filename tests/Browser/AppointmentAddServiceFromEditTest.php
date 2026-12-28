@@ -294,8 +294,10 @@ class AppointmentAddServiceFromEditTest extends DuskTestCase
 
         $this->browse(function (Browser $browser) use ($appointment, $client, $price) {
             $this->openEditDialog($browser, $client)
-                // An Appointment cannot be saved without a price.
-                ->clear('#price')
+                // An Appointment cannot be saved without a price. Dusk's clear() empties the field without a keystroke, which React
+                // does not see, so the form would still send the old price.
+                ->keys('#price', ['{control}', 'a'], '{backspace}')
+                ->assertInputValue('#price', '')
                 ->click('//button[contains(., "+ Adicionar serviço")]')
                 ->waitForText('O campo preço é obrigatório.')
                 // Still the edit dialog of the same Appointment, with its status buttons and the Client in the title.

@@ -39,6 +39,14 @@ JS;
             ->waitUntil("window.location.pathname !== '/login'", 15);
     }
 
+    /** Scrolls the element to the middle of the window. A click scrolls it only just into view, which can leave it under the sticky header. */
+    private function centre(Browser $browser, string $selector): Browser
+    {
+        $browser->script('document.querySelector('.json_encode($selector).").scrollIntoView({ block: 'center' })");
+
+        return $browser;
+    }
+
     public function test_day_view_fits_a_phone_and_week_view_still_scrolls_sideways(): void
     {
         $day = Carbon::today();
@@ -96,26 +104,29 @@ JS)[0];
                     ->pause(300)
                     ->assertInputValue('#date', $day->toDateString())
                     ->assertInputValue('#start_time', '20:00')
-                    ->keys('body', '{escape}')
+                    ->keys('[role="dialog"]', '{escape}')
                     ->waitUntilMissing('#start_time');
 
                 // Tapping an Appointment opens it.
-                $browser->click('button.absolute.rounded-\\[4px\\]')
+                $this->centre($browser, 'button.absolute.rounded-\\[4px\\]')
+                    ->click('button.absolute.rounded-\\[4px\\]')
                     ->waitFor('#service')
                     ->pause(300)
-                    ->keys('body', '{escape}')
+                    ->keys('[role="dialog"]', '{escape}')
                     ->waitUntilMissing('#service');
 
                 // Tapping a Time block opens it.
-                $browser->click('button[aria-label^="Bloqueio de horário"]')
+                $this->centre($browser, 'button[aria-label^="Bloqueio de horário"]')
+                    ->click('button[aria-label^="Bloqueio de horário"]')
                     ->waitFor('[role="dialog"]')
                     ->pause(300)
-                    ->keys('body', '{escape}')
+                    ->keys('[role="dialog"]', '{escape}')
                     ->waitUntilMissing('[role="dialog"]');
 
                 // Back to Semana: it scrolls sideways inside its card again, with the page still.
                 // Semana has seven day headers and seven day columns, Dia one of each, so wait for more than seven cells.
-                $browser->click('[role="group"][aria-label="Vista"] button:last-child')
+                $this->centre($browser, '[role="group"][aria-label="Vista"] button:last-child')
+                    ->click('[role="group"][aria-label="Vista"] button:last-child')
                     ->waitUntil("new URL(window.location.href).searchParams.get('view') === 'week'")
                     ->waitUntil("document.querySelectorAll('[data-testid=\"appointments-grid\"] > div > div.border-l').length > 7");
 

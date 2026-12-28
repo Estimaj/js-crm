@@ -48,7 +48,20 @@ Browser tests live in `tests/Browser` and run on [Laravel Dusk](https://laravel.
 ./vendor/bin/phpunit --testsuite Browser
 ```
 
-It holds three tests. One screenshots the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844. The second screenshots a plan of pages, described below. The third, `AppointmentServicePickTest`, opens an Appointment's edit form, picks Services in it and checks the price and duration they fill in. It saves nothing. `DateRangePickerPhoneTest` opens the period picker on `/finance` at phone width and checks the popover stays inside the window. Headless Chrome will not go below a window of about 485 px, so "390 px" in a Dusk test is that wide in practice.
+Most of its tests sign in with the testing login, create the records they need, work a screen through the browser (the Appointment dialog, the Agenda on a phone, the searchable selects, the Service and category pages, the period picker) and remove what they created. Two take screenshots: `SignInScreenshotsTest`, of the sign-in page (`/login`) at desktop 1280 by 800 and phone 390 by 844, and `PageScreenshotsTest`, of a plan of pages, described below. The sizes are the window's, so the page itself is a little shorter.
+
+The whole suite needs four things, and the commands under "Chrome in a container" set them all:
+
+- **The app and the tests on one database.** The tests create records directly and the app has to see them. `phpunit.xml` gives the tests in-memory SQLite unless the shell says otherwise, and `.env` does not change that, so set `DB_CONNECTION` and `DB_DATABASE` in the shell that runs the tests.
+- **The testing login**, which `php artisan migrate --seed` creates.
+- **`DUSK_SCREENSHOT_STATE` and a `plan.json`** for `PageScreenshotsTest`, which fails without them. Leave it out with `--exclude-filter PageScreenshotsTest`.
+- **No Clients** for `test_the_empty_client_list_fills_a_new_client_from_the_search`, which is skipped when there are any. A fresh database has none.
+
+Three things to know when writing a test:
+
+- Each test gets a new browser, signed out. `DuskTestCase` closes it after each test.
+- Dusk takes CSS selectors only. `DuskTestCase` adds XPath: a selector that starts with `//` works in `click()`, `waitFor()`, `assertSeeIn()` and the rest.
+- Dusk's `clear()` empties a field without a keystroke, which React does not see. `type()` after it is fine. To leave a field empty, send keys: `->keys('#price', ['{control}', 'a'], '{backspace}')`.
 
 **Screenshot a plan of pages.** `PageScreenshotsTest` reads `plan.json` from `$DUSK_ARTIFACTS_DIR`, signs in with the testing login that `stack-up.sh` creates, and screenshots each listed page at both widths. The runner runs it twice, with `DUSK_SCREENSHOT_STATE` set to `empty` (a fresh database) and to `demo` (after `stack-up.sh demo-data`), and the images are named `<state>-<page>-<width>.png`. Reviewers never run it:
 
@@ -75,17 +88,29 @@ This downloads the matching driver into `vendor/laravel/dusk/bin/`. Set it up ag
 
 **The app must already be running** at `APP_URL`, for example `php artisan serve` with `APP_URL=http://127.0.0.1:8000`. Dusk starts ChromeDriver itself, but not the app. Set `DUSK_DRIVER_URL` to use a ChromeDriver you started yourself, and `DUSK_HEADLESS_DISABLED=1` to watch the browser.
 
-**Chrome in a container.** To keep Chrome off the host, run `selenium/standalone-chrome` on port 4444 and set these in the shell that runs the tests. Replace 8000 with the `APP_PORT` in `.env`:
+**Chrome in a container.** To keep Chrome off the host, run `selenium/standalone-chrome` on the same Docker network as the app, and run the tests in the app's container. From a worktree, with its own SQLite database and no Sail stack:
 
 ```bash
-LARAVEL_SAIL=1 DUSK_DRIVER_URL=http://localhost:4444 DUSK_APP_URL=http://host.docker.internal:8000 ./vendor/bin/phpunit --testsuite Browser
+docker network create browser-suite
+docker run -d --name browser-suite-chrome --network browser-suite --network-alias chrome --shm-size=2g selenium/standalone-chrome
+docker run -d --name browser-suite-app --network browser-suite --network-alias laravel.test \
+    -v "$PWD":/var/www/html -w /var/www/html \
+    -e LARAVEL_SAIL=1 -e APP_URL=http://laravel.test -e DUSK_APP_URL=http://laravel.test -e DUSK_DRIVER_URL=http://chrome:4444 \
+    -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/app.sqlite -e DUSK_ARTIFACTS_DIR=/tmp/dusk -e DUSK_SCREENSHOT_STATE=empty \
+    --entrypoint sh sail-8.4/app -c 'touch /tmp/app.sqlite && php artisan migrate --seed --force && exec php artisan serve --no-reload --host=0.0.0.0 --port=80'
+docker exec browser-suite-app sh -c 'mkdir -p /tmp/dusk && echo "{\"pages\":[{\"page\":\"services\",\"path\":\"/services\",\"reason\":\"suite run\"}]}" > /tmp/dusk/plan.json'
+docker exec browser-suite-app ./vendor/bin/phpunit --testsuite Browser
 ```
 
-`LARAVEL_SAIL=1` stops Dusk from starting a host ChromeDriver. `DUSK_APP_URL` is the address the browser opens. Inside the container `localhost` is the container itself, so the app is reached through the host's published port.
+`sail-8.4/app` is the image Sail builds. The suite takes about 2 minutes. `docker cp browser-suite-app:/tmp/dusk "$TMPDIR"` copies the screenshots out of the container, and not into the repository. Remove it all with `docker rm -f browser-suite-app browser-suite-chrome && docker network rm browser-suite`.
 
-To keep the setting in the worktree instead, put `DUSK_APP_URL=http://host.docker.internal:<port>` in its `.env`. `stack-up.sh` then moves the port with `APP_PORT` whenever it starts the stack, so the address stays current.
+With a Sail stack running, use its app and MySQL instead: join the Chrome container to the stack's network with `docker network connect --alias chrome <project>_sail <chrome container>`, then run the last two commands through `docker compose exec` in `laravel.test`, with the same `DUSK_*` settings and `DB_CONNECTION=mysql -e DB_DATABASE=js_crm`.
 
-**Where a runner worktree gets these settings.** Every runner worktree runs the baseline passes through Sail, with no host ChromeDriver. `scripts/bootstrap.sh` appends `LARAVEL_SAIL=1`, `DUSK_DRIVER_URL=http://localhost:4444` and `DUSK_APP_URL=http://host.docker.internal:8000` to the new `.env` when a line is missing, and `stack-up.sh` (its preflight, so a worktree bootstrapped earlier gets them too) fills in any that are still missing. Values already in `.env` are kept. The Selenium container is still started by hand. The preflight then asks `<DUSK_DRIVER_URL>/status` for an answer. When there is none it fails with `Environment fault: the Selenium container does not answer at <url>`, which the runner puts in the browser-check line (`skipped, preflight failed: ...`). The baseline passes are skipped and the implementer is not sent back.
+`LARAVEL_SAIL=1` stops Dusk from starting a host ChromeDriver. `DUSK_APP_URL` is the address the browser opens. Do not name the app's container `app`: Chrome forces HTTPS on every `.app` address.
+
+**Do not reach the app through `host.docker.internal` for the whole suite.** Docker Desktop's proxy between a container and the host now and then drops a new connection, and the browser waits about 68 seconds for it. In a test that shows as a sign-in that times out after 15 seconds, or a page that takes a minute to load, while the app is idle. It happened about once in every few hundred connections, and `php artisan serve` opens one for each file. A longer timeout only hides it. Between two containers on one network there were no drops in 21,000 connections.
+
+**Where a runner worktree gets these settings.** Every runner worktree runs the baseline passes through Sail, with no host ChromeDriver. `scripts/bootstrap.sh` appends `LARAVEL_SAIL=1`, `DUSK_DRIVER_URL=http://localhost:4444` and `DUSK_APP_URL=http://host.docker.internal:8000` to the new `.env` when a line is missing, and `stack-up.sh` (its preflight, so a worktree bootstrapped earlier gets them too) fills in any that are still missing. Values already in `.env` are kept. The Selenium container is still started by hand. These passes do go through `host.docker.internal`, so the dropped connections described above can fail a sign-in there. `stack-up.sh` moves the port in `DUSK_APP_URL` with `APP_PORT` whenever it starts the stack. The preflight then asks `<DUSK_DRIVER_URL>/status` for an answer. When there is none it fails with `Environment fault: the Selenium container does not answer at <url>`, which the runner puts in the browser-check line (`skipped, preflight failed: ...`). The baseline passes are skipped and the implementer is not sent back.
 
 ## Start a worktree's own stack
 
