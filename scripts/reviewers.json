@@ -1,7 +1,7 @@
 {
     "models": {
         "standard": {"model": "claude-haiku-5-5", "effort": "high"},
-        "strongest": {"model": "claude-haiku-5-5", "effort": "medium"},
+        "strongest": {"model": "claude-sonnet-5-6", "effort": "medium"},
         "light": {"model": "claude-haiku-5-5", "effort": "xhigh"},
         "planning": {"model": "claude-haiku-5-5", "effort": "medium"}
     },

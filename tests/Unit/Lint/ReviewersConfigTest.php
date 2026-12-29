@@ -89,8 +89,8 @@ final class ReviewersConfigTest extends TestCase
     }
 
     /**
-     * Security keeps a tier of its own, so it can be raised without the others. Today that tier is
-     * Haiku too: on planted security bugs it caught as many as Opus did, for far less.
+     * Security keeps a tier of its own, on a stronger model than the others. Replayed on past rounds
+     * that found real problems, Haiku missed far more of them than Sonnet did.
      */
     public function test_security_uses_its_own_tier_and_the_others_the_standard_one(): void
     {
@@ -99,7 +99,7 @@ final class ReviewersConfigTest extends TestCase
             $this->assertSame('standard', $this->config['reviewers'][$name]['model'], $name);
         }
         $this->assertSame('light', $this->config['reviewers']['uiux']['model']);
-        $this->assertSame(['model' => 'claude-haiku-5-5', 'effort' => 'medium'], $this->config['models']['strongest']);
+        $this->assertSame(['model' => 'claude-sonnet-5-6', 'effort' => 'medium'], $this->config['models']['strongest']);
     }
 
     public function test_every_allow_list_has_the_post_call_and_nothing_that_edits_deletes_merges_closes_or_approves(): void
