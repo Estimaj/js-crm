@@ -89,11 +89,13 @@ The upload does not delete old files on the server. When you delete a file in gi
 
 The [Most visited pages](https://estima-6n.sentry.io/dashboard/6993986/) dashboard counts the browser's `pageload` and `navigation` spans, grouped by the Inertia page (`clients/index`, `clients/history`). A search, filter or period change stays on the same page and is not counted. A full reload is. Ad blockers can stop the browser from reporting, so treat the figures as a close count, not an exact one.
 
-The dashboard lives in Sentry, not in this repository. To rebuild it, add a table widget on the spans dataset with the columns `transaction`, `count()` and `count_unique(user.id)`, sorted by `-count()`, filtered by:
+The dashboard lives in Sentry, not in this repository. To rebuild it, add a table widget on the spans dataset with the columns `transaction`, `count()` and `count_unique(user)`, sorted by `-count()`, filtered by:
 
 ```text
-project:js-crm-frontend environment:production span.op:[pageload,navigation] has:user.id
+project:js-crm-frontend environment:production span.op:[pageload,navigation] has:user
 ```
+
+The browser stores the Staff member's id in a span attribute named `user`, with the value `id:<n>`. It does not use `user.id`, which the server uses, so a filter on `user.id` matches no browser span. To follow one Staff member across both projects, filter the browser spans by `user:"id:<n>"` and the server spans by `user.id:<n>`.
 
 ## Rollback
 
