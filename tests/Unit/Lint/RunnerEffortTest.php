@@ -103,7 +103,7 @@ SH);
         $p = $this->snippet("load_reviewers $root; echo \"\$(reviewer_model security) \$(reviewer_effort security) \$(reviewer_model uiux-plan) [\$(reviewer_effort uiux-plan)] \$(tier_model standard) \$(tier_effort standard)\"");
 
         $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput());
-        $this->assertSame('claude-fable-5-2 high claude-opus-5-5 [] claude-haiku-5-5 high', trim($p->getOutput()));
+        $this->assertSame('claude-fable-5-2 high claude-opus-5-5 [] claude-haiku-5-5 xhigh', trim($p->getOutput()));
     }
 
     public function test_a_session_with_an_effort_starts_claude_with_it(): void

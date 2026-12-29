@@ -369,7 +369,7 @@ SH);
         $this->assertStringNotContainsString('mcp__playwright', $args);
         $this->assertStringNotContainsString('--strict-mcp-config', $args);
         $this->assertSame(['claude-haiku-5-5'], $this->flagValues('--model'));
-        $this->assertSame(['high'], $this->flagValues('--effort'));
+        $this->assertSame(['xhigh'], $this->flagValues('--effort'));
     }
 
     public function test_a_normal_round_does_not_set_the_dry_run_folder(): void
