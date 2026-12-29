@@ -43,18 +43,18 @@ final class ReviewersConfigTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_the_planning_session_has_its_own_tier_on_sonnet_apart_from_the_reviewer(): void
+    public function test_the_planning_session_has_its_own_tier_on_haiku_apart_from_the_reviewer(): void
     {
         $this->assertSame('planning', $this->config['reviewers']['uiux-plan']['model']);
-        $this->assertSame('claude-sonnet-5-5', $this->config['models']['planning']['model']);
+        $this->assertSame('claude-haiku-5-5', $this->config['models']['planning']['model']);
         $this->assertNotSame($this->config['reviewers']['uiux']['model'], $this->config['reviewers']['uiux-plan']['model']);
         $this->assertSame('claude-haiku-5-5', $this->config['models'][$this->config['reviewers']['uiux']['model']]['model']);
     }
 
-    public function test_the_implement_sessions_run_on_sonnet_at_high_from_their_own_entry(): void
+    public function test_the_implement_sessions_run_on_sonnet_at_medium_from_their_own_entry(): void
     {
-        $this->assertSame('claude-sonnet-5-5', $this->config['implement']['model']);
-        $this->assertSame('high', $this->config['implement']['effort']);
+        $this->assertSame('claude-sonnet-5-6', $this->config['implement']['model']);
+        $this->assertSame('medium', $this->config['implement']['effort']);
     }
 
     public function test_the_implement_sessions_have_a_wall_clock_limit_in_the_configuration(): void
@@ -88,14 +88,18 @@ final class ReviewersConfigTest extends TestCase
         }
     }
 
-    public function test_security_uses_the_strongest_model_and_the_others_the_standard_one(): void
+    /**
+     * Security keeps a tier of its own, on a stronger model than the others. Replayed on past rounds
+     * that found real problems, Haiku missed far more of them than Sonnet did.
+     */
+    public function test_security_uses_its_own_tier_and_the_others_the_standard_one(): void
     {
         $this->assertSame('strongest', $this->config['reviewers']['security']['model']);
         foreach (['standards', 'spec'] as $name) {
             $this->assertSame('standard', $this->config['reviewers'][$name]['model'], $name);
         }
         $this->assertSame('light', $this->config['reviewers']['uiux']['model']);
-        $this->assertNotSame($this->config['models']['standard']['model'], $this->config['models']['strongest']['model']);
+        $this->assertSame(['model' => 'claude-sonnet-5-6', 'effort' => 'medium'], $this->config['models']['strongest']);
     }
 
     public function test_every_allow_list_has_the_post_call_and_nothing_that_edits_deletes_merges_closes_or_approves(): void

@@ -428,6 +428,7 @@ co_author() {
     local name
     case "$MODEL" in
         opus | claude-opus-5-5) name="Claude Opus 5.5" ;;
+        claude-sonnet-5-6) name="Claude Sonnet 5.6" ;;
         sonnet | claude-sonnet-5-5) name="Claude Sonnet 5.5" ;;
         haiku | claude-haiku-5-5) name="Claude Haiku 5.5" ;;
         fable | claude-fable-5-2) name="Claude Fable 5.2" ;;
