@@ -37,6 +37,7 @@ The workflows use the `production` environment. GitHub creates it on the first r
 - **PHP 8.4**, the same version the workflows build `vendor/` with. The vendor platform check fails on an older PHP.
 - PHP extensions: `dom`, `fileinfo`, `filter`, `iconv`, `libxml`, `mbstring`, `openssl`, `pdo_mysql`, `session`, `tokenizer`, `ctype`. Most hosts have them enabled.
 - A MySQL database and user, created in cPanel.
+- Cron jobs, for [the scheduler](#the-scheduler).
 - The domain or subdomain's **document root set to the app folder's `public/` folder**. The app is not meant to be reachable from its root.
 
 ## First deploy
@@ -57,6 +58,8 @@ The workflows use the `production` environment. GitHub creates it on the first r
 
 7. Set `storage/` and `bootstrap/cache/` to 775, so the web server can write logs, sessions and the compiled views. Keep everything else at 755 for folders and 644 for files. Do not use 777.
 8. Check the site and `https://<domain>/up`, which answers when the app boots. Read `storage/logs/laravel.log` if anything fails.
+9. Add [the scheduler's cron entry](#the-scheduler).
+10. [Check that a new Activity entry shows your own address](#check-the-recorded-address).
 
 If the host has no Terminal, ask the host to enable one or to run SSH. Do not run migrations through a web route.
 
@@ -75,7 +78,91 @@ If the host has no Terminal, ask the host to enable one or to run SSH. Do not ru
 3. If the commit adds a migration, run `php artisan migrate --force`. Migrations never run on their own.
 4. If the commit changes `composer.lock` (the commit's file list on GitHub shows it), run **Upload vendor.zip**, extract it over `vendor/` and delete the zip. Then repeat steps 2 and 3.
 
+After the first deploy that brings Activity entries, add [the scheduler's cron entry](#the-scheduler) and [check the recorded address](#check-the-recorded-address). Both are done once.
+
 The upload does not delete old files on the server. When you delete a file in git, delete it in File Manager too.
+
+## The scheduler
+
+Laravel's scheduler runs the daily jobs. There is one: at midnight, `model:prune` deletes Activity entries older than 30 days. It needs one cron entry on the host, added once under Cron Jobs in the control panel, every minute:
+
+```bash
+* * * * * cd /home/<user>/<app folder> && <path to php 8.4> artisan schedule:run >> /dev/null 2>&1
+```
+
+Cron's `php` is often an older version, so give the full path. In the Terminal, `which php` prints it, and `<that path> -v` should say 8.4.
+
+To check the job, run `php artisan schedule:test` in the Terminal and pick `model:prune`. It runs the job at once, the way cron will, and deletes only what is already older than 30 days. An error about `proc_open` means the host has turned off the function the scheduler needs to start a job.
+
+## Activity entries
+
+Each request a Staff member makes is stored in the `activity_entries` table ([ADR 0012](adr/0012-activity-entries-in-our-database.md)). There is no screen: read it in phpMyAdmin.
+
+### Turn recording off
+
+Recording is on without any setting. To stop it, add this line to the server's `.env`:
+
+```text
+ACTIVITY_LOG_ENABLED=false
+```
+
+Then rebuild the config cache, or the app keeps reading the old setting:
+
+```bash
+php artisan config:cache
+```
+
+To record again, delete the line and rebuild the cache. The daily pruning runs either way.
+
+### Check the recorded address
+
+The site is served through Cloudflare, and the app trusts Cloudflare's address ranges, and nothing else, to name the visitor. After deploying, sign in, open a page, and run:
+
+```sql
+SELECT created_at, address, ip_address
+FROM activity_entries
+ORDER BY id DESC
+LIMIT 5;
+```
+
+`ip_address` should be your own public address, which may be IPv4 or IPv6. The sign-in and password reset limits count by the same address. If it is one of [Cloudflare's](https://www.cloudflare.com/ips/), compare that list with `app/Support/CloudflareRanges.php`. If it is neither, something else on the host sits between Cloudflare and the app.
+
+### Queries
+
+Change the values in quotes and run in phpMyAdmin. Times are in the app's time zone (`APP_TIMEZONE`). `input` and `output` hold JSON text, and `trimmed` or `truncated` is 1 when part of it was left out.
+
+One Staff member's day:
+
+```sql
+SELECT created_at, method, address, status, duration_ms, input, output, trimmed, truncated, trace_id
+FROM activity_entries
+WHERE user_id = (SELECT id FROM users WHERE email = 'name@example.com')
+  AND DATE(created_at) = '2026-01-31'
+ORDER BY id;
+```
+
+Every entry of one trace id, such as the one on a Sentry error:
+
+```sql
+SELECT created_at, user_id, method, address, status, duration_ms, input, output, trimmed, truncated
+FROM activity_entries
+WHERE trace_id = '0123456789abcdef0123456789abcdef'
+ORDER BY id;
+```
+
+Sign-ins from one IP address. Failed sign-ins are not recorded, so these are the ones that worked:
+
+```sql
+SELECT activity_entries.created_at, users.name, users.email, activity_entries.status, activity_entries.user_agent
+FROM activity_entries
+LEFT JOIN users ON users.id = activity_entries.user_id
+WHERE activity_entries.ip_address = '203.0.113.7'
+  AND activity_entries.method = 'POST'
+  AND activity_entries.address = '/login'
+ORDER BY activity_entries.id;
+```
+
+A browser that ticked "Lembrar-me" comes back without signing in, so to see everything from an address, drop the last two conditions.
 
 ## What Sentry receives
 

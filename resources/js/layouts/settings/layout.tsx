@@ -28,7 +28,6 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                     <Link
                         key={item.url}
                         href={item.url}
-                        prefetch
                         className={cn(
                             '-mb-px border-b-2 border-transparent pb-2.5 text-sm text-[#7b6f66] hover:text-[#5f4839]',
                             currentPath === item.url && 'border-[#765a47] font-semibold text-[#5f4839]',
