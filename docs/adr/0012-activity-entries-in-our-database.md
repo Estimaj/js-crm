@@ -1,8 +1,10 @@
 # Staff activity is recorded in our database, with what was sent and returned
 
-Debugging production needs to know what a Staff member sent and what they got back. Sentry gets no request bodies except with a server error, so it cannot answer that. So each request is stored in our MySQL database as an Activity entry, with its input, its output and the Sentry trace id. Errors, traces and page visits stay in Sentry. Grafana Cloud was considered and left out: the free Sentry plan already includes logs and metrics, and a second service would add a tool to watch without holding these bodies.
+Debugging production needs to know what a Staff member sent and what they got back. Sentry gets no request bodies except with a server error, so it cannot answer that. So each request a Staff member makes is stored in our MySQL database as an Activity entry, with its input, its output and the Sentry trace id. Errors, traces and page visits stay in Sentry. Grafana Cloud was considered and left out: the free Sentry plan already includes logs and metrics, and a second service would add a tool to watch without holding these bodies.
 
 A table of changed fields, old and new, would be smaller and easier to query. It is left for later, because knowing when something was sent and with what data is usually enough to debug.
+
+Only Staff requests are recorded: a request is stored when a Staff member is signed in before or after it is handled. A successful sign-in and a sign-out leave an entry. A failed sign-in, a password reset request and anything else from someone not signed in leave none.
 
 Consequences:
 

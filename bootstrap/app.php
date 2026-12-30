@@ -21,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
             RecordActivity::class,
         ]);
-        // Right inside the session, so it also records what auth, CSRF and the rate limiters answer.
+        // Right inside the session, so it also records what the CSRF check and the rate limiters answer.
         $middleware->appendToPriorityList(after: StartSession::class, append: RecordActivity::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {

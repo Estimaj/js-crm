@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A record of one request someone made to js-crm and the answer it got. Input and output hold JSON text that may
+ * A record of one request a Staff member made to js-crm and the answer it got. Input and output hold JSON text that may
  * be cut at 64 KB, so they are not cast.
  */
 class ActivityEntry extends Model

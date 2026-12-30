@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::create('activity_entries', function (Blueprint $table) {
             $table->id();
             // No foreign key: a debugging log must never stop a Staff member being removed.
-            $table->unsignedBigInteger('user_id')->nullable();
+            $table->unsignedBigInteger('user_id');
             $table->string('method', 10);
             $table->string('route_name')->nullable();
             $table->text('address');

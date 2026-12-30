@@ -256,8 +256,9 @@ class ActivityEntryTest extends TestCase
 
     public function test_a_reset_token_is_masked_in_a_redirect_target(): void
     {
-        $this->from('/reset-password/link-secret')
-            ->post('/reset-password', ['token' => 'link-secret', 'email' => 'nobody', 'password' => 'a-secret'])
+        $this->actingAs($this->staff)
+            ->from('/reset-password/link-secret')
+            ->post('/suppliers', ['name' => '', 'token' => 'link-secret'])
             ->assertRedirect('/reset-password/link-secret');
 
         $entry = ActivityEntry::query()->sole();
@@ -319,21 +320,20 @@ class ActivityEntryTest extends TestCase
         $this->assertFalse($entry->trimmed);
     }
 
-    public function test_a_guest_sign_in_attempt_is_recorded(): void
+    public function test_nothing_from_someone_not_signed_in_is_recorded(): void
     {
+        $email = $this->staff->email;
+
+        $this->get('/login')->assertOk();
         $this->from('/login')
-            ->post('/login', ['email' => $this->staff->email, 'password' => 'wrong-secret'])
-            ->assertRedirect('/login')
+            ->post('/login', ['email' => $email, 'password' => 'wrong-secret'])
             ->assertSessionHasErrors('email');
+        $this->post('/forgot-password', ['email' => $email])->assertRedirect();
+        $this->post('/reset-password', ['token' => 'a-token', 'email' => $email, 'password' => 'a-secret'])->assertRedirect();
+        $this->get('/suppliers')->assertRedirect('/login');
+        $this->post('/suppliers', ['name' => 'Ana'])->assertRedirect('/login');
 
-        $entry = ActivityEntry::query()->sole();
-
-        $this->assertNull($entry->user_id);
-        $this->assertSame('POST', $entry->method);
-        $this->assertSame('/login', $entry->address);
-        $this->assertSame($this->staff->email, $this->sent($entry)['email']);
-        $this->assertSame('[Filtered]', $this->sent($entry)['password']);
-        $this->assertSame(session('errors')->first('email'), $this->answer($entry)['errors']['email'][0]);
+        $this->assertSame(0, ActivityEntry::query()->count());
     }
 
     public function test_signing_in_and_out_is_recorded_against_the_staff_member(): void
@@ -346,37 +346,28 @@ class ActivityEntryTest extends TestCase
             ActivityEntry::query()->orderBy('id')->get()
                 ->map(fn (ActivityEntry $entry) => [$entry->address, $entry->user_id])->all(),
         );
+        $this->assertSame('[Filtered]', $this->sent(ActivityEntry::query()->orderBy('id')->first())['password']);
     }
 
-    /** Both are answered before the controller runs: by the auth middleware and by the rate limiter. */
-    public function test_a_guest_submission_stopped_by_a_middleware_is_recorded(): void
+    /** The rate limiter answers before the controller runs. */
+    public function test_a_request_stopped_by_a_middleware_is_recorded(): void
     {
-        $this->post('/suppliers', ['name' => 'Bot'])->assertRedirect('/login');
+        $this->actingAs($this->staff);
 
-        $this->assertSame(url('/login'), $this->answer(ActivityEntry::query()->sole())['redirect']);
-
-        ActivityEntry::query()->delete();
-
-        foreach (range(1, 7) as $attempt) {
-            $this->post('/forgot-password', ['email' => 'ana@example.test'])->assertRedirect();
+        foreach (range(1, 6) as $attempt) {
+            $this->post('/email/verification-notification')->assertRedirect();
         }
 
-        $limited = ActivityEntry::query()->orderByDesc('id')->first();
+        $this->post('/email/verification-notification')->assertTooManyRequests();
 
         $this->assertSame(7, ActivityEntry::query()->count());
-        $this->assertSame(__('auth.too_many_requests'), $this->answer($limited)['errors']['email'][0]);
+        $this->assertSame(429, ActivityEntry::query()->orderByDesc('id')->first()->status);
     }
 
-    public function test_guest_page_opens_unknown_addresses_and_the_health_check_are_not_recorded(): void
+    public function test_unknown_addresses_and_the_health_check_are_not_recorded(): void
     {
-        $this->get('/login')->assertOk();
-        $this->get('/forgot-password')->assertOk();
-        $this->get('/suppliers')->assertRedirect('/login');
-        $this->get('/nothing-here')->assertNotFound();
-        $this->post('/nothing-here')->assertNotFound();
-        $this->get('/up')->assertOk();
-
         $this->actingAs($this->staff)->get('/nothing-here')->assertNotFound();
+        $this->post('/nothing-here')->assertNotFound();
         $this->get('/up')->assertOk();
 
         $this->assertSame(0, ActivityEntry::query()->count());

@@ -11,7 +11,7 @@ use RuntimeException;
 class ActivityEntryService
 {
     /**
-     * @param  array{user_id: int|null, method: string, route_name: string|null, address: string, status: int, duration_ms: int, ip_address: string|null, user_agent: string|null, trace_id: string|null}  $request
+     * @param  array{user_id: int, method: string, route_name: string|null, address: string, status: int, duration_ms: int, ip_address: string|null, user_agent: string|null, trace_id: string|null}  $request
      * @param  mixed  $input  what was sent, or null when nothing was
      * @param  mixed  $output  what came back, or null when no body is kept
      */

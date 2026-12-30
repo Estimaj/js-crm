@@ -19,8 +19,9 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Records requests as Activity entries (ADR 0012). The request is read while it is handled, the entry is built and
- * written after the response is sent, and nothing here may change the response: a failure is only reported.
+ * Records a Staff member's requests as Activity entries (ADR 0012). The request is read while it is handled, the
+ * entry is built and written after the response is sent, and nothing here may change the response: a failure is only
+ * reported.
  */
 class RecordActivity
 {
@@ -64,7 +65,7 @@ class RecordActivity
     }
 
     /**
-     * Null when this request is not recorded: someone not signed in who only opened a page.
+     * Null when this request is not recorded: no Staff member was signed in before or after it was handled.
      *
      * @param  array{user: mixed, input: array<array-key, mixed>|null}|null  $before
      * @return array<string, mixed>|null
@@ -74,7 +75,7 @@ class RecordActivity
         // The second read is for signing in, where the Staff member is known only afterwards.
         $user = $before['user'] ?? $request->user()?->getAuthIdentifier();
 
-        if ($user === null && $request->isMethodSafe()) {
+        if ($user === null) {
             return null;
         }
 
