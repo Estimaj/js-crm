@@ -55,7 +55,7 @@ export function AppSidebar() {
 
     return (
         <nav aria-label="Principal" className="bg-sidebar text-sidebar-foreground flex h-full flex-col overflow-y-auto px-[17px] pt-[25px] pb-4">
-            <Link href="/dashboard" className="flex items-center gap-[11px] px-2 pb-6">
+            <Link href="/dashboard" prefetch className="flex items-center gap-[11px] px-2 pb-6">
                 <AppLogo />
             </Link>
 
@@ -70,6 +70,7 @@ export function AppSidebar() {
                                 <Link
                                     key={item.url}
                                     href={item.url}
+                                    prefetch
                                     aria-current={selected ? 'page' : undefined}
                                     className={cn(
                                         'text-muted-foreground flex h-10 items-center gap-[11px] rounded-[7px] px-2.5 text-[13px] transition-colors hover:bg-[#f6f2ee] hover:text-[#604b3d]',

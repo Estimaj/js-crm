@@ -81,7 +81,7 @@ Every request a Staff member makes is stored as an Activity entry ([ADR 0012](ad
 - A failure is reported to Sentry and never changes the response. `ACTIVITY_LOG_ENABLED=false` turns recording off (`config/activity.php`).
 - Entries are kept for 30 days. `ActivityEntry` is prunable, and `routes/console.php` schedules `model:prune` for it daily.
 - The IP address is the visitor's. `bootstrap/app.php` trusts Cloudflare's ranges (`App\Support\CloudflareRanges`) as proxies, for `X-Forwarded-For` only, so `$request->ip()` is the visitor's everywhere, the sign-in limits included.
-- A row means a page was asked for on purpose, so no link prefetches on hover.
+- Links prefetch on hover, so a row can be a page that was only hovered over, not clicked. The log can show a visit that did not happen.
 
 The ready-made queries are in [`deployment.md`](deployment.md#queries).
 
