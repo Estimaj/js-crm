@@ -18,11 +18,14 @@ final class SentryScrubber
     /** The SQL at the end of a QueryException message, where Laravel writes the bound values in. */
     private const BOUND_SQL = '/(\(Connection: [^\n]*?, SQL: ).*\)/s';
 
-    /** The request body fields that are never sent. The rest of the body is, to debug with. */
-    private const SECRET_FIELDS = ['password', 'password_confirmation', 'current_password', 'token'];
+    /**
+     * The request body fields that are never sent. The rest of the body is, to debug with. ActivityBody masks the
+     * same fields.
+     */
+    public const SECRET_FIELDS = ['password', 'password_confirmation', 'current_password', 'token', '_token'];
 
     /** The password reset token in the address of the link that was emailed. */
-    private const RESET_TOKEN = '~(reset-password(?:/|\\\\/))(?!\{)[^/?#\s"\'\\\\]+~';
+    public const RESET_TOKEN = '~(reset-password(?:/|\\\\/))(?!\{)[^/?#\s"\'\\\\]+~';
 
     public static function event(Event $event): Event
     {

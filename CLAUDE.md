@@ -32,6 +32,7 @@ Read `docs/agents/environments.md` before running Sail, the laravel-boost MCP, o
     - [`docs/adr/0009-runner-state-lives-in-the-repo.md`](docs/adr/0009-runner-state-lives-in-the-repo.md): the runner's state and build worktree live inside the repo.
     - [`docs/adr/0010-frontend-tests-run-on-vitest.md`](docs/adr/0010-frontend-tests-run-on-vitest.md): frontend unit tests run on Vitest, with jsdom per file.
     - [`docs/adr/0011-components-ui-tracks-radix-vega.md`](docs/adr/0011-components-ui-tracks-radix-vega.md): `components/ui` tracks the shadcn radix-vega style.
+    - [`docs/adr/0012-activity-entries-in-our-database.md`](docs/adr/0012-activity-entries-in-our-database.md): each Staff request is stored as an Activity entry, with what was sent and returned.
 - Agent docs:
     - [`docs/agents/domain.md`](docs/agents/domain.md): how skills read the domain docs.
     - [`docs/agents/environments.md`](docs/agents/environments.md): running Sail, worktrees and cloud sandboxes.

@@ -25,6 +25,12 @@ A Client's history at the salon: their visits, colour formulas, notes and attach
 _Avoid_: Client file, Profile, record
 _Portuguese_: Ficha de cliente
 
+### Activity
+
+**Activity entry**:
+A record of one request a Staff member made to js-crm and the answer it got. Everything a Staff member requests is recorded, including a successful sign-in and the sign-out. Nothing from someone who is not signed in is recorded, such as a failed sign-in. It shows what was sent and returned, not what a record held before.
+_Avoid_: Audit log, movement, history
+
 ### Appointments
 
 **Appointment**:

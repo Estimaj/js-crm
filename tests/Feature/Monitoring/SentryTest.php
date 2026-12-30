@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Monitoring;
 
+use App\Models\ActivityEntry;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Sentry\Event;
 use Sentry\SentrySdk;
 use Sentry\Serializer\PayloadSerializer;
@@ -160,6 +162,30 @@ class SentryTest extends TestCase
         $this->assertStringContainsString('"name":"'.self::CLIENT.'"', $sent);
         $this->assertStringContainsString('"password":"[Filtered]"', $sent);
         $this->assertStringNotContainsString('-secret', $sent);
+    }
+
+    public function test_the_activity_entry_carries_the_trace_id(): void
+    {
+        $trace = str_repeat('ab12', 8);
+
+        // The browser SDK sends this header, so one click's requests share a trace id.
+        $this->actingAs($this->staff())
+            ->withHeader('sentry-trace', $trace.'-'.str_repeat('cd34', 4).'-1')
+            ->get('/dashboard')
+            ->assertOk();
+
+        $this->assertSame($trace, ActivityEntry::query()->sole()->trace_id);
+    }
+
+    public function test_a_failed_activity_write_is_sent_to_sentry(): void
+    {
+        $staff = $this->staff();
+        Schema::rename('activity_entries', 'activity_entries_gone');
+
+        $this->actingAs($staff)->postJson('/clients/duplicate-check', ['name' => self::CLIENT])->assertOk();
+        \Sentry\logger()->flush();
+
+        $this->assertStringContainsString('Activity entry not written', $this->sent());
     }
 
     private function staff(): User
