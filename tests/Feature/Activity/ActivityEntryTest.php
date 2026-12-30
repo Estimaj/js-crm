@@ -9,6 +9,10 @@ use App\Models\ClientFile;
 use App\Models\ServiceCategory;
 use App\Models\Supplier;
 use App\Models\User;
+use Illuminate\Contracts\Encryption\Encrypter;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Exceptions;
@@ -197,6 +201,56 @@ class ActivityEntryTest extends TestCase
         $this->assertSame(500, $entry->status);
         $this->assertSame(['price' => '12,50'], $this->sent($entry));
         $this->assertNull($entry->output);
+    }
+
+    /** The routing pipeline renders an exception where it is thrown, so the middleware still gets a response. */
+    public function test_a_controller_that_throws_on_a_real_route_is_recorded(): void
+    {
+        Exceptions::fake();
+        Schema::rename('suppliers', 'suppliers_gone');
+
+        $this->actingAs($this->staff)->get('/suppliers')->assertInternalServerError();
+
+        $entry = ActivityEntry::query()->sole();
+
+        $this->assertSame(500, $entry->status);
+        $this->assertSame('suppliers.index', $entry->route_name);
+        Exceptions::assertReported(QueryException::class);
+    }
+
+    public function test_a_middleware_that_throws_on_a_real_route_is_recorded(): void
+    {
+        Exceptions::fake();
+        $router = $this->app['router'];
+        $router->aliasMiddleware('explodes', fn () => throw new RuntimeException('boom'));
+        $router->getRoutes()->getByName('suppliers.index')->middleware('explodes');
+
+        $this->actingAs($this->staff)->get('/suppliers')->assertInternalServerError();
+
+        $this->assertSame(500, ActivityEntry::query()->sole()->status);
+        Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'boom');
+    }
+
+    public function test_a_failed_csrf_check_is_recorded(): void
+    {
+        // The check is skipped in tests unless the middleware is told it is not in one.
+        $this->app->bind(ValidateCsrfToken::class, fn (Application $app) => new class($app, $app->make(Encrypter::class)) extends ValidateCsrfToken
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        });
+
+        $this->actingAs($this->staff)
+            ->post('/suppliers', ['name' => 'Ana', '_token' => 'stale'])
+            ->assertStatus(419);
+
+        $entry = ActivityEntry::query()->sole();
+
+        $this->assertSame(419, $entry->status);
+        $this->assertSame('suppliers.store', $entry->route_name);
+        $this->assertSame(['name' => 'Ana', '_token' => '[Filtered]'], $this->sent($entry));
     }
 
     /** Inertia answers a visit from an outdated page with a full-page redirect, which is a 409. */
