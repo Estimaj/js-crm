@@ -79,6 +79,11 @@ Every request a Staff member makes is stored as an Activity entry ([ADR 0012](ad
 - The output depends on the response: an Inertia page gives its component and props (without the shared `name` and `quote`), JSON gives its body, a redirect gives its target, validation errors and flash messages, a download gives the file's name, type and size, and a status of 400 or more gives nothing. Uploads appear in the input as name, type and size. No cookie and no header but the browser string is stored.
 - `ActivityEntryService` (`app/Services/Activity`) writes the `ActivityEntry`. `App\Support\ActivityBody` is the one rule for input and output: mask the secret fields and the password reset token (both lists come from `SentryScrubber`), trim every list to 50 entries with the total noted, and cut at 64 KB. `trimmed` and `truncated` mark an entry that lost something.
 - A failure is reported to Sentry and never changes the response. `ACTIVITY_LOG_ENABLED=false` turns recording off (`config/activity.php`).
+- Entries are kept for 30 days. `ActivityEntry` is prunable, and `routes/console.php` schedules `model:prune` for it daily.
+- The IP address is the visitor's. `bootstrap/app.php` trusts Cloudflare's ranges (`App\Support\CloudflareRanges`) as proxies, for `X-Forwarded-For` only, so `$request->ip()` is the visitor's everywhere, the sign-in limits included.
+- Links prefetch on hover, so a row can be a page that was only hovered over, not clicked. The log can show a visit that did not happen.
+
+The ready-made queries are in [`deployment.md`](deployment.md#queries).
 
 ## Sign-in protection
 
